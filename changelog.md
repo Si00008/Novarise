@@ -50,3 +50,8 @@
 - **免服务器跨域代理（Cloudflare Worker）**：针对 ModelScope 网关严格拦截自定义 Header 以及 `workers.dev` 直连不稳定的问题，部署独立的 Cloudflare Worker 作为反向代理。Worker 端自动处理 OPTIONS 预检请求、抹除转发请求的 Origin/Referer 头，并覆写响应 CORS 头，解决线上跨域断流。
 - **凭据请求头规范化**：前端查分凭证统一使用标准的 `Authorization: Bearer <token>` 进行透传；后端新增 `_bearer_token` 解析方法，兼容旧版头并支持舞立方 `userId` 通过 Query 参数传入，避免触发魔搭网关拦截。
 - **AI 接口多模型聚合**：后端接入 `litellm` 聚合模块，支持通过环境变量快速配置智谱、DeepSeek 及百炼等平台的 API Key，实现模型故障转移与统一转发。(未完成)
+
+## [2026.11.29] - 提建议入口与反馈问卷（已推）
+- **设置页新增入口**：在「最近错误」与「清空所有打卡项」之间加入「提建议」一行，点右侧「写建议」打开反馈页
+- **反馈问卷页**：新增 `feedback.html`，6 道题（常用功能、想要的功能、不顺手的地方、用的版本、评分、可选联系方式），支持一键复制内容或直接生成 GitHub Issue
+- **发布脚本同步**：`发布.ps1` 的文件白名单加入 `feedback.html`，避免新页面漏推
