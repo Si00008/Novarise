@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>给冉星提建议</title>
+<meta name="description" content="冉星 Novarise 使用反馈：哪里不顺手、想要什么功能，写下来就好。">
+<style>
+  :root{
+    --primary:#6CB4EE; --bg:#F5F7FA; --card:#FFFFFF;
+    --text:#2D3436; --dim:#6B7280; --line:#E3E8EF;
+    --shadow:0 2px 14px rgba(45,52,54,.07);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --primary:#5A9FD4; --bg:#1A1D23; --card:#232830; --text:#E4E7EB;
+           --dim:#9BA3AE; --line:#2F3640; --shadow:0 2px 14px rgba(0,0,0,.35); }
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--text);line-height:1.6;
+       font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;}
+  .wrap{max-width:640px;margin:0 auto;padding:40px 18px 56px;}
+  .brand{display:flex;align-items:center;gap:12px;margin-bottom:20px;}
+  .mark{width:44px;height:44px;border-radius:12px;background:var(--primary);color:#fff;
+        font-size:22px;font-weight:600;display:flex;align-items:center;justify-content:center;flex:0 0 auto;}
+  .brand h1{font-size:19px;margin:0;font-weight:600;}
+  .brand span{display:block;font-size:12px;color:var(--dim);font-weight:400;}
+  .lead{margin:0 0 24px;font-size:14px;color:var(--dim);}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;
+        padding:20px;box-shadow:var(--shadow);}
+  .q{margin-bottom:20px;}
+  .q:last-of-type{margin-bottom:0;}
+  .q h3{font-size:14px;margin:0 0 10px;font-weight:600;}
+  .q .hint{font-size:12px;color:var(--dim);font-weight:400;margin-left:6px;}
+  textarea,input[type=text]{
+    width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:9px;
+    background:var(--bg);color:var(--text);font-size:14px;font-family:inherit;resize:vertical;
+  }
+  textarea:focus,input[type=text]:focus{outline:none;border-color:var(--primary);}
+  .opts{display:flex;flex-wrap:wrap;gap:8px;}
+  .opt{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border:1px solid var(--line);
+       border-radius:20px;font-size:13px;cursor:pointer;background:var(--bg);}
+  .opt input{margin:0;}
+  .acts{display:flex;gap:10px;margin-top:20px;flex-wrap:wrap;}
+  .btn{flex:1;min-width:150px;text-align:center;padding:11px 16px;border-radius:9px;border:1px solid transparent;
+       font-size:14px;font-weight:500;cursor:pointer;font-family:inherit;}
+  .btn.primary{background:var(--primary);color:#fff;}
+  .btn.ghost{background:transparent;color:var(--text);border-color:var(--line);}
+  .btn.ghost:hover{border-color:var(--primary);color:var(--primary);}
+  .note{font-size:12px;color:var(--dim);margin-top:14px;text-align:center;}
+  .note a{color:var(--primary);text-decoration:none;}
+  .ok{display:none;margin-top:14px;padding:10px 12px;border-radius:9px;font-size:13px;
+      background:rgba(108,180,238,.12);color:var(--primary);text-align:center;}
+  .foot{margin-top:26px;padding-top:14px;border-top:1px solid var(--line);font-size:12px;
+        color:var(--dim);display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;}
+  .foot a{color:var(--primary);text-decoration:none;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="brand">
+    <div class="mark">冉</div>
+    <h1>给冉星提建议<span>反馈会直接进我的待办清单</span></h1>
+  </div>
+
+  <p class="lead">用着哪里不顺手、想要什么功能，随便写几句就行。没人会拿你的联系方式做别的事。</p>
+
+  <div class="card">
+    <div class="q">
+      <h3>1. 你主要用它做什么<span class="hint">可多选</span></h3>
+      <div class="opts" id="featBox">
+        <label class="opt"><input type="checkbox" name="feat" value="待办">待办</label>
+        <label class="opt"><input type="checkbox" name="feat" value="打卡">每日打卡</label>
+        <label class="opt"><input type="checkbox" name="feat" value="心情">心情</label>
+        <label class="opt"><input type="checkbox" name="feat" value="舞萌查分">舞萌/舞立方查分</label>
+        <label class="opt"><input type="checkbox" name="feat" value="英雄联盟数据">英雄联盟数据</label>
+        <label class="opt"><input type="checkbox" name="feat" value="便签/笔记">便签/笔记</label>
+      </div>
+    </div>
+
+    <div class="q">
+      <h3>2. 最想要的功能<span class="hint">一句话就够</span></h3>
+      <textarea id="want" rows="2" maxlength="200" placeholder="例：想让它能导出成图片周报"></textarea>
+    </div>
+
+    <div class="q">
+      <h3>3. 哪里用起来不顺<span class="hint">卡住、看不懂、找不到入口都算</span></h3>
+      <textarea id="bad" rows="3" maxlength="300" placeholder="例：第一次打开不知道点哪，导入数据找了好久"></textarea>
+    </div>
+
+    <div class="q">
+      <h3>4. 你用的是</h3>
+      <div class="opts">
+        <label class="opt"><input type="radio" name="ver" value="网页版">网页版</label>
+        <label class="opt"><input type="radio" name="ver" value="电脑版">电脑版</label>
+        <label class="opt"><input type="radio" name="ver" value="两个都用">两个都用</label>
+      </div>
+    </div>
+
+    <div class="q">
+      <h3>5. 整体打几分</h3>
+      <div class="opts">
+        <label class="opt"><input type="radio" name="score" value="5">5 很顺手</label>
+        <label class="opt"><input type="radio" name="score" value="4">4 还行</label>
+        <label class="opt"><input type="radio" name="score" value="3">3 一般</label>
+        <label class="opt"><input type="radio" name="score" value="2">2 有点难用</label>
+        <label class="opt"><input type="radio" name="score" value="1">1 用不下去</label>
+      </div>
+    </div>
+
+    <div class="q">
+      <h3>6. 想让我回复你，就留个联系方式<span class="hint">可选，不填也能提交</span></h3>
+      <input type="text" id="contact" maxlength="80" placeholder="QQ / 邮箱 / B站id 都行">
+    </div>
+
+    <div class="acts">
+      <button class="btn primary" id="copyBtn" type="button">复制内容</button>
+      <button class="btn ghost" id="ghBtn" type="button">去 GitHub 提交</button>
+    </div>
+    <div class="ok" id="okBox">已复制。发到 B 站私信、QQ 群或者随便哪个能联系到我的地方就行。</div>
+    <div class="note">
+      想直接开一条公开记录，点「去 GitHub 提交」，需要有个 GitHub 账号。<br>
+      <a href="./">← 回冉星</a>
+    </div>
+  </div>
+
+  <div class="foot">
+    <span>冉星 Novarise · 反馈</span>
+    <a href="./">返回首页</a>
+  </div>
+</div>
+
+<script>
+(function () {
+  var REPO = 'Si00008/Novarise';
+
+  function picked(name) {
+    var els = document.querySelectorAll('input[name="' + name + '"]:checked');
+    var out = [];
+    for (var i = 0; i < els.length; i++) out.push(els[i].value);
+    return out;
+  }
+
+  function collect() {
+    var feats = picked('feat').join('、') || '（没选）';
+    var want = (document.getElementById('want').value || '').trim() || '（没填）';
+    var bad = (document.getElementById('bad').value || '').trim() || '（没填）';
+    var ver = picked('ver')[0] || '（没选）';
+    var score = picked('score')[0] || '（没选）';
+    var contact = (document.getElementById('contact').value || '').trim() || '（没留）';
+    return [
+      '【冉星使用反馈】',
+      '常用功能：' + feats,
+      '最想要：' + want,
+      '不顺手：' + bad,
+      '用的版本：' + ver,
+      '整体评分：' + score + ' / 5',
+      '联系方式：' + contact,
+      '提交时间：' + new Date().toLocaleString('zh-CN')
+    ].join('\n');
+  }
+
+  function fallbackCopy(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.left = '-9999px';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); } catch (e) {}
+    document.body.removeChild(ta);
+  }
+
+  document.getElementById('copyBtn').addEventListener('click', function () {
+    var text = collect();
+    var done = function () { document.getElementById('okBox').style.display = 'block'; };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text); done(); });
+    } else {
+      fallbackCopy(text);
+      done();
+    }
+  });
+
+  document.getElementById('ghBtn').addEventListener('click', function () {
+    var text = collect();
+    var head = text.split('\n')[2].replace('最想要：', '');
+    if (head === '（没填）') head = '使用建议';
+    if (head.length > 24) head = head.slice(0, 24) + '…';
+    var url = 'https://github.com/' + REPO + '/issues/new'
+            + '?title=' + encodeURIComponent('【反馈】' + head)
+            + '&body=' + encodeURIComponent(text);
+    window.open(url, '_blank', 'noopener');
+  });
+})();
+</script>
+</body>
+</html>
