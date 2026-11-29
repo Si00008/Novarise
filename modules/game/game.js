@@ -239,6 +239,7 @@ async function showGameDashboard(gameId) {
   // 【新增｜LOL / LOLM】纯本地数据渲染（localStorage），不发任何后端请求
   if (gameId === 'lol' || gameId === 'lolm') {
     renderLolDashboard(gameId);
+    archiveLolProfile(gameId);        // 【新增】四张卡内容入档（只留最新一份）
     return;
   }
 
@@ -248,6 +249,10 @@ async function showGameDashboard(gameId) {
     const data = await fetchRealGameData(gameId);
     if (seq !== gdRequestSeq) return;            // 期间又点了别的游戏，这次结果作废
     renderGameDashboard(gameId, data);
+    /* 【新增】四张卡内容入档：只覆盖该游戏板块的最新一份，不存历史快照 */
+    try {
+      if (window.NvArchive) NvArchive.record(gameId, data, { source: 'live' });
+    } catch (e) { console.warn('[archive] 入档失败', e); }
   } catch (err) {
     if (seq !== gdRequestSeq) return;
 
@@ -435,6 +440,45 @@ function writeLolProfile(patch) {
     return next;
   } catch (e) {
     return null;
+  }
+}
+
+/* 【新增】把 LOL 本地档的四张卡内容映射成档案结构并入档
+   —— 与舞萌/舞立方同一份档案、同一套四块结构，导出时一并归类 */
+function archiveLolProfile(gameId) {
+  try {
+    if (!window.NvArchive) return;
+    const p = readLolProfile();
+    const t = p.totals || {};
+    const panel = {
+      label: gameId === 'lolm' ? '英雄联盟手游' : '英雄联盟',
+      player: {
+        name: p.riotId || '',
+        sub: p.season || '',
+        level: p.region || '',
+        rank: p.lolRank || '',
+        avatar: ''
+      },
+      stats: [
+        { label: '总场次', value: String(t.matches == null ? '' : t.matches) },
+        { label: '胜率', value: (t.winRate == null ? '' : t.winRate + '%') },
+        { label: 'MVP/SVP', value: String(t.mvpSvp == null ? '' : t.mvpSvp) }
+      ],
+      matches: (p.matches || []).slice(0, 5).map(function (m) {
+        return {
+          main: (m.mode || '') + ' · ' + (m.kda || ''),
+          sub: (m.score ? m.score + ' · ' : '') + (m.time || '')
+        };
+      }),
+      highlights: [
+        { text: p.lolmRank || '', color: 'blue' },
+        { text: '登录 ' + (p.login || ''), color: 'green' }
+      ].filter(function (x) { return x.text; }),
+      tip: '数据来源于本机掌盟战绩存档'
+    };
+    NvArchive.record(gameId, panel, { source: 'manual' });
+  } catch (e) {
+    console.warn('[archive] LOL 入档失败', e);
   }
 }
 

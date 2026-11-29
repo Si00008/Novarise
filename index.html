@@ -524,7 +524,13 @@
       <button class="btn btn-ghost" id="importBtn">📥 导入数据</button>
       <button class="btn btn-danger" id="resetBtn">🔄 恢复默认</button>
     </div>
+    <div class="settings-actions">
+      <button class="btn btn-ghost" id="archiveHtmlBtn">📄 导出档案 HTML</button>
+      <button class="btn btn-ghost" id="archiveJsonBtn">🧾 导出档案 JSON</button>
+      <button class="btn btn-ghost" id="archiveImportBtn">📥 导入档案</button>
+    </div>
     <input type="file" id="importFile" accept=".json" style="display:none">
+    <input type="file" id="archiveImportFile" accept=".json" style="display:none">
   </div>
 </div>
 <div class="toast" id="toast"></div>
@@ -699,6 +705,7 @@
 </div>
 <script src="core/errors.js"></script>
 <script src="core/shared.js"></script>
+<script src="core/archive.js"></script>
 <script src="modules/game/game.js"></script>
 <script src="core/panel.js"></script>
 <script src="core/datepicker.js"></script>

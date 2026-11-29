@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>冉星档案 · 视图矩阵</title>
+<style>
+:root{color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;padding:18px 14px 48px;background:#f5f7fb;color:#222;
+font:13px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+.wrap{max-width:1120px;margin:0 auto}
+.hd{position:relative;background:#fff;border:1px solid #e6e9f0;border-radius:12px;padding:12px 16px;margin-bottom:6px}
+.hd h1{font-size:20px;margin:0 0 2px}
+.hd .sub{color:#7b8494;font-size:12px}
+.help{position:absolute;right:12px;top:10px}
+.q{width:26px;height:26px;border-radius:50%;border:1px solid #dbe3ef;background:#fff;color:#2f6f95;
+font-weight:700;font-size:14px;cursor:default;line-height:1}
+.help::after{content:"";position:absolute;right:0;top:26px;width:26px;height:12px}
+.pop{position:absolute;right:-2px;top:32px;width:600px;max-width:calc(100vw - 40px);background:#fff;
+border:1px solid #e2e8f1;border-radius:12px;box-shadow:0 12px 30px rgba(30,50,90,.16);padding:12px 14px;
+opacity:0;visibility:hidden;transition:opacity .14s ease,visibility .14s;z-index:9}
+.help:hover .pop,.help:focus-within .pop,.help.show .pop{opacity:1;visibility:visible;transition-delay:.5s,.5s}
+.help.show .pop{transition-delay:0s,0s}
+.pop h4{margin:0 0 8px;font-size:13px;color:#2f6f95}
+.pop table{width:100%;border-collapse:collapse;font-size:11.5px}
+.pop th,.pop td{text-align:left;padding:5px 6px;border-bottom:1px solid #f1f3f8;vertical-align:top}
+.pop th{color:#8892a4;font-weight:500}
+.pop td:first-child{white-space:nowrap}
+.pop a{color:#2f6f95;text-decoration:none;border-bottom:1px dashed #b9d6ea}
+.pop a:hover{color:#66CCFF;border-bottom-color:#66CCFF}
+.pop .note{color:#9aa3b4;font-size:11px;margin:8px 0 0}
+h2{font-size:15px;margin:18px 0 0;padding-left:9px;border-left:3px solid #66CCFF}
+.sec-sub{color:#8b94a4;font-size:11.5px;margin:2px 0 8px;padding-left:12px}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (max-width:860px){.cards{grid-template-columns:1fr}}
+.card{background:#fff;border:1px solid #e6e9f0;border-radius:12px;padding:11px 13px 12px;min-width:0}
+.ct{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600;color:#2b3444;margin-bottom:8px}
+.ct b{display:inline-flex;width:18px;height:18px;border-radius:50%;background:rgba(108,180,238,.18);
+color:#2f6f95;font-size:11px;align-items:center;justify-content:center;font-weight:700}
+.ct .why{margin-left:auto;font-size:11px;color:#9aa3b4;font-weight:400}
+.muted{color:#9098a8;font-size:11.5px;margin:7px 0 0}
+.todo-wrap{display:grid;grid-template-columns:minmax(0,1fr) 196px;gap:12px;align-items:start}
+@media (max-width:520px){.todo-wrap{grid-template-columns:1fr}}
+.todo-list{max-height:252px;overflow:auto;padding-right:4px}
+.bar-row{display:grid;grid-template-columns:minmax(0,1fr) 32px 132px;gap:8px;align-items:center;margin:6px 0}
+.bar-row .age{font-size:10.5px;color:#9098a8;text-align:right}
+.bar-label{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#3a4352}
+.bar-label .d{color:#a3aab8;font-size:11px;margin-right:4px}
+.bar-label .st{font-size:10.5px;color:#9098a8;margin-left:5px}
+.bar-track{height:14px;border-radius:7px;background:#f4f6fa;border:1px dashed #e3e8f0;position:relative;overflow:hidden}
+.bar-track.done{border-style:solid;border-color:transparent}
+.bar-fill{height:100%;border-radius:7px}
+.bar-track.todo .bar-fill{opacity:.3}
+.bar-track .mk{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;color:#fff}
+.legend{display:flex;gap:9px;flex-wrap:wrap;font-size:11px;color:#7b8494;margin-bottom:6px}
+.legend span i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.seg{display:inline-flex;border:1px solid #e0e5ee;border-radius:8px;overflow:hidden;margin-bottom:6px}
+.seg button{border:0;background:#fff;padding:3px 10px;font-size:11.5px;color:#7b8494;cursor:pointer}
+.seg button.on{background:rgba(108,180,238,.16);color:#2f6f95;font-weight:600}
+.gridcal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;max-width:100%}
+.gridcal .hd2{font-size:10.5px;color:#a3aab8;text-align:center;line-height:16px}
+.cell{height:34px;border-radius:6px;position:relative;display:flex;align-items:center;justify-content:center;
+font-size:10.5px;color:#5b6474;cursor:default}
+.cell.empty{background:#f4f6fa;color:#c3cad6}
+.cell .em{font-size:14px}
+.tip{font-size:11.5px;color:#7b8494;margin-top:7px;min-height:18px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+@media (max-width:520px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.stat{background:#f8faff;border:1px solid #eef2f8;border-radius:9px;padding:8px 9px}
+.stat .k{font-size:10.5px;color:#8b94a4}
+.stat .v{font-size:15px;font-weight:600;color:#2b3444;line-height:1.35}
+.stat .v small{font-size:10.5px;font-weight:400;color:#8b94a4;margin-left:3px}
+.bars{height:6px;border-radius:3px;background:#eef2f8;margin-top:6px;overflow:hidden}
+.bars i{display:block;height:100%;background:#66CCFF;border-radius:3px}
+</style></head><body><div class="wrap">
+
+<div class="hd">
+  <h1>冉星档案 · 视图矩阵</h1>
+  
+  <div class="help">
+    <button class="q" aria-label="模型说明">!</button>
+    <div class="pop">
+      <h4>模型 ↔ 图 的对应关系（点击模型名 → 百度百科）</h4>
+      <table>
+        <tr><th>模型</th><th>用在哪</th><th>它解决什么</th><th>对应的图</th></tr>
+        <tr><td><a href="https://baike.baidu.com/search/word?word=%E5%B3%B0%E7%BB%88%E5%AE%9A%E5%BE%8B" target="_blank" rel="noopener">峰终定律</a></td><td>心情·月</td><td>整体印象由最强那一刻和结尾决定</td><td>日历热力图</td></tr><tr><td><a href="https://baike.baidu.com/search/word?word=%E6%95%88%E4%BB%B7-%E5%94%A4%E9%86%92" target="_blank" rel="noopener">效价-唤醒</a></td><td>心情·周</td><td>情绪两维：好不好 × 有没有劲</td><td>折线只够画效价，二维要加“精力”</td></tr><tr><td><a href="https://baike.baidu.com/search/word?word=%E8%BF%9B%E5%BA%A6%E5%8E%9F%E5%88%99" target="_blank" rel="noopener">进度原则</a></td><td>待办·逐条</td><td>看得见的小进展比总数更能推动人</td><td>每条一行，实心=已完成</td></tr><tr><td><a href="https://baike.baidu.com/search/word?word=%E7%9B%AE%E6%A0%87%E6%A2%AF%E5%BA%A6%E6%95%88%E5%BA%94" target="_blank" rel="noopener">目标梯度效应</a></td><td>待办/rating</td><td>越接近目标投入越猛</td><td>进度条与距下一档差多少</td></tr><tr><td><a href="https://baike.baidu.com/search/word?word=%E6%8D%9F%E5%A4%B1%E5%8E%8C%E6%81%B6" target="_blank" rel="noopener">损失厌恶</a></td><td>习惯打卡</td><td>断一天的痛大于连一天的快</td><td>连续格子，断一天留空洞</td></tr><tr><td><a href="https://baike.baidu.com/search/word?word=%E5%88%BB%E6%84%8F%E7%BB%83%E4%B9%A0" target="_blank" rel="noopener">刻意练习</a></td><td>单曲成长</td><td>在能力边缘练 + 即时反馈</td><td>单曲折线 + 难度带</td></tr><tr><td><a href="https://baike.baidu.com/search/word?word=%E5%BF%83%E6%B5%81" target="_blank" rel="noopener">心流</a></td><td>难度选择</td><td>难度略高于当前最投入</td><td>定数×达成率散点</td></tr><tr><td><a href="https://baike.baidu.com/search/word?word=%E8%87%AA%E6%88%91%E5%86%B3%E5%AE%9A%E7%90%86%E8%AE%BA" target="_blank" rel="noopener">自我决定理论</a></td><td>习惯标签</td><td>自主 / 胜任 / 归属</td><td>文字标签，不画图</td></tr>
+      </table>
+      <p class="note">除开类型占比，其余模块均使用了合适的心理学模型，右上角有对应标注</p>
+    </div>
+  </div>
+</div>
+
+<h2>一、冉星历程</h2>
+
+<div class="cards">
+
+  <div class="card">
+    <div class="ct"><b>1</b>待办<span class="why">进度原则</span></div>
+    <div class="todo-wrap">
+      <div>
+        <div class="legend" id="typeLegend"></div>
+        <div class="todo-list" id="todoBars"></div>
+        
+      </div>
+      <div>
+        <div class="seg" id="scopeSeg">
+          <button data-scope="week" class="on">本周</button>
+          <button data-scope="all">全部</button>
+        </div>
+        <div id="donut"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="ct"><b>2</b>心情<span class="why">峰终定律</span></div>
+    <div class="gridcal" id="cal"></div>
+    <div class="tip" id="calTip"></div>
+    
+  </div>
+
+  <div class="card">
+    <div class="ct"><b>3</b>习惯打卡<span class="why">损失厌恶</span></div>
+    <div class="gridcal" id="chain"></div>
+    
+  </div>
+
+  <div class="card">
+    <div class="ct"><b>4</b>汇总报告<span class="why"></span></div>
+    <div class="stats">
+      <div class="stat"><div class="k">本周待办完成</div><div class="v">6<small>/ 13</small></div>
+        <div class="bars"><i style="width:46%"></i></div></div>
+      <div class="stat"><div class="k">本周完成率</div><div class="v">46<small>%</small></div>
+        <div class="bars"><i style="width:46%"></i></div></div>
+      <div class="stat"><div class="k">心情记录</div><div class="v">5<small>天</small></div>
+        <div class="bars"><i style="width:16.666666666666664%"></i></div></div>
+      <div class="stat"><div class="k">心情均值</div><div class="v">0.6<small>效价</small></div></div>
+      <div class="stat"><div class="k">最好 / 最差</div><div class="v" style="font-size:12px">11-23 😄<br>11-06 😔</div></div>
+      <div class="stat"><div class="k">打卡天数</div><div class="v">1<small>天 / 30</small></div>
+        <div class="bars"><i style="width:3.3333333333333335%"></i></div></div>
+      <div class="stat"><div class="k">全部待办</div><div class="v">15<small>/ 23 完成</small></div></div>
+      <div class="stat"><div class="k">舞萌 rating</div><div class="v">8752<small>最近一次</small></div></div>
+      <div class="stat"><div class="k">数据区间</div><div class="v" style="font-size:12px">11-06 ~ 11-27<small>6 次记录</small></div></div>
+    </div>
+    
+  </div>
+
+</div>
+
+<h2>二、游戏成长</h2>
+
+<div class="cards">
+
+  <div class="card" style="grid-column:1/-1">
+    <div class="ct"><b>1</b>舞萌 rating<span class="why">目标梯度</span></div>
+    <div id="ratingChart"></div>
+    
+  </div>
+
+  <div class="card" style="display:none">
+    <div class="ct"><b>2</b>跨版本叠加<span class="why"></span></div>
+    <div class="legend" id="seasonToggles"></div>
+    <div id="seasonChart"></div>
+    
+  </div>
+
+</div>
+
+</div>
+<script>
+const D = {"nickname":"小伙伴","release":true,"mood":[{"d":"2026-11-06","emoji":"😔","note":"虽然被扣了，以为我蒸回来了，其实没有（）","v":-1},{"d":"2026-11-18","emoji":"🙂","note":"","v":1},{"d":"2026-11-23","emoji":"😄","note":"终于回重庆啦！！！","v":2},{"d":"2026-11-24","emoji":"😐","note":"核心名单有进展了，但是今天又吵架嘞咯","v":0},{"d":"2026-11-25","emoji":"🙂","note":"今天还行，面试过了，其他事还算顺心","v":1}],"weekTodos":[{"date":"2026-11-24","type":"其他","text":"1.优化联盟UI与展示页面","done":true,"age":6},{"date":"2026-11-24","type":"其他","text":"2.优化冉星首页部分板块展示及新功能","done":true,"age":6},{"date":"2026-11-25","type":"项目","text":"1. 每日一句：扩到 50 条，nextQuote 改洗牌队列（同句间隔≥10、同 tag 连续≤2","done":true,"age":5},{"date":"2026-11-25","type":"项目","text":"2. AI 能力：关键词联网搜索走百炼 enable_search / forced_search；","done":false,"age":5},{"date":"2026-11-25","type":"项目","text":"2.后端接 litellm 做多模型聚合与故障转移","done":false,"age":5},{"date":"2026-11-25","type":"项目","text":"3. 后端可用性：保活（UptimeRobot 或 Cloudflare Worker 定时","done":false,"age":5},{"date":"2026-11-25","type":"项目","text":"3.冷启动超时给提示与重试，不干等","done":false,"age":5},{"date":"2026-11-25","type":"项目","text":"4. 个人控制台：定期备份提醒 + 手机竖屏重排","done":false,"age":5},{"date":"2026-11-27","type":"项目","text":"1.网页版升 2.8，修 AI 页脚本，推线上","done":true,"age":3},{"date":"2026-11-27","type":"项目","text":"2.桌面版雏形九页，数据与网页同构可互导","done":false,"age":3},{"date":"2026-11-27","type":"项目","text":"3.PyInstaller 打包，dist 展平，做成中文一键脚本","done":true,"age":3},{"date":"2026-11-27","type":"项目","text":"4.桌面端安装包 32 MB，可改路径免管理员，装卸验过","done":true,"age":3},{"date":"2026-11-27","type":"项目","text":"5.下载页二选一，首页入口，安装包挂链接","done":false,"age":3}],"weekTypes":{"其他":2,"项目":11},"allTypes":{"其他":10,"工作":1,"学习":1,"项目":11},"checkDays":["2026-11-24"],"habits":["早睡","优化与改进"],"rating":[{"d":"2026-11-30","v":8752}],"summary":{"weekTotal":13,"weekDone":6,"allTotal":23,"allDone":15,"weekRate":46,"moodDays":5,"moodAvg":0.6,"moodBest":"11-23 😄","moodWorst":"11-06 😔","checkDays":1,"habits":2,"rating":8752},"seasons":[]};
+const TYPE_COLORS = { '项目':'#66CCFF','其他':'#B7C3D6','工作':'#FFB347','学习':'#6BCB77','生活':'#C9A7E8','效率':'#F08A8A' };
+
+/* ---------- 心情：日历热力图 ---------- */
+(function(){
+  const box = document.getElementById('cal');
+  const y = 2026, mo = 11;
+  const first = new Date(y, mo-1, 1);
+  const days = new Date(y, mo, 0).getDate();
+  const lead = (first.getDay() + 6) % 7;
+  ['一','二','三','四','五','六','日'].forEach(t => {
+    const d = document.createElement('div'); d.className='hd2'; d.textContent=t; box.appendChild(d);
+  });
+  for (let i=0;i<lead;i++){ const d=document.createElement('div'); d.className='cell empty'; box.appendChild(d); }
+  const byDay = {};
+  D.mood.forEach(m => byDay[+m.d.slice(8)] = m);
+  const colorOf = v => v>=2 ? '#2f9e4f' : v===1 ? '#8ed29a' : v===0 ? '#e8ebf2' : v===-1 ? '#f6c98b' : '#ef9a9a';
+  for (let d=1; d<=days; d++){
+    const m = byDay[d];
+    const cell = document.createElement('div');
+    cell.className = 'cell' + (m ? '' : ' empty');
+    if (m){ cell.style.background = colorOf(m.v); }
+    cell.innerHTML = m ? '<span class="em">' + m.emoji + '</span>' : d;
+    if (m){
+      const key = '11-' + String(d).padStart(2,'0') + ' ' + m.emoji + '：' + (m.note || '（没写备注）');
+      cell.dataset.note = key;
+      cell.addEventListener('mouseenter', () => { document.getElementById('calTip').textContent = key; });
+    }
+    box.appendChild(cell);
+  }
+})();
+
+/* ---------- 待办：逐条 + 类型环形图 ---------- */
+(function(){
+  const box = document.getElementById('todoBars');
+  const lg = document.getElementById('typeLegend');
+  Object.keys(D.weekTypes).sort((a,b)=>D.weekTypes[b]-D.weekTypes[a]).forEach(t => {
+    const s = document.createElement('span');
+    s.innerHTML = '<i style="background:' + (TYPE_COLORS[t]||'#ccc') + '"></i>' + t + ' ' + D.weekTypes[t];
+    lg.appendChild(s);
+  });
+  D.weekTodos.slice().sort((a,b)=> a.date===b.date ? (a.done?-1:1) : (a.date<b.date?-1:1)).forEach(t => {
+    const row = document.createElement('div'); row.className='bar-row';
+    const c = TYPE_COLORS[t.type] || '#ccc';
+    const pct = Math.min(100, Math.max(20, t.age * 18));
+    row.innerHTML = '<div class="bar-label" title="' + t.text.replace(/"/g,'') + '">' +
+        '<span class="d">' + t.date.slice(5) + '</span>' + t.text.slice(0, 22) + '</div>' +
+      '<span class="age">' + t.age + '天</span>' +
+      '<div class="bar-track ' + (t.done?'done':'todo') + '">' +
+        '<div class="bar-fill" style="background:' + c + ';width:' + pct + '%"></div>' +
+        '<span class="mk">' + (t.done ? '✓' : '') + '</span></div>';
+    box.appendChild(row);
+  });
+
+  const donutBox = document.getElementById('donut');
+  let scope = 'week';
+  function draw(){
+    const src = scope==='week' ? D.weekTypes : D.allTypes;
+    const items = Object.keys(src).sort((a,b)=>src[b]-src[a]);
+    const total = items.reduce((n,k)=>n+src[k],0) || 1;
+    const W=200,H=150,cx=74,cy=75,r=58,ir=34;
+    let start=-Math.PI/2, g='';
+    items.forEach(k => {
+      const frac = src[k]/total;
+      const a0=start, a1=start+frac*Math.PI*2;
+      const p=(rad,ang)=>[cx+rad*Math.cos(ang), cy+rad*Math.sin(ang)];
+      const o0=p(r,a0), o1=p(r,a1), i1=p(ir,a1), i0=p(ir,a0);
+      g += '<path d="M'+o0[0].toFixed(1)+' '+o0[1].toFixed(1)+
+           ' A'+r+' '+r+' 0 '+(frac>0.5?1:0)+' 1 '+o1[0].toFixed(1)+' '+o1[1].toFixed(1)+
+           ' L'+i1[0].toFixed(1)+' '+i1[1].toFixed(1)+
+           ' A'+ir+' '+ir+' 0 '+(frac>0.5?1:0)+' 0 '+i0[0].toFixed(1)+' '+i0[1].toFixed(1)+' Z" fill="'+
+           (TYPE_COLORS[k]||'#ccc') + '"/>';
+      const mid=(a0+a1)/2, lp=p((r+ir)/2,mid);
+      if (frac > 0.12) g += '<text x="'+lp[0].toFixed(1)+'" y="'+lp[1].toFixed(1)+'" font-size="10" fill="#fff" text-anchor="middle" dominant-baseline="middle">'+Math.round(frac*100)+'%</text>';
+      start=a1;
+    });
+    g += '<text x="'+cx+'" y="'+(cy-5)+'" font-size="10" fill="#9098a8" text-anchor="middle">'+(scope==='week'?'本周':'全部')+'</text>';
+    g += '<text x="'+cx+'" y="'+(cy+12)+'" font-size="13" fill="#333" text-anchor="middle">'+total+' 条</text>';
+    donutBox.innerHTML = '<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto">'+g+'</svg>';
+  }
+  const seg = document.getElementById('scopeSeg');
+  seg.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+    seg.querySelectorAll('button').forEach(x=>x.classList.remove('on'));
+    b.classList.add('on'); scope=b.dataset.scope; draw();
+  }));
+  draw();
+})();
+
+/* ---------- 打卡链条（本月 30 天） ---------- */
+(function(){
+  const box = document.getElementById('chain');
+  ['一','二','三','四','五','六','日'].forEach(t => {
+    const d=document.createElement('div'); d.className='hd2'; d.textContent=t; box.appendChild(d);
+  });
+  const lead = (new Date(2026,10,1).getDay()+6)%7;
+  for(let i=0;i<lead;i++){ const d=document.createElement('div'); d.className='cell empty'; box.appendChild(d); }
+  for(let d=1; d<=30; d++){
+    const key = '2026-11-' + String(d).padStart(2,'0');
+    const c = document.createElement('div');
+    const on = D.checkDays.indexOf(key) >= 0;
+    c.className = 'cell' + (on?'':' empty');
+    if (on) c.style.background = '#8ed29a';
+    c.textContent = d;
+    if (on) c.title = key + ' 有打卡';
+    box.appendChild(c);
+  }
+})();
+
+/* ---------- rating 折线 ---------- */
+function lineChart(el, pts, color, H){
+  const W=560,h=H||170,L=46,R=12,T=12,B=26,iw=W-L-R,ih=h-T-B;
+  const xs=pts.map(p=>p.x), ys=pts.map(p=>p.y);
+  let x0=Math.min(...xs), x1=Math.max(...xs);
+  if(x0===x1){ x0-=86400000; x1+=86400000; }
+  let y0=Math.min(...ys), y1=Math.max(...ys);
+  const pad=Math.max((y1-y0)*0.15, Math.abs(y1)*0.01, 10); y0-=pad; y1+=pad;
+  const sx=v=>L+(v-x0)/(x1-x0)*iw, sy=v=>T+ih-(v-y0)/(y1-y0)*ih;
+  let g='';
+  for(let i=0;i<=3;i++){
+    const yy=T+ih*i/3;
+    g+='<line x1="'+L+'" y1="'+yy+'" x2="'+(W-R)+'" y2="'+yy+'" stroke="#f0f2f7"/>';
+    g+='<text x="'+(L-7)+'" y="'+(yy+4)+'" text-anchor="end" font-size="10.5" fill="#a3aab8">'+(Math.round((y1-(y1-y0)*i/3)/10)*10)+'</text>';
+  }
+  const d=pts.map((p,i)=>(i?'L':'M')+sx(p.x).toFixed(1)+' '+sy(p.y).toFixed(1)).join(' ');
+  g+='<path d="'+d+'" fill="none" stroke="'+color+'" stroke-width="2.2"/>';
+  if(pts.length===1){
+    g+='<circle cx="'+sx(pts[0].x)+'" cy="'+sy(pts[0].y)+'" r="5" fill="'+color+'"/>';
+    g+='<text x="'+(sx(pts[0].x)+10)+'" y="'+(sy(pts[0].y)-7)+'" font-size="11.5" fill="#666">'+(D.release ? '8752' : '8752（唯一真实点）')+'</text>';
+  } else {
+    pts.forEach(p=>{ g+='<circle cx="'+sx(p.x)+'" cy="'+sy(p.y)+'" r="4" fill="'+color+'"/>'; });
+  }
+  el.innerHTML='<svg viewBox="0 0 '+W+' '+h+'" style="width:100%;max-width:720px;height:auto;display:block;margin:0 auto">'+g+'</svg>';
+}
+lineChart(document.getElementById('ratingChart'), D.rating.map(p=>({x:Date.parse(p.d+'T00:00:00'), y:p.v})), '#FFB347', 160);
+
+/* ---------- 跨版本叠加 ---------- */
+(function(){
+  const colors=['#66CCFF','#6BCB77','#FFB347'];
+  const toggles=document.getElementById('seasonToggles');
+  const box=document.getElementById('seasonChart');
+  const active=[true,true,true];
+  function draw(){
+    const W=560,H=160,L=46,R=12,T=12,B=24,iw=W-L-R,ih=H-T-B;
+    const all=D.seasons.filter((s,i)=>active[i]).flatMap(s=>s.pts.map(p=>p[1]));
+    if(!all.length){ box.innerHTML='<p class="muted">至少勾一个版本</p>'; return; }
+    const y0=Math.min(...all)-60, y1=Math.max(...all)+60;
+    const sx=v=>L+v/100*iw, sy=v=>T+ih-(v-y0)/(y1-y0)*ih;
+    let g='';
+    for(let i=0;i<=3;i++){
+      const yy=T+ih*i/3;
+      g+='<line x1="'+L+'" y1="'+yy+'" x2="'+(W-R)+'" y2="'+yy+'" stroke="#f0f2f7"/>';
+      g+='<text x="'+(L-7)+'" y="'+(yy+4)+'" text-anchor="end" font-size="10.5" fill="#a3aab8">'+(Math.round((y1-(y1-y0)*i/3)/50)*50)+'</text>';
+    }
+    D.seasons.forEach((s,i)=>{
+      if(!active[i]) return;
+      const c=colors[i%3];
+      const d=s.pts.map((p,k)=>(k?'L':'M')+sx(p[0])+' '+sy(p[1])).join(' ');
+      g+='<path d="'+d+'" fill="none" stroke="'+c+'" stroke-width="2" opacity="0.9"/>';
+      s.pts.forEach(p=>{ g+='<circle cx="'+sx(p[0])+'" cy="'+sy(p[1])+'" r="2.6" fill="'+c+'"/>'; });
+    });
+    g+='<text x="'+L+'" y="'+(H-7)+'" font-size="10.5" fill="#9098a8">版本开始</text>';
+    g+='<text x="'+(W-R)+'" y="'+(H-7)+'" font-size="10.5" fill="#9098a8" text-anchor="end">版本第 100 天</text>';
+    box.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto">'+g+'</svg>';
+  }
+  D.seasons.forEach((s,i)=>{
+    const box2=document.createElement('label');
+    box2.style.cssText='display:inline-flex;align-items:center;gap:5px;cursor:pointer';
+    const cb=document.createElement('input');
+    cb.type='checkbox'; cb.checked=true;
+    cb.addEventListener('change',()=>{ active[i]=cb.checked; draw(); });
+    const dot=document.createElement('i');
+    dot.style.cssText='display:inline-block;width:8px;height:8px;border-radius:2px;background:'+colors[i];
+    const txt=document.createElement('span');
+    txt.textContent=s.name;
+    box2.appendChild(cb); box2.appendChild(dot); box2.appendChild(txt);
+    toggles.appendChild(box2);
+  });
+  draw();
+})();
+
+/* ---------- 「!」悬停 0.5s 显示模型对照表（移出按钮或浮层即收起） ---------- */
+(function(){
+  var help=document.querySelector('.help');
+  if(!help) return;
+  var tmr=null;
+  help.addEventListener('mouseenter', function(){
+    if(tmr){clearTimeout(tmr);}
+    tmr=setTimeout(function(){ help.classList.add('show'); }, 500);
+  });
+  help.addEventListener('mouseleave', function(){
+    if(tmr){clearTimeout(tmr); tmr=null;}
+    help.classList.remove('show');
+  });
+  var q=help.querySelector('.q');
+  q.addEventListener('click', function(e){
+    e.stopPropagation();
+    if(tmr){clearTimeout(tmr); tmr=null;}
+    help.classList.toggle('show');
+  });
+  document.addEventListener('click', function(e){
+    if(!help.contains(e.target)) help.classList.remove('show');
+  });
+})();
+</script>
+</body></html>
