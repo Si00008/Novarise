@@ -55,9 +55,19 @@
 - **设置页新增入口**：在「最近错误」与「清空所有打卡项」之间加入「提建议」一行，点右侧「写建议」打开反馈页
 - **反馈问卷页**：新增 `feedback.html`，6 道题（常用功能、想要的功能、不顺手的地方、用的版本、评分、可选联系方式），支持一键复制内容或直接生成 GitHub Issue
 - **发布脚本同步**：`发布.ps1` 的文件白名单加入 `feedback.html`，避免新页面漏推
-## [2026.11.30] - 用户档案数据层 · 视图矩阵页（已推）
+
+## [2026.11.30] - 网页端 · 用户档案数据层与视图矩阵页（已推）
 - **档案数据层**：新增 `core/archive.js`，把待办 / 心情 / 习惯打卡 / 汇总报告与游戏 rating 统一成一份档案对象（`novarise_archive_v1`），提供归一化、指纹比对、写入、合并与 JSON 导入导出
 - **设置页档案入口**：新增「导出档案 HTML」「导出档案 JSON」「导入档案」三个按钮，导出即得一份可单独打开的档案页
 - **游戏数据入档**：舞萌 / 舞立方查分成功后自动写入档案，英雄联盟战绩可手动入档
 - **视图矩阵页**：新增 `archive.html`，按心理学模型选图（待办条、心情日历、习惯连击格、类型环形图），页面自包含、无外部依赖；右上角「!」浮层给出模型与图的对应表，模型名点入百度百科
 - **发布脚本同步**：`发布.ps1` 白名单加入 `core\archive.js` 与 `archive.html`
+
+## [2026.11.30] - 桌面端 · LOL / LCU 联调进度（本地，未进仓库）
+- **多实例探测**：`core\lcu.py` 第 59 行 `find_clients()` 遍历全部 `LeagueClientUx` 进程，端口与令牌由第 54 行 `_pick()` 从命令行 `--app-port` / `--remoting-auth-token` 正则取；网吧 lockfile 为 0 字节时同样拿得到（实测 1 实例 / 端口 60577）
+- **账号判定改正**：第 141 行 `_account_of()` 名字只认 `gameName`、标签取 `tagLine`，`fetch_status()`（第 154 行）返回 `shown=Si00008#74097` 并附带 `instances` / `port`；不再走恒空的 `displayName`，网吧多开时页面能看出为什么判成未登录
+- **段位双形态**：第 190 行 `fetch_ranked()` 同时接 `queueMap` 字典与 `queues` 数组，摊平成统一结构 `queue / tier / division / lp / wins / losses`；`tier` 原样透出，SALT、JADE 这类新词不猜译
+- **战绩解析**：第 251 行 `fetch_matches()` 先用 `participantIdentities` 匹配本人 `puuid` 取 `participantId`，再到 `participants` 里取同号那条（第 271–284 行），不再假设第 0 条是自己
+- **补充函数**：新增 `core\lcu_extra.py`，提供 `fetch_champion_map()`（英雄 id → 名字，24 小时缓存）、`fetch_ranked_all()`、`fetch_game_detail()`（单场 10 人满编）、`fetch_teammate_matches()`
+- **通道探针**：新增 `_lc_check.py`，客户端在线时打印实例数、端口、账号，用来先验「自写程序能不能连 LCU」再决定改页面
+- **待办未清**：`ui\pages\lol_page.py` 仍是 11-27 版（3,650 B），账号卡 / 段位卡 / 21 行战绩 / 单场展开 / 熟练度 Top5 均未落到页面；打包 exe 是否被进程白名单拦下尚未验证（11-29 实测只有浏览器类进程能读）
