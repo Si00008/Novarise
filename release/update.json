@@ -1,9 +1,9 @@
 {
-  "version": "1.0.2",
-  "url": "https://si00008.github.io/Novarise/release/Novarise-setup_1.0.2.exe",
-  "sha256": "167c6e99cf459f9e8dd3c218625ebed6d17eaf9dbef8680534fc4a70b3707cae",
-  "size": 34654009,
-  "notes": "八个页面：今日 / 待办 / 打卡 / 心情记录 / 历程 / 游戏数据 / AI / 设置；游戏数据按分类收口（MOBA / 音游 / 沙盒 / RPG / 塔防），英雄联盟并入 MOBA 不再单列；新增自动更新检查：设置页填更新源，启动…",
+  "version": "1.0.1002",
+  "url": "https://si00008.github.io/Novarise/release/Novarise-setup_1.0.1002.exe",
+  "sha256": "38b506d55c39c83b84bde21bf89e940b728208c402b030cc842c66d3c9dfa052",
+  "size": 34655359,
+  "notes": "版本号改为四段制（1.0.1002 = LCU 接入后测试第 2 轮）；八个页面与数据结构不变，仍为 2.4.11",
   "channel": "stable",
   "forced": false
 }
