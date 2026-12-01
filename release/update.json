@@ -1,9 +1,9 @@
 {
-  "version": "1.0.1002",
-  "url": "https://si00008.github.io/Novarise/release/Novarise-setup_1.0.1002.exe",
-  "sha256": "38b506d55c39c83b84bde21bf89e940b728208c402b030cc842c66d3c9dfa052",
-  "size": 34655359,
-  "notes": "版本号改为四段制（1.0.1002 = LCU 接入后测试第 2 轮）；八个页面与数据结构不变，仍为 2.4.11",
+  "version": "1.0.1003",
+  "url": "https://si00008.github.io/Novarise/release/Novarise-setup_1.0.1003.exe",
+  "sha256": "41f4ca208f664b0b5e6f44ffb30eb07ab730541c554eb7c85629d1e855507bff",
+  "size": 34654117,
+  "notes": "修游戏数据页报错：刷新时表格被当动态控件删掉，再访问就抛 already deleted；结果卡片拆成「文字层 + 常驻表格」，切分类 / 拉取失败 / 原始 JSON 三条分支都不再碰已删对象；安装包版本号改为编译时注入，不再写死在 is…",
   "channel": "stable",
   "forced": false
 }
