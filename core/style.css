@@ -1276,6 +1276,11 @@ body {
    ================================================================== */
 .card.collapsed #clearDoneBtn { display: none !important; }
 
+/* 【2026.12.02 修复 R03】折叠态不留任何操作入口：
+   原来只隐藏了 view-tabs 和「清空已完成」，「批量管理」按钮和批量操作栏仍露在标题栏里。 */
+.card.collapsed #todoSelectModeBtn { display: none !important; }
+.card.collapsed .todo-batch-bar { display: none !important; }
+
 /* 11.12 修正：待办卡折叠后，条目里的日期标签（.todo-date-tag，即「MM-DD · 类型」）
    会因为没有卡片内边距而挤到行尾、把标题挤成两行，折叠态直接隐掉。
    注：项目里没有 .todo-item-date / .todo-card 这两个类，对应真实结构是

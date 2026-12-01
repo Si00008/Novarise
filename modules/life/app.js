@@ -670,10 +670,14 @@ function todoFilterValue() {
 }
 function getVisibleTodos() {
   const q = (data.todoSearch || '').trim().toLowerCase();
-  if (q) return data.todos.filter(t => t.text.toLowerCase().includes(q));
   const date = todoFilterValue();
-  if (!date) return data.todos.slice();
-  return data.todos.filter(t => t.date === date);
+  // 【2026.12.02 修复 R01-范围】以前是二选一：有搜索词就整段忽略日期，
+  // 结果「选今天 + 搜工作」会把昨天的也列出来，显示的条数和管理范围对不上。
+  // 改成交集：日期 ∩ 关键词，只有其中一个条件时就是它本身。
+  let list = data.todos;
+  if (date) list = list.filter(t => t.date === date);
+  if (q) list = list.filter(t => t.text.toLowerCase().includes(q));
+  return list.slice();
 }
 function renderTodos() {
   const c = document.getElementById('todoContainer');
@@ -710,6 +714,15 @@ function renderTodos() {
   renderTodoCatOptions();
   // 【本轮新增】批量分类下拉同步 + 列表高度约束 + 多选计数同步
   renderBatchCatOptions();
+  // 【2026.12.02 修复 R01-范围】批量管理时把分组全部展开：
+  // 收起状态下条目只是 max-height:0，看不见却能被全选带走，属于「管了没显示的」
+  if (todoBatch.active && c) {
+    c.querySelectorAll('.todo-group').forEach(g => {
+      g.classList.add('expanded');
+      const ic = g.querySelector('[data-toggle-icon]');
+      if (ic) ic.textContent = '▾';
+    });
+  }
   measureTodoListHeight();
   refreshBatchUI();
   // 重渲染后把滚动位置还原，拖拽/勾选不跳顶部
@@ -875,12 +888,14 @@ function toggleBatchSelect(id) {
 }
 function refreshBatchUI() {
   const n = todoBatch.selected.size;
+  let total = 0;
+  try { total = getVisibleTodos().length; } catch(e) { total = 0; }
   const cnt = document.getElementById('todoBatchCount');
-  if (cnt) cnt.textContent = `已选 ${n} 项`;
+  // 【2026.12.02 修复 R01-范围】把「当前列表共几条」写在批量栏上，
+  // 让用户一眼看出这次操作管的是哪一批，不是全部待办
+  if (cnt) cnt.textContent = `已选 ${n} / 列表 ${total} 条`;
   const all = document.getElementById('todoBatchSelectAll');
   if (all) {
-    let total = 0;
-    try { total = getVisibleTodos().length; } catch(e) { total = 0; }
     all.textContent = (total > 0 && n >= total) ? '取消全选' : '全选';
   }
 }
@@ -936,6 +951,9 @@ function bindTodoBatchEvents() {
   if (card) card.addEventListener('click', e => {
     if (!todoBatch.active) return;
     if (e.target.closest('[data-item-id]') || e.target.closest('#todoBatchBar') || e.target.closest('#todoSelectModeBtn')) return;
+    // 【2026.12.02 修复 R01-范围】点分组标题只展开/收起分组，不退出批量模式，
+    // 否则想在批量态里看一眼别的分组就整个退出了
+    if (e.target.closest('[data-toggle]')) return;
     if (e.target.closest('#todoInput') || e.target.closest('#todoDate') || e.target.closest('#addTodoBtn') || e.target.closest('#todoTypeSelect')) return;
     if (e.target.closest('#noteArea') || e.target.closest('.note-saved')) return;
     exitBatchMode();
@@ -974,6 +992,9 @@ function bindTodoBatchEvents() {
 function measureTodoListHeight() {
   const c = document.getElementById('todoContainer');
   if (!c) return;
+  // 【2026.12.02 修复 R01-范围】批量管理时不裁切列表：
+  // 原来固定按 3 条高度截断，看不见的条目照样会被「全选」带走，范围和视觉对不上。
+  if (todoBatch.active) { c.style.maxHeight = ''; return; }
   const items = c.querySelectorAll('.todo-item');
   if (!items.length) { c.style.maxHeight = ''; return; }
   const h = items[0].offsetHeight;
@@ -2142,6 +2163,11 @@ function refreshAll() {
 function bindTap(el, handler) {
   let touched = false;
   el.addEventListener('touchend', function(e) {
+    // 【2026.12.02 修复 R01】标题栏里的按钮 / tab / 输入框有自己的 click 逻辑：
+    // 这里若无条件 preventDefault，触屏上会把它们的 click 一起吃掉（表现为点了没反应）。
+    // el 自身就是按钮时（如「添加」）保持原行为，避免同一动作触发两次。
+    const hit = e.target.closest('button, input, select, textarea, a, .view-tab, [data-nofold]');
+    if (hit && !el.matches('button, input, select, textarea, a')) return;
     touched = true; e.preventDefault(); handler(e);
     setTimeout(() => { touched = false; }, 350);
   }, { passive: false });
@@ -2160,6 +2186,23 @@ function bindEvents() {
   tc.addEventListener('click', handleTodoClick);
   tc.addEventListener('click', handleGroupToggle);
   document.getElementById('clearDoneBtn').addEventListener('click', clearDone);
+
+  // 【2026.12.02 修复 R01】待办「按日期 / 按类型」切换原先没有点击处理：
+  // 只有 refreshAll 里同步 active 样式，没人写 data.todoViewMode，列表自然不重排。
+  const todoTabs = document.getElementById('todoViewTabs');
+  if (todoTabs) {
+    todoTabs.addEventListener('click', e => {
+      const tab = e.target.closest('.view-tab');
+      if (!tab) return;
+      const mode = tab.dataset.view;
+      if (!mode || mode === data.todoViewMode) return;
+      data.todoViewMode = mode;
+      saveData();
+      todoTabs.querySelectorAll('.view-tab').forEach(el => el.classList.toggle('active', el === tab));
+      renderTodos();
+      updateCardOverviews();
+    });
+  }
 
   // --- 【本轮改】全页唯一日期框 #todoDate：既是新增日期，也是列表筛选 ---
   // 选完日期（日历弹层的确定）或点卡片外空白处都会触发一次刷新
