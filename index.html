@@ -279,10 +279,15 @@
 
     <!-- 心情 -->
     <section class="card" id="card-mood">
-      <div class="card-title"><span><span class="icon">💭</span>心情记录</span></div>
+      <div class="card-title"><span class="card-title-left" id="moodTitle"><span class="icon">💭</span>心情记录</span><span id="moodHelp"></span></div>
       <!-- 2026.12.02 改（R10）：表情包换成罗素环形模型的词表，九组各三个程度 -->
       <div class="mood-words" id="moodWords"></div>
-      <p class="mood-words-tip">心情按「效价（好受 / 难受）× 唤醒（激动 / 平静）」两个维度记，同一格里再分轻、中、重三档；选词比选表情准，回看时也更容易说清当时到底怎么了。</p>
+      <div class="mood-custom">
+        <input type="text" id="moodCustomInput" class="mood-custom-input" maxlength="12"
+               placeholder="或自己写一句，如：累但踏实" aria-label="自定义心情">
+        <button type="button" id="moodCustomBtn" class="mood-custom-btn">记下</button>
+      </div>
+      <p class="mood-words-tip">心情记两个维度就够：效价（好受还是难受）× 唤醒（激动还是平静），这是心理学常用的罗素环形模型。一排七个是最常用的状态，对不上就自己写一句，比硬挑一个准。</p>
       <textarea class="mood-note" id="moodNote" placeholder="写一句话记录这天的心情..." rows="2" maxlength="100"></textarea>
       <div class="mood-calendar">
         <div class="cal-header">

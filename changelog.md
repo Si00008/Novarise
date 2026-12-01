@@ -90,3 +90,11 @@
 - **字段错位修复**：`readLifeSummary()` 原来读 `d.habits` / `d.moodLog`，而 life 模块实际写的是 `d.checkins` / `d.mood`，导致档案规模长期为 0；已按真实字段取值，并补 `noteDays`
 - **新增 `readLifeDetail()`**：取待办（≤300 条，按日期倒序）、习惯项、心情（≤60 天）、便签（≤30 天），`exportHTML()` 写入 `obj.lifeDetail`，报告自包含
 - **游戏标题带 rating**：各游戏板块 `<h2>` 加 `rating` 小标，与桌面端 `core/report_html.py` 逐字对齐；两端导出的板块标题、底部声明完全一致
+
+
+## [2026.12.02] - 网页端 · 心情七选一 · 模型「!」浮层（已推）
+- **心情改成一排七个**：`modules\life\app.js` 顶部新增 `MOOD_PICKS`（🤩兴奋 / 😄开心 / 🙂平静 / 😐平淡 / 😤烦躁 / 😔失落 / 😪疲惫），`renderMoodWords()` 渲染 7 个带 emoji 的胶囊；`core\style.css` 的 `.mood-words` 改 7 列 grid，≤760px 4 列、≤420px 3 列
+- **可以自己写一句**：`index.html` 心情卡新增 `#moodCustomInput`（限 12 字）与「记下」，`selectMoodCustom()` 写 `word`、`emoji=✍️`、`custom=true`、坐标留空，回车即提交；旧 27 词记录仍按 `MOOD_LEVELS` 反查
+- **心情卡右上角「!」**：标题行拆成 `#moodTitle` + `#moodHelp`，`initMoodHelp()` 注入 8 行「模型 ↔ 图」表并调 `bindHelp()`（悬停 0.5 s 显示、点模型名跳百度百科）；`renderMoodEditor` 只改标题文字，不会再吃掉按钮
+- **报告页头「!」**：`core\archive.js` 新增 `MODEL_ROWS / baike / modelPopHTML / helpHTML / bindHelp`，`buildHTML()` 页头改 `.hd` 结构注入同一张表；`readLifeDetail()` 心情补 `emoji`，报告表格显示「😄 开心」
+- **验证**：node 自检 13/13（浮层结构、8 个百科链接、悬停脚本），报告回归通过；Edge headless 截图确认真实首页七词一排 + 自定义输入 + 浮层展开 8 行

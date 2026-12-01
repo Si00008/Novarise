@@ -305,17 +305,43 @@ const MOOD_LEVELS = [
 const MOOD_AROUSAL_ORDER = ['高', '中', '低'];
 const MOOD_VALENCE_ORDER = ['好', '中', '差'];
 const MOOD_INTENSITY_LABEL = ['轻', '中', '重'];
+
+/* 【2026.12.02 新增 R17】心情页只摆一排 7 个常用词，每个词自带 emoji。
+   27 词九宫格保留在 MOOD_LEVELS 里给旧数据反查、报告说明用，不再上屏。
+   桌面版 core/mood_words.py 的 PICK_WORDS 是同一条表，两端逐字一致。 */
+const MOOD_PICKS = [
+  { word: '兴奋', emoji: '🤩', valence: '好', arousal: '高', intensity: 3 },
+  { word: '开心', emoji: '😄', valence: '好', arousal: '中', intensity: 2 },
+  { word: '平静', emoji: '🙂', valence: '好', arousal: '低', intensity: 1 },
+  { word: '平淡', emoji: '😐', valence: '中', arousal: '中', intensity: 1 },
+  { word: '烦躁', emoji: '😤', valence: '差', arousal: '高', intensity: 2 },
+  { word: '失落', emoji: '😔', valence: '差', arousal: '中', intensity: 2 },
+  { word: '疲惫', emoji: '😪', valence: '差', arousal: '低', intensity: 2 },
+];
+const MOOD_CUSTOM_EMOJI = '✍️';
+const MOOD_CUSTOM_MAX = 12;
 // 旧数据只有表情时按这张表兜一个词，查不到就留空，不硬猜
 const EMOJI_TO_WORD = {
   '😄': '开心', '🥳': '狂喜', '🙂': '舒心', '😌': '安宁',
   '😐': '平常', '😔': '失落', '😢': '难过', '😡': '愤怒', '😴': '困倦',
 };
 function moodInfoOfWord(word) {
+  const p = MOOD_PICKS.find(x => x.word === word);
+  if (p) return { ...p };
   for (const lv of MOOD_LEVELS) {
     const i = lv.words.indexOf(word);
     if (i >= 0) return { valence: lv.valence, arousal: lv.arousal, intensity: i + 1, emoji: lv.emoji, key: lv.key };
   }
   return null;
+}
+function moodEmojiOf(entry) {
+  if (!entry || typeof entry !== 'object') return '';
+  const e = String(entry.emoji || '').trim();
+  if (e) return e;
+  const w = String(entry.word || '').trim();
+  if (!w) return '';
+  const info = moodInfoOfWord(w);
+  return info && info.emoji ? info.emoji : MOOD_CUSTOM_EMOJI;
 }
 function moodWordOf(entry) {
   if (!entry || typeof entry !== 'object') return '';
@@ -1433,28 +1459,18 @@ function renderMoodEditor() {
   document.getElementById('moodNote').value = m.note || '';
   const isToday = selectedMoodDate === todayStr();
   const label = isToday ? '今天' : formatDateCN(selectedMoodDate);
-  document.querySelector('#card-mood .card-title').innerHTML =
-    `<span><span class="icon">💭</span>心情记录 <span style="font-size:11px;color:var(--text-secondary);font-weight:400">（编辑：${label}）</span></span>`;
+  // 【2026.12.02 改 R16】只重写标题文字，#moodTitle 外面的「!」不再被冲掉
+  const title = document.getElementById('moodTitle');
+  if (title) title.innerHTML =
+    `<span class="icon">💭</span>心情记录 <span style="font-size:11px;color:var(--text-secondary);font-weight:400">（编辑：${label}）</span>`;
 }
-// 【2026.12.02 新增】词表只建一次：九组静态按钮，选中态由 renderMoodEditor 负责切
+// 【2026.12.02 改 R17】一排 7 个常用词（emoji + 词），不再画九宫格
 function renderMoodWords() {
   const box = document.getElementById('moodWords');
   if (!box || box.dataset.built === '1') return;
-  let html = '';
-  for (const aro of MOOD_AROUSAL_ORDER) {
-    html += '<div class="mood-word-row">';
-    for (const val of MOOD_VALENCE_ORDER) {
-      const lv = MOOD_LEVELS.find(x => x.valence === val && x.arousal === aro);
-      if (!lv) continue;
-      html += `<div class="mood-word-group"><div class="mood-word-head">${val} · ${aro}唤醒</div><div class="mood-word-list">`;
-      lv.words.forEach((w, i) => {
-        html += `<button type="button" class="mood-word" data-word="${escapeHtml(w)}" title="${escapeHtml(w)}（程度：${MOOD_INTENSITY_LABEL[i]}）">${escapeHtml(w)}</button>`;
-      });
-      html += '</div></div>';
-    }
-    html += '</div>';
-  }
-  box.innerHTML = html;
+  box.innerHTML = MOOD_PICKS.map(p =>
+    `<button type="button" class="mood-word" data-word="${escapeHtml(p.word)}" title="${escapeHtml(p.word)}（${escapeHtml(p.valence)} · ${escapeHtml(p.arousal)}唤醒）"><span class="mw-emoji">${p.emoji}</span>${escapeHtml(p.word)}</button>`
+  ).join('');
   box.dataset.built = '1';
 }
 function selectMoodDate(ds) { selectedMoodDate = ds; renderMoodCalendar(); }
@@ -1468,8 +1484,27 @@ function selectMoodWord(word) {
   entry.arousal = info.arousal;
   entry.intensity = info.intensity;
   entry.emoji = info.emoji;
+  delete entry.custom;
   data.mood[selectedMoodDate] = entry;
   // 【修改点】实时刷新：心情变化同步更新日历圆点与打卡卡片
+  saveData(); renderTodos(); renderMoodCalendar(); renderCheckins(); renderJourney();
+}
+
+// 【2026.12.02 新增 R17】对不上就自己写一句：没有固定情绪坐标，统一挂 ✍️
+function selectMoodCustom() {
+  const inp = document.getElementById('moodCustomInput');
+  if (!inp) return;
+  const word = inp.value.trim().slice(0, MOOD_CUSTOM_MAX);
+  if (!word) return;
+  const entry = data.mood[selectedMoodDate] || { note: '' };
+  entry.word = word;
+  entry.valence = '';
+  entry.arousal = '';
+  entry.intensity = 0;
+  entry.emoji = MOOD_CUSTOM_EMOJI;
+  entry.custom = true;
+  data.mood[selectedMoodDate] = entry;
+  inp.value = '';
   saveData(); renderTodos(); renderMoodCalendar(); renderCheckins(); renderJourney();
 }
 function saveMoodNote() {
@@ -2456,6 +2491,13 @@ function bindEvents() {
     if (btn) selectMoodWord(btn.dataset.word);
   });
   document.getElementById('moodNote').addEventListener('input', saveMoodNote);
+  // 【2026.12.02 新增 R17】自己写一句：点「记下」或回车都算
+  const moodCustomBtn = document.getElementById('moodCustomBtn');
+  if (moodCustomBtn) moodCustomBtn.addEventListener('click', selectMoodCustom);
+  const moodCustomInput = document.getElementById('moodCustomInput');
+  if (moodCustomInput) moodCustomInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); selectMoodCustom(); }
+  });
   document.getElementById('calPrev').addEventListener('click', () => {
     calMonth--; if (calMonth<0){calMonth=11;calYear--;} renderMoodCalendar();
   });
@@ -2682,6 +2724,18 @@ function bindEvents() {
 
 // ========== 【分区 6】页面初始化入口（主业务启动：读数据 → 包裹卡片 → 绑事件 → 首渲染） ==========
 // ---------- 启动 ----------
+/* 【2026.12.02 新增 R16】心情卡右上角的「!」：填一次模型 ↔ 图 对照浮层并绑定悬停 0.5s。
+   表在 core/archive.js 的 MODEL_ROWS，桌面端 core/models.py 是同一份内容。 */
+function initMoodHelp() {
+  const box = document.getElementById('moodHelp');
+  if (!box || box.dataset.built === '1') return;
+  const A = window.NvArchive;
+  if (!A || typeof A.helpHTML !== 'function') return;
+  box.innerHTML = A.helpHTML();
+  A.bindHelp(box);
+  box.dataset.built = '1';
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   loadData();
   // 【11.24】习惯区的「历史日期视图」只在本次跳转内临时生效：刷新/重开页面一律回到今天，
@@ -2692,6 +2746,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initCollapsibleCards();  // 先动态包裹所有卡片，再绑定事件和渲染内容
   bindEvents();
   refreshAll();
+  initMoodHelp();
   writeSnapshot();         // 【新增】每天首次打开存一份快照，防误删
 });
 

@@ -32,6 +32,96 @@
   };
 
   /* ------------------------------------------------------------
+     心理学模型 ↔ 图 对照表（2026.12.02 新增，R16）
+     ------------------------------------------------------------
+     一份数据三处用：
+       · 档案报告右上角的「!」
+       · 心情记录卡片右上角的「!」
+       · 桌面端 core/models.py 里的同内容 ROWS
+     改这张表要同步桌面，否则两端浮层会出现对不上的行。
+     内容来源：archive.html 右上角那张表（用户 2026-11-30 定的口径）。
+     ------------------------------------------------------------ */
+  var MODEL_TITLE = '模型 ↔ 图 的对应关系（点击模型名 → 百度百科）';
+  var MODEL_NOTE = '除开类型占比，其余模块均使用了合适的心理学模型，右上角有对应标注';
+  var MODEL_ROWS = [
+    { name: '峰终定律', where: '心情·月', what: '整体印象由最强那一刻和结尾决定', chart: '日历热力图' },
+    { name: '效价-唤醒', where: '心情·周', what: '情绪两维：好不好 × 有没有劲', chart: '折线只够画效价，二维要加“精力”' },
+    { name: '进度原则', where: '待办·逐条', what: '看得见的小进展比总数更能推动人', chart: '每条一行，实心=已完成' },
+    { name: '目标梯度效应', where: '待办/rating', what: '越接近目标投入越猛', chart: '进度条与距下一档差多少' },
+    { name: '损失厌恶', where: '习惯打卡', what: '断一天的痛大于连一天的快', chart: '连续格子，断一天留空洞' },
+    { name: '刻意练习', where: '单曲成长', what: '在能力边缘练 + 即时反馈', chart: '单曲折线 + 难度带' },
+    { name: '心流', where: '难度选择', what: '难度略高于当前最投入', chart: '定数×达成率散点' },
+    { name: '自我决定理论', where: '习惯标签', what: '自主 / 胜任 / 归属', chart: '文字标签，不画图' }
+  ];
+
+  function baike(word) {
+    return 'https://baike.baidu.com/search/word?word=' + encodeURIComponent(word);
+  }
+
+  /* 浮层本体：样式在报告 CSS 与 core/style.css 里各有一份（都叫 .pop） */
+  function modelPopHTML() {
+    var rows = MODEL_ROWS.map(function (r) {
+      return '<tr><td><a href="' + baike(r.name) + '" target="_blank" rel="noopener">' +
+        esc(r.name) + '</a></td><td>' + esc(r.where) + '</td><td>' + esc(r.what) +
+        '</td><td>' + esc(r.chart) + '</td></tr>';
+    }).join('');
+    return '<div class="pop"><h4>' + esc(MODEL_TITLE) + '</h4><table>' +
+      '<tr><th>模型</th><th>用在哪</th><th>它解决什么</th><th>对应的图</th></tr>' +
+      rows + '</table><p class="note">' + esc(MODEL_NOTE) + '</p></div>';
+  }
+
+  /* 「!」按钮 + 浮层；放进卡片标题或报告页头 */
+  function helpHTML() {
+    return '<div class="help"><button class="q" type="button" aria-label="模型说明">!</button>' +
+      modelPopHTML() + '</div>';
+  }
+
+  /* 悬停 0.5s 出、移出即收、点空白收起；data 标记防重复绑定（心情卡会重渲染） */
+  function bindHelp(root) {
+    var scope = root || document;
+    var helps = scope.querySelectorAll('.help');
+    for (var i = 0; i < helps.length; i++) {
+      (function (help) {
+        if (help.dataset.nvHelp === '1') return;
+        help.dataset.nvHelp = '1';
+        var tmr = null;
+        help.addEventListener('mouseenter', function () {
+          if (tmr) { clearTimeout(tmr); }
+          tmr = setTimeout(function () { help.classList.add('show'); }, 500);
+        });
+        help.addEventListener('mouseleave', function () {
+          if (tmr) { clearTimeout(tmr); tmr = null; }
+          help.classList.remove('show');
+        });
+        var q = help.querySelector('.q');
+        if (q) q.addEventListener('click', function (e) {
+          e.stopPropagation();
+          if (tmr) { clearTimeout(tmr); tmr = null; }
+          help.classList.toggle('show');
+        });
+        /* 浮层挂在卡片标题里，点里面的百科链接不能顺带把整张卡折叠掉 */
+        var pop = help.querySelector('.pop');
+        if (pop) pop.addEventListener('click', function (e) { e.stopPropagation(); });
+        document.addEventListener('click', function (e) {
+          if (!help.contains(e.target)) help.classList.remove('show');
+        });
+      })(helps[i]);
+    }
+  }
+
+  /* 报告是自包含静态页，交互只能内联脚本；与桌面 core/models.py 的 HELP_SCRIPT 同逻辑 */
+  var HELP_SCRIPT = "(function(){var h=document.querySelectorAll('.help');" +
+    "for(var i=0;i<h.length;i++){(function(x){var t=null;" +
+    "x.addEventListener('mouseenter',function(){if(t){clearTimeout(t);}" +
+    "t=setTimeout(function(){x.classList.add('show');},500);});" +
+    "x.addEventListener('mouseleave',function(){if(t){clearTimeout(t);t=null;}" +
+    "x.classList.remove('show');});" +
+    "var q=x.querySelector('.q');if(q){q.addEventListener('click',function(e){" +
+    "e.stopPropagation();if(t){clearTimeout(t);t=null;}x.classList.toggle('show');});}" +
+    "document.addEventListener('click',function(e){if(!x.contains(e.target)){x.classList.remove('show');}});" +
+    "})(h[i]);}})();";
+
+  /* ------------------------------------------------------------
      基线：用户当前账号四张卡的真实内容
      来源 = 用户提供的网页截图（2026-11-30），非实时接口返回，
      source 标为 screenshot，绝不冒充 live 数据。
@@ -297,6 +387,8 @@
         var v = moods[k];
         return {
           date: k,
+          // 2026.12.02 改（R17）：带上 emoji，报告里的心情一行也能一眼看出状态
+          emoji: v.emoji || '',
           word: v.word || v.emoji || '',
           note: String(v.note || '').slice(0, 60)
         };
@@ -458,14 +550,34 @@
       '.tag.amber{background:rgba(255,179,71,.18);color:#9a6b1f}',
       '.muted{color:#999;font-size:12.5px;margin:4px 0 0}',
       '.done{color:#9CA3AF;text-decoration:line-through}',
-      '.note{background:#fff;border:1px dashed #ccd3e0;border-radius:12px;padding:14px 16px;font-size:12.5px;color:#666}'
+      '.note{background:#fff;border:1px dashed #ccd3e0;border-radius:12px;padding:14px 16px;font-size:12.5px;color:#666}',
+      /* 2026.12.02 新增（R16）：右上角「!」+ 模型↔图 对照浮层，与桌面 report_html.py 逐条一致 */
+      '.hd{position:relative;margin:0 0 6px}',
+      '.help{position:absolute;right:0;top:0}',
+      '.q{width:26px;height:26px;border-radius:50%;border:1px solid #dbe3ef;background:#fff;',
+      'color:#2f6f95;font:700 14px/1 inherit;cursor:pointer;padding:0}',
+      '.help::after{content:"";position:absolute;right:0;top:26px;width:26px;height:12px}',
+      '.pop{position:absolute;right:0;top:32px;width:600px;max-width:calc(100vw - 40px);',
+      'background:#fff;border:1px solid #e2e8f1;border-radius:12px;',
+      'box-shadow:0 12px 30px rgba(30,50,90,.16);padding:12px 14px;',
+      'opacity:0;visibility:hidden;transition:opacity .14s ease,visibility .14s;z-index:9}',
+      '.help:hover .pop,.help:focus-within .pop,.help.show .pop{opacity:1;visibility:visible}',
+      '.pop h4{margin:0 0 8px;font-size:13px;color:#2f6f95}',
+      '.pop table{width:100%;border-collapse:collapse;font-size:11.5px}',
+      '.pop th,.pop td{text-align:left;padding:5px 6px;border-bottom:1px solid #f1f3f8;',
+      'vertical-align:top;width:auto}',
+      '.pop th{color:#8892a4;font-weight:500}',
+      '.pop td:first-child,.pop td:nth-child(2){white-space:nowrap}',
+      '.pop a{color:#2f6f95;text-decoration:none;border-bottom:1px dashed #b9d6ea}',
+      '.pop a:hover{color:#66CCFF;border-bottom-color:#66CCFF}',
+      '.pop .note{color:#9aa3b4;font-size:11px;margin:8px 0 0;background:none;border:none;padding:0}'
     ].join('');
 
     var h = '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">';
     h += '<meta name="viewport" content="width=device-width,initial-scale=1">';
     h += '<title>冉星档案 · ' + esc(obj.owner && obj.owner.nickname || '') + '</title>';
     h += '<style>' + css + '</style></head><body><div class="wrap">';
-    h += '<h1>冉星档案</h1>';
+    h += '<div class="hd"><h1>冉星档案</h1>' + helpHTML() + '</div>';
     h += '<div class="meta">昵称：' + esc(obj.owner && obj.owner.nickname || '未设置') +
          ' ｜ 板块：' + gameIds.length + ' 个 ｜ 导出时间：' + esc(dateTimeOf()) + '</div>';
 
@@ -511,7 +623,9 @@
 
       h += '<section class="block"><h2>心情记录 <span class="src">效价 × 唤醒</span></h2>';
       var trMood = detail.moods.map(function (m) {
-        return '<tr><td>' + esc(m.date) + '</td><td>' + esc(m.word || '—') + '</td>' +
+        // 2026.12.02 改（R17）：词前带 emoji，与桌面报告、心情页一致
+        var w = m.word === '—' || !m.word ? '—' : ((m.emoji ? m.emoji + ' ' : '') + m.word);
+        return '<tr><td>' + esc(m.date) + '</td><td>' + esc(w) + '</td>' +
                '<td>' + esc(m.note) + '</td></tr>';
       }).join('');
       h += '<div class="card"><h3>心情</h3>' +
@@ -528,7 +642,7 @@
     // 2026.12.02 改（R06）：明细也进报告了，声明要跟着改，且与桌面端 report_html.py 逐字一致
     h += '<div class="note">本报告含概览与明细（待办、习惯打卡、心情记录、便签），'
       + '游戏板块只保留各游戏最新一份；不含查分凭证、Token 或后端地址。</div>';
-    h += '</div></body></html>';
+    h += '</div><script>' + HELP_SCRIPT + '</script></body></html>';
     return h;
   }
 
@@ -586,6 +700,10 @@
     exportJSON: exportJSON,
     exportHTML: exportHTML,
     buildHTML: buildHTML,
+    MODEL_ROWS: MODEL_ROWS,
+    modelPopHTML: modelPopHTML,
+    helpHTML: helpHTML,
+    bindHelp: bindHelp,
     merge: merge,
     importText: importText
   };
