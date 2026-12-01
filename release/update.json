@@ -1,9 +1,9 @@
 {
-  "version": "1.0.1003",
-  "url": "https://si00008.github.io/Novarise/release/Novarise-setup_1.0.1003.exe",
-  "sha256": "bb67acbab553b2faf2eca24adf24c89c2963be80c2d7d0229911dd28595c7fff",
-  "size": 34655337,
-  "notes": "修游戏数据页报错：刷新时表格被当动态控件删掉，再访问就抛 already deleted；结果卡片拆成「文字层 + 常驻表格」，切分类 / 拉取失败 / 原始 JSON 三条分支都不再碰已删对象；安装包版本号改为编译时注入，不再写死在 is…",
+  "version": "1.0.1004",
+  "url": "https://si00008.github.io/Novarise/release/Novarise-setup_1.0.1004.exe",
+  "sha256": "e3d8227ea51e0e783b0ac85b2e92fc7f57f37ed463a18eb8e37076117bee01b8",
+  "size": 34714861,
+  "notes": "今日页概览只说没记心情和到期未完成的待办，其余不占版面；每日一句挪到概览与便签之间；待办日期框可直接敲整串（2026-12-02 / 2026年12月2日 / 20261202），搜索框移到最左；心情改用 27 个词：效价 × 唤醒分九组、…",
   "channel": "stable",
   "forced": false
 }

@@ -280,13 +280,9 @@
     <!-- 心情 -->
     <section class="card" id="card-mood">
       <div class="card-title"><span><span class="icon">💭</span>心情记录</span></div>
-      <div class="mood-emojis" id="moodEmojis">
-        <div class="mood-emoji" data-mood="😄">😄</div>
-        <div class="mood-emoji" data-mood="🙂">🙂</div>
-        <div class="mood-emoji" data-mood="😐">😐</div>
-        <div class="mood-emoji" data-mood="😔">😔</div>
-        <div class="mood-emoji" data-mood="😢">😢</div>
-      </div>
+      <!-- 2026.12.02 改（R10）：表情包换成罗素环形模型的词表，九组各三个程度 -->
+      <div class="mood-words" id="moodWords"></div>
+      <p class="mood-words-tip">心情按「效价（好受 / 难受）× 唤醒（激动 / 平静）」两个维度记，同一格里再分轻、中、重三档；选词比选表情准，回看时也更容易说清当时到底怎么了。</p>
       <textarea class="mood-note" id="moodNote" placeholder="写一句话记录这天的心情..." rows="2" maxlength="100"></textarea>
       <div class="mood-calendar">
         <div class="cal-header">
@@ -312,7 +308,8 @@
       <div class="card-body">
         <div class="cat-filter-bar" id="checkinCatFilter">
           <span class="cat-chip active" data-cat="全部">全部</span>
-          <button class="btn btn-ghost btn-sm cat-manage-btn" id="habitCatManageBtn" type="button">⚙️ 管理</button>
+          <button class="btn btn-ghost btn-sm cat-manage-btn" id="habitCatManageBtn" type="button">⚙️ 管理分类</button>
+          <button class="btn btn-ghost btn-sm cat-manage-btn" id="habitItemManageBtn" type="button">🧩 管理习惯</button>
         </div>
         <div class="checkin-date-tip" id="checkinDateTip" style="display:none;">正在查看 <span id="checkinDateLabel"></span> 的打卡记录（历史只读）<button class="btn btn-ghost btn-sm" id="checkinBackTodayBtn" type="button" style="margin-left:8px;">回到今天</button></div>
         <div id="checkinContainer"></div>
@@ -647,6 +644,30 @@
       <button class="btn btn-sm" id="cmAdd" type="button">添加</button>
     </div>
     <div class="cm-tip" id="cmTip"></div>
+  </div>
+</div>
+
+<!-- 2026.12.02 新增（R13）：通用确认弹窗，确认在右、取消在左、点窗口外侧等同取消 -->
+<div class="modal-mask" id="confirmMask" style="display:none;position:fixed;inset:0;z-index:1200;background:rgba(0,0,0,0.5);justify-content:center;align-items:center;">
+  <div class="modal" style="width:92%;max-width:360px;background:var(--card-bg,#fff);border-radius:14px;padding:20px;box-shadow:0 8px 32px rgba(0,0,0,0.2);box-sizing:border-box;">
+    <h3 id="confirmTitle" style="margin:0 0 10px;font-size:16px;">确认</h3>
+    <p id="confirmText" style="margin:0 0 18px;font-size:13.5px;line-height:1.65;color:var(--text-secondary,#666);"></p>
+    <div style="display:flex;justify-content:flex-end;gap:10px;">
+      <button class="btn btn-ghost" id="confirmCancel" type="button">取消</button>
+      <button class="btn btn-primary" id="confirmOk" type="button">确认</button>
+    </div>
+  </div>
+</div>
+
+<!-- 2026.12.02 新增（R14）：管理习惯（改名 / 换图标 / 调顺序 / 删除） -->
+<div class="modal-mask" id="habitItemMask" style="display:none;position:fixed;inset:0;z-index:1100;background:rgba(0,0,0,0.5);justify-content:center;align-items:center;">
+  <div class="modal" style="width:94%;max-width:470px;max-height:78vh;overflow:auto;background:var(--card-bg,#fff);border-radius:14px;padding:18px;box-shadow:0 8px 32px rgba(0,0,0,0.2);box-sizing:border-box;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+      <h3 style="margin:0;font-size:17px;">管理习惯</h3>
+      <button id="hiClose" type="button" style="background:none;border:none;font-size:18px;cursor:pointer;line-height:1;color:var(--text-secondary,#666);">✕</button>
+    </div>
+    <p style="margin:0 0 12px;font-size:12px;line-height:1.6;color:var(--text-secondary,#777);">点图标换成下一个；名字改完点别处即保存；↑↓ 调顺序；删除不可恢复。</p>
+    <div id="hiList"></div>
   </div>
 </div>
 

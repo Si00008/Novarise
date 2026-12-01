@@ -267,7 +267,7 @@ const STORAGE_KEY = 'Novarise_data';
 // 【本轮】数据版本号：旧数据读进来后由 migrateData 统一补齐字段并升到最新版本
 // 【11.24】升为 2.4.11：本批新增 分类列表 / 按日便签 / 收藏分类 / 打卡日志 四个字段，
 // 升级后旧存档会整体回写一次（migratedFrom 与新版本不等即触发），之后不再重复写存储
-const DATA_VERSION = '2.4.11';
+const DATA_VERSION = '2.4.12';
 const TODO_TYPES = ['工作', '生活', '学习', '效率', '项目', '其他'];
 
 /* ============================================
@@ -282,6 +282,47 @@ const HABIT_OTHER = '其他';           // 习惯分类被删除时的迁移目�
 const CAT_MAX = 8;                    // 分类数量上限（含默认）
 const QUOTE_CATS = ['通用', '原创', '网络流行', '影视台词', '名人名言', '书籍语录'];
 const ALL_CAT = '全部';                // 筛选栏「全部」项
+
+/* ============================================
+   【2026.12.02 新增】心情词表（台账 R10）
+   依据罗素环形模型：效价（好 / 中 / 差）× 唤醒（高 / 中 / 低），
+   九组各三个词，程度由轻到重。桌面版 core/mood_words.py 是同一份表，
+   两端必须逐字一致，否则导出的备份在另一边会认不出词。
+   数据形状：mood['YYYY-MM-DD'] = { word, valence, arousal, intensity, emoji, note }
+   emoji 字段保留不删 —— 日历圆点、旧备份都还在读它。
+   ============================================ */
+const MOOD_LEVELS = [
+  { key: 'good-high',  valence: '好', arousal: '高', words: ['来劲', '兴奋', '狂喜'], emoji: '🥳' },
+  { key: 'good-mid',   valence: '好', arousal: '中', words: ['舒心', '开心', '雀跃'], emoji: '🙂' },
+  { key: 'good-low',   valence: '好', arousal: '低', words: ['放松', '安宁', '惬意'], emoji: '😌' },
+  { key: 'plain-high', valence: '中', arousal: '高', words: ['警觉', '忙碌', '紧绷'], emoji: '😐' },
+  { key: 'plain-mid',  valence: '中', arousal: '中', words: ['平稳', '平常', '平淡'], emoji: '😐' },
+  { key: 'plain-low',  valence: '中', arousal: '低', words: ['慵懒', '放空', '困倦'], emoji: '😴' },
+  { key: 'bad-high',   valence: '差', arousal: '高', words: ['烦躁', '恼火', '愤怒'], emoji: '😡' },
+  { key: 'bad-mid',    valence: '差', arousal: '中', words: ['失落', '沮丧', '难过'], emoji: '😔' },
+  { key: 'bad-low',    valence: '差', arousal: '低', words: ['疲惫', '无力', '消沉'], emoji: '😢' },
+];
+const MOOD_AROUSAL_ORDER = ['高', '中', '低'];
+const MOOD_VALENCE_ORDER = ['好', '中', '差'];
+const MOOD_INTENSITY_LABEL = ['轻', '中', '重'];
+// 旧数据只有表情时按这张表兜一个词，查不到就留空，不硬猜
+const EMOJI_TO_WORD = {
+  '😄': '开心', '🥳': '狂喜', '🙂': '舒心', '😌': '安宁',
+  '😐': '平常', '😔': '失落', '😢': '难过', '😡': '愤怒', '😴': '困倦',
+};
+function moodInfoOfWord(word) {
+  for (const lv of MOOD_LEVELS) {
+    const i = lv.words.indexOf(word);
+    if (i >= 0) return { valence: lv.valence, arousal: lv.arousal, intensity: i + 1, emoji: lv.emoji, key: lv.key };
+  }
+  return null;
+}
+function moodWordOf(entry) {
+  if (!entry || typeof entry !== 'object') return '';
+  const w = String(entry.word || '').trim();
+  if (w) return w;
+  return EMOJI_TO_WORD[String(entry.emoji || '').trim()] || '';
+}
 
 // 取当前可用的分类列表：优先用用户自定义后的存档，缺省回落默认
 function todoCats() {
@@ -835,8 +876,34 @@ function handleGroupToggle(e) {
   const icon = g.querySelector('[data-toggle-icon]');
   if (icon) icon.textContent = g.classList.contains('expanded') ? '▾' : '▸';
 }
-function clearDone() {
+/* 2026.12.02 新增（R13）：自定义确认框。
+   原生 confirm 改不了按钮顺序，也做不到「点窗口外侧 = 取消」，
+   样式还和整站不一致，所以自建一个：取消在左、确认在右。 */
+let confirmResolve = null;
+function askConfirm(text, okText, title) {
+  return new Promise(resolve => {
+    const mask = document.getElementById('confirmMask');
+    if (!mask) { resolve(window.confirm(text)); return; }   // DOM 缺了就退回原生，别把功能卡死
+    document.getElementById('confirmTitle').textContent = title || '确认';
+    document.getElementById('confirmText').textContent = text;
+    document.getElementById('confirmOk').textContent = okText || '确认';
+    confirmResolve = resolve;
+    mask.style.display = 'flex';
+  });
+}
+function closeConfirm(ok) {
+  const mask = document.getElementById('confirmMask');
+  if (mask) mask.style.display = 'none';
+  const fn = confirmResolve;
+  confirmResolve = null;
+  if (fn) fn(!!ok);
+}
+async function clearDone() {
   const today = todayStr();
+  const hit = data.todos.filter(t => t.date === today && t.done).length;
+  if (!hit) { showToast('今天没有已完成的待办'); return; }
+  const ok = await askConfirm(`确认清除今天已完成的 ${hit} 条待办吗？清除后不可恢复。`, '清除', '清空已完成');
+  if (!ok) return;
   data.todos = data.todos.filter(t => !(t.date === today && t.done));
   // 【修改点】实时刷新
   saveData(); renderTodos(); renderCheckins(); renderMoodCalendar(); renderJourney();
@@ -1331,7 +1398,7 @@ function renderMoodCalendar() {
     const tips = [];
     if (todoCnt) tips.push(`待办 ${todoCnt}`);
     if (checkinCnt) tips.push(`打卡 ${checkinCnt}`);
-    if (mood) tips.push(`心情 ${mood.emoji}`);
+    if (mood) tips.push(`心情 ${moodWordOf(mood) || mood.emoji}`);
     const tipTitle = tips.length ? `${formatDateCN(ds)}：${tips.join(' · ')}` : '';
     // 【修改点】事件小圆点：多个时并排显示在日期数字下方
     const dots = [
@@ -1357,9 +1424,11 @@ function renderMoodCalendar() {
   updateCardOverviews();
 }
 function renderMoodEditor() {
+  renderMoodWords();
   const m = data.mood[selectedMoodDate] || { emoji:'', note:'' };
-  document.querySelectorAll('#moodEmojis .mood-emoji').forEach(el =>
-    el.classList.toggle('selected', el.dataset.mood === m.emoji)
+  const cur = moodWordOf(m);
+  document.querySelectorAll('#moodWords .mood-word').forEach(el =>
+    el.classList.toggle('selected', el.dataset.word === cur)
   );
   document.getElementById('moodNote').value = m.note || '';
   const isToday = selectedMoodDate === todayStr();
@@ -1367,10 +1436,39 @@ function renderMoodEditor() {
   document.querySelector('#card-mood .card-title').innerHTML =
     `<span><span class="icon">💭</span>心情记录 <span style="font-size:11px;color:var(--text-secondary);font-weight:400">（编辑：${label}）</span></span>`;
 }
+// 【2026.12.02 新增】词表只建一次：九组静态按钮，选中态由 renderMoodEditor 负责切
+function renderMoodWords() {
+  const box = document.getElementById('moodWords');
+  if (!box || box.dataset.built === '1') return;
+  let html = '';
+  for (const aro of MOOD_AROUSAL_ORDER) {
+    html += '<div class="mood-word-row">';
+    for (const val of MOOD_VALENCE_ORDER) {
+      const lv = MOOD_LEVELS.find(x => x.valence === val && x.arousal === aro);
+      if (!lv) continue;
+      html += `<div class="mood-word-group"><div class="mood-word-head">${val} · ${aro}唤醒</div><div class="mood-word-list">`;
+      lv.words.forEach((w, i) => {
+        html += `<button type="button" class="mood-word" data-word="${escapeHtml(w)}" title="${escapeHtml(w)}（程度：${MOOD_INTENSITY_LABEL[i]}）">${escapeHtml(w)}</button>`;
+      });
+      html += '</div></div>';
+    }
+    html += '</div>';
+  }
+  box.innerHTML = html;
+  box.dataset.built = '1';
+}
 function selectMoodDate(ds) { selectedMoodDate = ds; renderMoodCalendar(); }
-function selectMoodEmoji(emoji) {
-  if (!data.mood[selectedMoodDate]) data.mood[selectedMoodDate] = { emoji, note:'' };
-  else data.mood[selectedMoodDate].emoji = emoji;
+// 【2026.12.02 改】选词代替选表情：一次写全 word / 效价 / 唤醒 / 程度 / 兼容表情
+function selectMoodWord(word) {
+  const info = moodInfoOfWord(word);
+  if (!info) return;
+  const entry = data.mood[selectedMoodDate] || { emoji: '', note: '' };
+  entry.word = word;
+  entry.valence = info.valence;
+  entry.arousal = info.arousal;
+  entry.intensity = info.intensity;
+  entry.emoji = info.emoji;
+  data.mood[selectedMoodDate] = entry;
   // 【修改点】实时刷新：心情变化同步更新日历圆点与打卡卡片
   saveData(); renderTodos(); renderMoodCalendar(); renderCheckins(); renderJourney();
 }
@@ -1378,7 +1476,7 @@ function saveMoodNote() {
   const note = document.getElementById('moodNote').value.trim();
   if (!data.mood[selectedMoodDate]) {
     if (!note) return;
-    data.mood[selectedMoodDate] = { emoji:'🙂', note };
+    data.mood[selectedMoodDate] = { word: '', emoji: '🙂', note };
   } else {
     data.mood[selectedMoodDate].note = note;
   }
@@ -1415,7 +1513,7 @@ function openMoodDetail(ds) {
   // 心情
   html += `<div><div style="font-size:13px;font-weight:600;margin-bottom:4px">💭 心情</div>`;
   html += mood
-    ? `<div style="font-size:18px">${mood.emoji || ''}${mood.note ? ' <span style="font-size:13px;color:var(--text-secondary)">' + escapeHtml(mood.note) + '</span>' : ''}</div>`
+    ? `<div style="font-size:18px">${moodWordOf(mood) || mood.emoji || ''}${mood.note ? ' <span style="font-size:13px;color:var(--text-secondary)">' + escapeHtml(mood.note) + '</span>' : ''}</div>`
     : `<div style="font-size:12px;color:var(--text-secondary)">未记录心情</div>`;
   html += `</div>`;
 
@@ -1507,11 +1605,12 @@ function renderCheckinCatFilter() {
   const cur = (data.checkinFilterCat === ALL_CAT || cats.includes(data.checkinFilterCat))
     ? data.checkinFilterCat : ALL_CAT;
   data.checkinFilterCat = cur;
-  const btn = bar.querySelector('.cat-manage-btn');   // 先取到引用，重建后再挂回去
+  // 【2026.12.02 改】这里现在有两个入口（管理分类 / 管理习惯），重建时都要挂回去
+  const btns = Array.from(bar.querySelectorAll('.cat-manage-btn'));
   bar.innerHTML = [ALL_CAT].concat(cats).map(c =>
     `<span class="cat-chip${c === cur ? ' active' : ''}" data-cat="${escapeHtml(c)}">${escapeHtml(c)}</span>`
   ).join('');
-  if (btn) bar.appendChild(btn);
+  btns.forEach(b => bar.appendChild(b));
 }
 // 习惯卡顶部「正在查看某日」提示：仅非今天时出现
 function renderCheckinDateTip() {
@@ -1521,6 +1620,92 @@ function renderCheckinDateTip() {
   const isToday = ds === todayStr();
   if (tip) tip.style.display = isToday ? 'none' : 'block';
   if (label) label.textContent = isToday ? '今天' : formatDateCN(ds);
+}
+
+/* ============================================
+   【2026.12.02 新增】管理习惯（R14）
+   分类管理只管分类；习惯本身的改名 / 换图标 / 调顺序 / 删除原来没有入口。
+   数据结构沿用 data.checkins，字段一个不加，桌面端同一份数据直接认。
+   ============================================ */
+const HI_EMOJIS = ['⭐', '💧', '🏃', '📚', '😴', '🧘', '🥗', '🎯', '🎵', '💪', '🌱', '🛏️'];
+
+function openHabitItemManage() {
+  renderHabitItemList();
+  const mask = document.getElementById('habitItemMask');
+  if (mask) mask.style.display = 'flex';
+}
+function closeHabitItemManage() {
+  const mask = document.getElementById('habitItemMask');
+  if (mask) mask.style.display = 'none';
+  refreshAfterHabitEdit();
+}
+function renderHabitItemList() {
+  const box = document.getElementById('hiList');
+  if (!box) return;
+  const list = data.checkins || [];
+  if (!list.length) {
+    box.innerHTML = '<p style="color:#999;font-size:13px;margin:8px 0;">还没有习惯，先用「新建习惯」加一个。</p>';
+    return;
+  }
+  box.innerHTML = list.map((c, i) => `
+    <div class="hi-row" data-hi-row="${i}">
+      <button type="button" class="hi-emoji" data-hi-emoji="${i}" title="点一下换下一个图标">${c.emoji || '⭐'}</button>
+      <input type="text" class="hi-name" data-hi-name="${i}" value="${escapeHtml(c.name || '')}" maxlength="12">
+      <span class="hi-target">${escapeHtml(String(c.target == null ? 1 : c.target))}</span>
+      <button type="button" class="btn btn-ghost btn-sm" data-hi-up="${i}"${i === 0 ? ' disabled' : ''}>↑</button>
+      <button type="button" class="btn btn-ghost btn-sm" data-hi-down="${i}"${i === list.length - 1 ? ' disabled' : ''}>↓</button>
+      <button type="button" class="btn btn-ghost btn-sm" data-hi-del="${i}">删除</button>
+    </div>`).join('');
+}
+function refreshAfterHabitEdit() {
+  saveData();
+  renderCheckins();
+  renderJourney();
+  renderMoodCalendar();
+  updateCardOverviews();
+}
+function habitRename(i, raw) {
+  const c = (data.checkins || [])[i];
+  if (!c) return;
+  const name = String(raw || '').trim();
+  if (!name || name === c.name) { renderHabitItemList(); return; }
+  c.name = name;
+  refreshAfterHabitEdit();
+  renderHabitItemList();
+  showToast('已改名');
+}
+function habitCycleEmoji(i) {
+  const c = (data.checkins || [])[i];
+  if (!c) return;
+  const cur = String(c.emoji || '');
+  const at = HI_EMOJIS.indexOf(cur);
+  c.emoji = HI_EMOJIS[(at + 1) % HI_EMOJIS.length];
+  refreshAfterHabitEdit();
+  renderHabitItemList();
+}
+function habitMove(i, delta) {
+  const list = data.checkins || [];
+  const j = i + delta;
+  if (j < 0 || j >= list.length) return;
+  const tmp = list[i]; list[i] = list[j]; list[j] = tmp;
+  refreshAfterHabitEdit();
+  renderHabitItemList();
+}
+async function habitDelete(i) {
+  const list = data.checkins || [];
+  const c = list[i];
+  if (!c) return;
+  const ok = await askConfirm(`删除习惯「${c.name || ''}」？它在这个习惯上的历史打卡记录也会一起清掉。`, '删除', '删除习惯');
+  if (!ok) return;
+  data.checkins = list.filter((_, k) => k !== i);
+  // 打卡日志里同一个 id 也清掉，免得留下孤儿记录
+  Object.keys(data.checkinLog || {}).forEach(day => {
+    const node = data.checkinLog[day];
+    if (node && typeof node === 'object') delete node[c.id];
+  });
+  refreshAfterHabitEdit();
+  renderHabitItemList();
+  showToast('已删除');
 }
 
 function catList(kind) { return kind === 'habit' ? habitCats() : todoCats(); }
@@ -1844,7 +2029,7 @@ function renderJourney() {
   if (todos.length > 0) stats.push(`<span class="journey-stat ${td===todos.length?'highlight':''}">📋 待办 ${td}/${todos.length}</span>`);
   if (dayCheckins.length > 0) stats.push(`<span class="journey-stat">✅ 达标 ${doneCheckins}/${dayCheckins.length} 项</span>`);
   if (totalCups > 0) stats.push(`<span class="journey-stat">💧 累计 ${totalCups} 次</span>`);
-  if (mood) stats.push(`<span class="journey-stat highlight">${mood.emoji}</span>`);
+  if (mood) stats.push(`<span class="journey-stat highlight">${moodWordOf(mood) || mood.emoji}</span>`);
   summaryEl.innerHTML = stats.length > 0
     ? `<span style="font-size:12px;color:var(--text-secondary);margin-right:6px">${label}：</span>` + stats.join('')
     : `<span class="journey-detail-empty">${label} 还没有任何记录</span>`;
@@ -1958,9 +2143,16 @@ function journeyCheckMinus(id, date) {
 }
 
 // 在"时间机器"里选心情
+// 【2026.12.02 改】这里选的是表情，得把 word 清掉：否则心情页仍显示上一次的词，
+// 同一天出现「词是旧的、表情是新的」两套说法
 function journeySelectMood(emoji, date) {
-  if (!data.mood[date]) data.mood[date] = { emoji, note:'' };
-  else data.mood[date].emoji = emoji;
+  const entry = data.mood[date] || { emoji, note:'' };
+  entry.emoji = emoji;
+  entry.word = '';
+  entry.valence = '';
+  entry.arousal = '';
+  entry.intensity = 0;
+  data.mood[date] = entry;
   saveData();
   renderMoodCalendar();
   renderTodos(); // 【修改点】实时刷新待办
@@ -2013,7 +2205,7 @@ function getCardOverviewData(card) {
   }
   if (card.id === 'card-mood') {
     const m = data.mood[todayStr()];
-    return m ? m.emoji : '—';
+    return m ? (moodWordOf(m) || m.emoji || '—') : '—';
   }
   return null;
 }
@@ -2258,8 +2450,10 @@ function bindEvents() {
   });
 
   // 心情
-  document.getElementById('moodEmojis').addEventListener('click', e => {
-    if (e.target.classList.contains('mood-emoji')) selectMoodEmoji(e.target.dataset.mood);
+  const moodWordsBox = document.getElementById('moodWords');
+  if (moodWordsBox) moodWordsBox.addEventListener('click', e => {
+    const btn = e.target.closest('.mood-word');
+    if (btn) selectMoodWord(btn.dataset.word);
   });
   document.getElementById('moodNote').addEventListener('input', saveMoodNote);
   document.getElementById('calPrev').addEventListener('click', () => {
@@ -2332,6 +2526,27 @@ function bindEvents() {
   safeBind('checkinBackTodayBtn', 'click', () => jumpToDate(todayStr()));
   safeBind('todoCatManageBtn', 'click', () => openCatManage('todo'));
   safeBind('habitCatManageBtn', 'click', () => openCatManage('habit'));
+  // 【2026.12.02 新增】管理习惯（R14）与通用确认框（R13）
+  safeBind('habitItemManageBtn', 'click', openHabitItemManage);
+  safeBind('hiClose', 'click', closeHabitItemManage);
+  safeBind('habitItemMask', 'click', e => { if (e.target === e.currentTarget) closeHabitItemManage(); });
+  safeBind('hiList', 'click', e => {
+    const emo = e.target.closest('[data-hi-emoji]');
+    if (emo) { habitCycleEmoji(+emo.dataset.hiEmoji); return; }
+    const up = e.target.closest('[data-hi-up]');
+    if (up) { habitMove(+up.dataset.hiUp, -1); return; }
+    const down = e.target.closest('[data-hi-down]');
+    if (down) { habitMove(+down.dataset.hiDown, 1); return; }
+    const del = e.target.closest('[data-hi-del]');
+    if (del) { habitDelete(+del.dataset.hiDel); return; }
+  });
+  safeBind('hiList', 'change', e => {
+    const inp = e.target.closest('[data-hi-name]');
+    if (inp) habitRename(+inp.dataset.hiName, inp.value);
+  });
+  safeBind('confirmOk', 'click', () => closeConfirm(true));
+  safeBind('confirmCancel', 'click', () => closeConfirm(false));
+  safeBind('confirmMask', 'click', e => { if (e.target === e.currentTarget) closeConfirm(false); });
   safeBind('cmClose', 'click', closeCatManage);
   safeBind('catManageMask', 'click', e => { if (e.target === e.currentTarget) closeCatManage(); });
   safeBind('cmAdd', 'click', () => addCategory(document.getElementById('cmInput').value));
