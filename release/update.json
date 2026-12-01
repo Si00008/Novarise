@@ -1,9 +1,9 @@
 {
-  "version": "1.0.1005",
-  "url": "https://si00008.github.io/Novarise/release/Novarise-setup_1.0.1005.exe",
-  "sha256": "6d370d8b9e3bb3dd73f7ed78f805d926cc1fd1e32cd7f14f06f8ce33f7dbca3e",
-  "size": 34713763,
-  "notes": "习惯打卡可新建、改名换图标、删除；分类与计划天数和网页端同一套字段；导出报告合并成一份：概览 → 游戏 rating → 待办 / 习惯 / 心情 / 便签明细；报告规模长期显示 0 是字段错位（读 habits/moodLog），已改为 …",
+  "version": "1.0.1006",
+  "url": "https://si00008.github.io/Novarise/release/Novarise-setup_1.0.1006.exe",
+  "sha256": "71a69909128e0619fe17fb67903849d3ae3c5c263375653e7e093d502f8f1f26",
+  "size": 34726698,
+  "notes": "习惯打卡可新建、改名换图标、删除；分类与计划天数和网页端同一套字段；导出报告合并成一份：概览 → 游戏 rating → 待办 / 习惯 / 心情 / 便签明细；更新改成先退出冉星、两秒后再全静默覆盖；修掉 /DIR 传参害安装器直接退出；…",
   "channel": "stable",
   "forced": false
 }
