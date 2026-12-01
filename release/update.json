@@ -1,9 +1,9 @@
 {
-  "version": "1.0.1004",
-  "url": "https://si00008.github.io/Novarise/release/Novarise-setup_1.0.1004.exe",
-  "sha256": "e3d8227ea51e0e783b0ac85b2e92fc7f57f37ed463a18eb8e37076117bee01b8",
-  "size": 34714861,
-  "notes": "今日页概览只说没记心情和到期未完成的待办，其余不占版面；每日一句挪到概览与便签之间；待办日期框可直接敲整串（2026-12-02 / 2026年12月2日 / 20261202），搜索框移到最左；心情改用 27 个词：效价 × 唤醒分九组、…",
+  "version": "1.0.1005",
+  "url": "https://si00008.github.io/Novarise/release/Novarise-setup_1.0.1005.exe",
+  "sha256": "6d370d8b9e3bb3dd73f7ed78f805d926cc1fd1e32cd7f14f06f8ce33f7dbca3e",
+  "size": 34713763,
+  "notes": "习惯打卡可新建、改名换图标、删除；分类与计划天数和网页端同一套字段；导出报告合并成一份：概览 → 游戏 rating → 待办 / 习惯 / 心情 / 便签明细；报告规模长期显示 0 是字段错位（读 habits/moodLog），已改为 …",
   "channel": "stable",
   "forced": false
 }

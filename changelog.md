@@ -84,3 +84,9 @@
 - **清空已完成加确认**：自建 `#confirmMask` 通用确认框——取消在左、确认在右、点窗口外侧等同取消，DOM 缺失时回退原生 confirm；`clearDone()` 改 async，文案带待清条数，不再一点就删
 - **新增「管理习惯」入口**：习惯卡保留「管理分类」，旁边加「管理习惯」（`#habitItemManageBtn`）；弹窗可点图标轮换、改名（失焦即存）、↑↓ 调序、删除（走确认框并同步清掉 `checkinLog` 里该 id 的记录）；`renderCheckinCatFilter()` 改为保住两个 `.cat-manage-btn`，不再只挂回一个
 - **验证**：9 个 js 语法通过、冒烟 58/58；browser-use 实测词表点选与选中态、确认框取消 / 确认 / 点外侧、管理习惯改图标 / 改名 / 调序 / 删除全部正确；数据版本升 2.4.12，与桌面 1.0.1004 一致
+
+## [2026.12.02] - 网页端 · 档案报告合并成一份（已推）
+- **报告合并**：`core/archive.js` 的 `buildHTML()` 改为「概览 → 游戏 rating → 待办 / 习惯打卡 / 心情记录 / 今日便签」，导出的 HTML 打开就能看到明细，不再只有规模三行
+- **字段错位修复**：`readLifeSummary()` 原来读 `d.habits` / `d.moodLog`，而 life 模块实际写的是 `d.checkins` / `d.mood`，导致档案规模长期为 0；已按真实字段取值，并补 `noteDays`
+- **新增 `readLifeDetail()`**：取待办（≤300 条，按日期倒序）、习惯项、心情（≤60 天）、便签（≤30 天），`exportHTML()` 写入 `obj.lifeDetail`，报告自包含
+- **游戏标题带 rating**：各游戏板块 `<h2>` 加 `rating` 小标，与桌面端 `core/report_html.py` 逐字对齐；两端导出的板块标题、底部声明完全一致

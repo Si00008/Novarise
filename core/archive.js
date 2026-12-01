@@ -228,17 +228,88 @@
       var raw = localStorage.getItem('Novarise_data');
       if (!raw) return null;
       var d = JSON.parse(raw);
-      var habits = Array.isArray(d.habits) ? d.habits : [];
+      // 2026.12.02 修正（R06）：原来读 d.habits / d.moodLog，而 life 模块实际写的是
+      // d.checkins / d.mood，导致档案里的规模汇总长期是 0。三个旧名都留着兜底。
+      var habits = Array.isArray(d.checkins) ? d.checkins : (Array.isArray(d.habits) ? d.habits : []);
       var todos = Array.isArray(d.todos) ? d.todos : [];
-      var moods = d.moodLog || d.moods || null;
-      var moodDays = moods && typeof moods === 'object' ? Object.keys(moods).length : 0;
+      var moods = (d.mood && typeof d.mood === 'object') ? d.mood
+                : ((d.moodLog && typeof d.moodLog === 'object') ? d.moodLog
+                : ((d.moods && typeof d.moods === 'object') ? d.moods : {}));
+      var notes = (d.notes && typeof d.notes === 'object') ? d.notes : {};
+      var moodDays = Object.keys(moods).filter(function (k) {
+        var v = moods[k];
+        return v && typeof v === 'object';
+      }).length;
+      var noteDays = Object.keys(notes).filter(function (k) {
+        return String(notes[k] || '').trim();
+      }).length;
       return {
         todos: todos.length,
         todosDone: todos.filter(function (t) { return t && t.done; }).length,
         habits: habits.length,
         moodDays: moodDays,
+        noteDays: noteDays,
         version: d.version || ''
       };
+    } catch (e) { return null; }
+  }
+
+  /**
+   * 2026.12.02 新增（R06）：报告要能直接看到明细，不能只有一行规模数字。
+   * 与桌面端 core\report_html.py 的取数口径逐条对齐：待办按日期倒序最多 300、
+   * 心情最近 60 天、便签最近 30 天。
+   */
+  function readLifeDetail() {
+    try {
+      var raw = localStorage.getItem('Novarise_data');
+      if (!raw) return null;
+      var d = JSON.parse(raw);
+
+      var todos = (Array.isArray(d.todos) ? d.todos : []).map(function (t) {
+        return {
+          text: (t && t.text) || '',
+          date: (t && t.date) || '',
+          type: (t && (t.type || t.cat)) || '',
+          done: !!(t && t.done)
+        };
+      }).sort(function (a, b) {
+        return a.date < b.date ? 1 : (a.date > b.date ? -1 : 0);
+      }).slice(0, 300);
+
+      var checkins = (Array.isArray(d.checkins) ? d.checkins : []).map(function (c) {
+        return {
+          name: (c && c.name) || '',
+          emoji: (c && c.emoji) || '',
+          target: (c && c.target) || 1,
+          count: (c && c.count) || 0,
+          streak: (c && c.streak) || 0,
+          category: (c && c.category) || '',
+          planDays: (c && c.planDays) || 0
+        };
+      });
+
+      var moods = (d.mood && typeof d.mood === 'object') ? d.mood : {};
+      var moodList = Object.keys(moods).filter(function (k) {
+        var v = moods[k];
+        if (!v || typeof v !== 'object') return false;
+        return !!(v.word || v.emoji || String(v.note || '').trim());
+      }).sort().reverse().slice(0, 60).map(function (k) {
+        var v = moods[k];
+        return {
+          date: k,
+          word: v.word || v.emoji || '',
+          note: String(v.note || '').slice(0, 60)
+        };
+      });
+
+      var notes = (d.notes && typeof d.notes === 'object') ? d.notes : {};
+      var noteList = Object.keys(notes).filter(function (k) {
+        return String(notes[k] || '').trim();
+      }).sort().reverse().slice(0, 30).map(function (k) {
+        return { date: k, text: String(notes[k]).slice(0, 80) };
+      });
+
+      return { todos: todos, checkins: checkins, moods: moodList, notes: noteList };
     } catch (e) { return null; }
   }
 
@@ -308,7 +379,8 @@
   function renderPanelSection(gameId, node) {
     var p = node.panel || normalizePanel({}, node.label);
     var h = '<section class="block">';
-    h += '<h2>' + esc(node.label || PANEL_LABELS[gameId] || gameId) + '</h2>';
+    // 2026.12.02 改（R06）：标题带 rating，报告里一眼能分清游戏板块与生活板块
+    h += '<h2>' + esc(node.label || PANEL_LABELS[gameId] || gameId) + ' <span class="src">rating</span></h2>';
 
     /* 玩家信息 */
     h += '<div class="card"><h3>玩家信息</h3><table>';
@@ -385,6 +457,7 @@
       '.tag.green{background:rgba(107,203,119,.16);color:#3f7d49}',
       '.tag.amber{background:rgba(255,179,71,.18);color:#9a6b1f}',
       '.muted{color:#999;font-size:12.5px;margin:4px 0 0}',
+      '.done{color:#9CA3AF;text-decoration:line-through}',
       '.note{background:#fff;border:1px dashed #ccd3e0;border-radius:12px;padding:14px 16px;font-size:12.5px;color:#666}'
     ].join('');
 
@@ -396,26 +469,65 @@
     h += '<div class="meta">昵称：' + esc(obj.owner && obj.owner.nickname || '未设置') +
          ' ｜ 板块：' + gameIds.length + ' 个 ｜ 导出时间：' + esc(dateTimeOf()) + '</div>';
 
+    /* 概览：与桌面端 report_html.py 同一顺序——概览 → 游戏 rating → 生活明细 */
+    if (life) {
+      h += '<section class="block"><h2>概览</h2>';
+      h += '<div class="card"><h3>当前规模</h3><table>';
+      h += '<tr><th>待办</th><td>' + esc(life.todos) + ' 条（已完成 ' + esc(life.todosDone) + '）</td></tr>';
+      h += '<tr><th>习惯</th><td>' + esc(life.habits) + ' 个</td></tr>';
+      h += '<tr><th>心情记录</th><td>' + esc(life.moodDays) + ' 天</td></tr>';
+      h += '<tr><th>便签</th><td>' + esc(life.noteDays || 0) + ' 天</td></tr>';
+      h += '</table></div></section>';
+    }
+
     if (!gameIds.length) {
-      h += '<div class="note">空档案。打开冉星并绑定查分凭证后，数据会在这里按板块归类。</div>';
+      h += '<div class="note">还没有游戏板块。打开冉星并绑定查分凭证后，rating 会出现在这里。</div>';
     } else {
       gameIds.sort(function (a, b) { return a < b ? -1 : 1; }).forEach(function (g) {
         h += renderPanelSection(g, obj.panels[g]);
       });
     }
 
-    if (life) {
-      h += '<section class="block"><h2>坚持历程 <span class="badge">只读汇总</span></h2>';
-      h += '<div class="card"><h3>当前规模</h3><table>';
-      h += '<tr><th>待办</th><td>' + esc(life.todos) + ' 条（已完成 ' + esc(life.todosDone) + '）</td></tr>';
-      h += '<tr><th>习惯</th><td>' + esc(life.habits) + ' 个</td></tr>';
-      h += '<tr><th>心情记录天数</th><td>' + esc(life.moodDays) + ' 天</td></tr>';
-      h += '</table><p class="muted">完整明细在「导出数据」生成的 JSON 里，本档案只做规模汇总。</p></div>';
-      h += '</section>';
+    /* 明细：待办 / 习惯打卡 / 心情记录 / 今日便签
+       2026.12.02 新增（R06）：原来只有「规模汇总」三行，报告打开看不到内容；
+       这里与桌面端 report_html.py 的板块、列、上限逐条对齐，两端导出结构一致 */
+    var detail = obj.lifeDetail || readLifeDetail();
+    if (detail) {
+      h += '<section class="block"><h2>待办 <span class="src">按日期倒序</span></h2>';
+      var trTodo = detail.todos.map(function (t) {
+        return '<tr><td' + (t.done ? ' class="done"' : '') + '>' + esc(t.text) + '</td>' +
+               '<td class="num">' + esc(t.date) + ' · ' + esc(t.type || '—') + '</td></tr>';
+      }).join('');
+      h += '<div class="card"><h3>明细</h3>' +
+           (trTodo ? '<table>' + trTodo + '</table>' : '<p class="muted">还没有待办</p>') + '</div></section>';
+
+      h += '<section class="block"><h2>习惯打卡</h2>';
+      var trHabit = detail.checkins.map(function (c) {
+        return '<tr><td>' + esc(c.emoji) + ' ' + esc(c.name) + '</td>' +
+               '<td class="num">目标 ' + esc(c.target) + ' · 连续 ' + esc(c.streak) + ' 天</td></tr>';
+      }).join('');
+      h += '<div class="card"><h3>打卡项</h3>' +
+           (trHabit ? '<table>' + trHabit + '</table>' : '<p class="muted">还没有习惯</p>') + '</div></section>';
+
+      h += '<section class="block"><h2>心情记录 <span class="src">效价 × 唤醒</span></h2>';
+      var trMood = detail.moods.map(function (m) {
+        return '<tr><td>' + esc(m.date) + '</td><td>' + esc(m.word || '—') + '</td>' +
+               '<td>' + esc(m.note) + '</td></tr>';
+      }).join('');
+      h += '<div class="card"><h3>心情</h3>' +
+           (trMood ? '<table>' + trMood + '</table>' : '<p class="muted">还没有记录</p>') + '</div></section>';
+
+      h += '<section class="block"><h2>今日便签</h2>';
+      var trNote = detail.notes.map(function (n) {
+        return '<tr><td>' + esc(n.date) + '</td><td>' + esc(n.text) + '</td></tr>';
+      }).join('');
+      h += '<div class="card"><h3>便签</h3>' +
+           (trNote ? '<table>' + trNote + '</table>' : '<p class="muted">还没有便签</p>') + '</div></section>';
     }
 
-    h += '<div class="note">本档案只含展示层数据（昵称、评分、战绩、亮点），';
-    h += '不含任何查分凭证、Token 或账号密码；也只保留各板块最新一份，不存历史快照。</div>';
+    // 2026.12.02 改（R06）：明细也进报告了，声明要跟着改，且与桌面端 report_html.py 逐字一致
+    h += '<div class="note">本报告含概览与明细（待办、习惯打卡、心情记录、便签），'
+      + '游戏板块只保留各游戏最新一份；不含查分凭证、Token 或后端地址。</div>';
     h += '</div></body></html>';
     return h;
   }
@@ -423,6 +535,8 @@
   function exportHTML() {
     var obj = load();
     obj.lifeSummary = readLifeSummary();
+    // 2026.12.02 新增（R06）：明细一起写进导出的 JSON，报告才自包含
+    obj.lifeDetail = readLifeDetail();
     var html = buildHTML(obj);
     download('冉星档案-' + dateOf() + '.html', html, 'text/html;charset=utf-8');
     return html;
@@ -468,6 +582,7 @@
     panel: panel,
     meta: meta,
     readLifeSummary: readLifeSummary,
+    readLifeDetail: readLifeDetail,
     exportJSON: exportJSON,
     exportHTML: exportHTML,
     buildHTML: buildHTML,
