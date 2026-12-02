@@ -1,9 +1,9 @@
 {
-  "version": "1.0.1012",
-  "url": "https://si00008.github.io/Novarise/release/Novarise-setup_1.0.1012.exe",
-  "sha256": "2b8eb568c46d8cb7d71cc4ebef47fd6c300b048b5a319a14676b9d7f910c8b3e",
-  "size": 34743701,
-  "notes": "待办页「清空已完成」原来是点一下就删，删完没法撤销；现在先弹确认卡片，写明要清几条、清后不可恢复；确认框不是系统 QMessageBox，是自绘圆角卡片：取消为默认键，红色只给「清除」；没有已完成的待办时不弹框，直接提示一句；第 12 轮",
+  "version": "1.0.1013",
+  "url": "https://si00008.github.io/Novarise/release/Novarise-setup_1.0.1013.exe",
+  "sha256": "881ab1ecc80c0e56d0cca3f9290e0fd38614a552a4373dd43976348311fef314",
+  "size": 34749316,
+  "notes": "删待办、删打卡项也走同一张确认卡片，不再用系统 QMessageBox；文案统一成「确定删除这条待办 / 这项打卡 / 这批待办吗？」；删单条会带上条目内容，超 30 字截断，免得卡片被撑爆；取消仍是默认键，删除按钮统一写「删除」；第 13…",
   "channel": "stable",
   "forced": false
 }
