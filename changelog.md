@@ -122,3 +122,10 @@
 - **键盘**：Esc 关、回车确定、方向键走日、PageUp/PageDown 翻月
 - **两个踩过的坑**：①隐藏握着焦点的 `QLineEdit` 会让输入法自己收尾，抛 `0x8001010d` 崩进程，所以藏之前先把焦点挪走；②每次弹出都新建浮层再 `deleteLater` 同样崩，改成按日期框缓存一份、只调 `reset()`
 - **验证**：`check_calpop.py` 三页 51 项全 PASS；打包 selftest「1.0.1010 / 页面 8 / 加载失败 无 / 通过」；commit `33a1f0a`，本机已静默覆盖
+
+
+## [2026.12.02] - 桌面端 1.0.1011 · 修日历浮层 QWindow 报错（已推）
+- **现象**：1.0.1010 装好后点窗口标题栏/边框，顶部弹黄条 `TypeError: 'QWidget.isAncestorOf' called with wrong argument types: isAncestorOf(QWindow)`
+- **根因**：`CalendarPop.eventFilter` 里一句 `not self.isAncestorOf(obj)` 默认 obj 一定是 QWidget。这个过滤器装在 `QApplication` 上，顶层 `QWindow` 的鼠标事件同样会进来
+- **改法**：`ui\calpop.py` 第 288 行改成 `inside = isinstance(obj, QWidget) and self.isAncestorOf(obj)`，obj 是 QWindow 时短路为「点在浮层外」，照常收起、不再抛
+- **验证**：`check_calpop.py` 新增「QWindow 事件不抛异常 / 点 QWindow 收起」两项 × 三页，共 57 项全 PASS；commit `29d542d`，线上 update.json 已刷 1.0.1011（34740391），本机已静默覆盖
