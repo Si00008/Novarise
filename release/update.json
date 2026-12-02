@@ -1,9 +1,9 @@
 {
-  "version": "1.0.1008",
-  "url": "https://si00008.github.io/Novarise/release/Novarise-setup_1.0.1008.exe",
-  "sha256": "73e08ebbb33ebdecfd9f349e1259b194320cf60c9793f91cd5ef3c1237394269",
-  "size": 34724205,
-  "notes": "窗口边缘缩放光标加 60ms 校正：鼠标进到内容区立刻变回箭头，不再粘住；边缘热区由 4px 放宽到 6px（连同 12px 边距共 18px），更好抓；心情卡与报告页的「!」浮层改成窗口内子控件，弹出后不再自己闪；浮层悬停 0.5 秒弹出…",
+  "version": "1.0.1009",
+  "url": "https://si00008.github.io/Novarise/release/Novarise-setup_1.0.1009.exe",
+  "sha256": "06a55fa3e952272ef431ee6abc33a37f643f5b0b0fdcfee04a623ee0363c0ba2",
+  "size": 34722171,
+  "notes": "习惯打卡、坚持历程的日期框换成待办页同款，三处一致；日期标签常显年份，双击直接敲整串，单击弹日历可点年份跳转；认 2026-12-02 / 2026年12月2日 / 20261202 / 12-02，认不出退回原值；历史日期只读的逻辑不变，…",
   "channel": "stable",
   "forced": false
 }
