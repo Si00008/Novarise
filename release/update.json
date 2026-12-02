@@ -1,9 +1,9 @@
 {
-  "version": "1.0.1009",
-  "url": "https://si00008.github.io/Novarise/release/Novarise-setup_1.0.1009.exe",
-  "sha256": "06a55fa3e952272ef431ee6abc33a37f643f5b0b0fdcfee04a623ee0363c0ba2",
-  "size": 34722171,
-  "notes": "习惯打卡、坚持历程的日期框换成待办页同款，三处一致；日期标签常显年份，双击直接敲整串，单击弹日历可点年份跳转；认 2026-12-02 / 2026年12月2日 / 20261202 / 12-02，认不出退回原值；历史日期只读的逻辑不变，…",
+  "version": "1.0.1010",
+  "url": "https://si00008.github.io/Novarise/release/Novarise-setup_1.0.1010.exe",
+  "sha256": "f2f9e79ebb571b9ec739f425809d52d927799d7e150874a94136d9bd10be48db",
+  "size": 34748848,
+  "notes": "日历弹窗弃用系统原生控件，改成冉星自己的浅色圆角卡片，带轻微投影；顶部导航「‹ 2026年12月 ›」，年份在月份前面，两侧 « » 直接跨年；双击顶部那行年月日，整串敲 2026-11-05 直接跳过去并选中；日期格：选中实心主题色、今天…",
   "channel": "stable",
   "forced": false
 }
