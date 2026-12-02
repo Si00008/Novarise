@@ -1,9 +1,9 @@
 {
-  "version": "1.0.1010",
-  "url": "https://si00008.github.io/Novarise/release/Novarise-setup_1.0.1010.exe",
-  "sha256": "f2f9e79ebb571b9ec739f425809d52d927799d7e150874a94136d9bd10be48db",
-  "size": 34748848,
-  "notes": "日历弹窗弃用系统原生控件，改成冉星自己的浅色圆角卡片，带轻微投影；顶部导航「‹ 2026年12月 ›」，年份在月份前面，两侧 « » 直接跨年；双击顶部那行年月日，整串敲 2026-11-05 直接跳过去并选中；日期格：选中实心主题色、今天…",
+  "version": "1.0.1011",
+  "url": "https://si00008.github.io/Novarise/release/Novarise-setup_1.0.1011.exe",
+  "sha256": "84b54ff92443eaf9299af2826871925ef383bde2b8e91deffd890290932e4f34",
+  "size": 34740391,
+  "notes": "修上一版遗留：点窗口标题栏或边框时，日历浮层会抛 TypeError 报黄条；顶层窗口的鼠标事件不再拿去当控件判断，一律按「点在浮层外」处理；其余同 1.0.1010：年份在前、双击整串输入、圆角卡片外观；日历浮层现在点哪都不会再冒异常；第…",
   "channel": "stable",
   "forced": false
 }
