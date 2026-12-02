@@ -1,9 +1,9 @@
 {
-  "version": "1.0.1013",
-  "url": "https://si00008.github.io/Novarise/release/Novarise-setup_1.0.1013.exe",
-  "sha256": "881ab1ecc80c0e56d0cca3f9290e0fd38614a552a4373dd43976348311fef314",
-  "size": 34749316,
-  "notes": "删待办、删打卡项也走同一张确认卡片，不再用系统 QMessageBox；文案统一成「确定删除这条待办 / 这项打卡 / 这批待办吗？」；删单条会带上条目内容，超 30 字截断，免得卡片被撑爆；取消仍是默认键，删除按钮统一写「删除」；第 13…",
+  "version": "1.0.1016",
+  "url": "https://si00008.github.io/Novarise/release/Novarise-setup_1.0.1016.exe",
+  "sha256": "8232e884f83c28f1cbe827a83a55cbac37bf9a31c874a205d4885a66dc6d43b1",
+  "size": 35158027,
+  "notes": "双方名单并成一张卡：我方 / 对方分段，自己标「（我）」并带一条主题色竖条；组队的人名字后标「· 组队」，关系只取自 lobby，读不到就一个都不标；每人给近 20 场的胜 - 负、胜率、KDA、场均补刀和三档评价；战绩真取 20 场，同时…",
   "channel": "stable",
   "forced": false
 }
