@@ -98,3 +98,9 @@
 - **心情卡右上角「!」**：标题行拆成 `#moodTitle` + `#moodHelp`，`initMoodHelp()` 注入 8 行「模型 ↔ 图」表并调 `bindHelp()`（悬停 0.5 s 显示、点模型名跳百度百科）；`renderMoodEditor` 只改标题文字，不会再吃掉按钮
 - **报告页头「!」**：`core\archive.js` 新增 `MODEL_ROWS / baike / modelPopHTML / helpHTML / bindHelp`，`buildHTML()` 页头改 `.hd` 结构注入同一张表；`readLifeDetail()` 心情补 `emoji`，报告表格显示「😄 开心」
 - **验证**：node 自检 13/13（浮层结构、8 个百科链接、悬停脚本），报告回归通过；Edge headless 截图确认真实首页七词一排 + 自定义输入 + 浮层展开 8 行
+
+## [2026.12.02] - 桌面端 1.0.1008 · 修窗口边缘光标与「!」浮层（已推）
+- **光标粘住**：`ui\frame.py` 第 24 行 `EDGE_GRAB` 4→6（连 12px 边距共 18px），第 220–223 行加 `self._cursor_watch`（60ms），第 250 行 `_sync_cursor()` 每拍按 `QCursor.pos()` 重算边缘状态——原来只在 `GlassShell.mouseMoveEvent` 里设光标，鼠标一进子控件事件被吃，缩放光标就一直挂着；第 258 行 `_apply_edge_cursor()`、第 278 行 `_set_cursor()`（同值跳过）、第 282 行 `_clear_cursor()` 分工清楚，拖动中（`mouseButtons() != NoButton`）不动
+- **「!」一直闪**：旧版浮层是 `QFrame(None, Qt.Popup)` 独立窗口，一 show 原窗口就吃一次 Leave，hover 被重置 → 0.5s 弹、120ms 收、再弹。`ui\widgets.py` 第 298 行起整类重写：浮层改 `QFrame(self.window())` 同窗口子控件（`_build_pop` 第 407 行、`_show_pop` 第 424 行 `mapTo` 定位 + `raise_()`），`eventFilter`（第 352 行）只在弹出期间给 `QApplication` 装过滤器，按 `ev.globalPosition()` 判 `_hit()`（第 383 行）；`HIDE_MS` 120→320（第 318 行），慢速穿过 8px 空隙不再中途消失；点空白与窗口失焦立即收
+- **验证**：`check_help_cursor.py` 事件模拟 21 项全 PASS（连跑 3 次一致）——按钮上停 0.72s 不闪、穿过空隙 120ms 不收、进浮层保持、移开 320ms 后收、点空白即收、四边与两角光标分发、中间与框外回箭头、看门狗自动清箭头；`check_help_real.py` 在真实 `MainWindow`（1177×662，含边框与页面滚动）里浮层 590×259 完整落在窗口内、压住内容不被盖；打包 selftest「1.0.1008 / 页面 8 / 加载失败 无 / 通过」
+- **发布**：安装包 33.10 MB，sha256 `73e08ebb…`，commit `446e750`；本机 `/DIR=D:\Programs\Novarise` 静默覆盖后 selftest 通过
