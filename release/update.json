@@ -1,9 +1,9 @@
 {
-  "version": "1.0.1011",
-  "url": "https://si00008.github.io/Novarise/release/Novarise-setup_1.0.1011.exe",
-  "sha256": "84b54ff92443eaf9299af2826871925ef383bde2b8e91deffd890290932e4f34",
-  "size": 34740391,
-  "notes": "修上一版遗留：点窗口标题栏或边框时，日历浮层会抛 TypeError 报黄条；顶层窗口的鼠标事件不再拿去当控件判断，一律按「点在浮层外」处理；其余同 1.0.1010：年份在前、双击整串输入、圆角卡片外观；日历浮层现在点哪都不会再冒异常；第…",
+  "version": "1.0.1012",
+  "url": "https://si00008.github.io/Novarise/release/Novarise-setup_1.0.1012.exe",
+  "sha256": "2b8eb568c46d8cb7d71cc4ebef47fd6c300b048b5a319a14676b9d7f910c8b3e",
+  "size": 34743701,
+  "notes": "待办页「清空已完成」原来是点一下就删，删完没法撤销；现在先弹确认卡片，写明要清几条、清后不可恢复；确认框不是系统 QMessageBox，是自绘圆角卡片：取消为默认键，红色只给「清除」；没有已完成的待办时不弹框，直接提示一句；第 12 轮",
   "channel": "stable",
   "forced": false
 }

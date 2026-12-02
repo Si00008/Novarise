@@ -129,3 +129,11 @@
 - **根因**：`CalendarPop.eventFilter` 里一句 `not self.isAncestorOf(obj)` 默认 obj 一定是 QWidget。这个过滤器装在 `QApplication` 上，顶层 `QWindow` 的鼠标事件同样会进来
 - **改法**：`ui\calpop.py` 第 288 行改成 `inside = isinstance(obj, QWidget) and self.isAncestorOf(obj)`，obj 是 QWindow 时短路为「点在浮层外」，照常收起、不再抛
 - **验证**：`check_calpop.py` 新增「QWindow 事件不抛异常 / 点 QWindow 收起」两项 × 三页，共 57 项全 PASS；commit `29d542d`，线上 update.json 已刷 1.0.1011（34740391），本机已静默覆盖
+
+## [2026.12.02] - 桌面端 1.0.1012 · 清空已完成加确认（已推）
+- **现象**：待办页「清空已完成」点一下直接删，删完不可恢复，跟网页版 `askConfirm('确认清除今天已完成的 N 条待办吗？清除后不可恢复。')` 不对齐
+- **改法**：新建 `ui\confirm.py` 的 `ConfirmDialog`，无边框 + 透明底 + `QFrame#ConfirmCard` 圆角白卡 + 投影；`todo_page.clear_done()` 在动数据之前先 `ask()`，返回 False 直接 return
+- **为什么自绘**：`QMessageBox` 是系统皮肤，和冉星的白卡圆角完全两个样子；这套卡片后面单条删除、习惯删除都能直接复用
+- **细节**：「取消」`setDefault(True)` 抢默认回车，红色只给「清除」；正文写「N 条」而不是只说「确定/取消」；没有已完成时不弹框只提示一句
+- **主题**：`theme.py` 加 `danger`（浅 #C0453E / 深 #E06C75）与 `danger_dark`，悬停才变深，避免静止时压过主色
+- **验证**：`check_confirm.py` 22 项全 PASS（含取消不动数据 4→4、确认后 4→1 且留下未完成、无已完成时不弹）；打包 selftest「1.0.1012 / 页面 8 / 加载失败 无 / 通过」；安装包 34743701 B / sha256 `2b8eb568…`
