@@ -1,9 +1,9 @@
 {
-  "version": "1.0.1007",
-  "url": "https://si00008.github.io/Novarise/release/Novarise-setup_1.0.1007.exe",
-  "sha256": "cfdc120b69b9cd53aae8885e30aaec67313f6960d6c12b8cf44ab436e752ed3c",
-  "size": 34728649,
-  "notes": "心情记录改成一排七个（带 emoji），对不上就自己写一句，最长 12 字；心情卡右上角加「!」，悬停半秒看模型 ↔ 图 的对应表，点模型名跳百度百科；导出报告页头也有「!」浮层，和心情卡用同一张表；报告与历史里的心情都带 emoji，自己…",
+  "version": "1.0.1008",
+  "url": "https://si00008.github.io/Novarise/release/Novarise-setup_1.0.1008.exe",
+  "sha256": "73e08ebbb33ebdecfd9f349e1259b194320cf60c9793f91cd5ef3c1237394269",
+  "size": 34724205,
+  "notes": "窗口边缘缩放光标加 60ms 校正：鼠标进到内容区立刻变回箭头，不再粘住；边缘热区由 4px 放宽到 6px（连同 12px 边距共 18px），更好抓；心情卡与报告页的「!」浮层改成窗口内子控件，弹出后不再自己闪；浮层悬停 0.5 秒弹出…",
   "channel": "stable",
   "forced": false
 }
