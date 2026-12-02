@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>冉星 Novarise · 设计与决策台账</title>
+<meta name="description" content="冉星的立项书、思路档与决策台账：为什么做、做到哪一步、哪些路试过不走。">
+<meta name="robots" content="index,follow">
+<style>
+  :root{
+    --primary:#6CB4EE; --bg:#F5F7FA; --card:#FFFFFF;
+    --text:#2D3436; --dim:#6B7280; --line:#E3E8EF;
+    --shadow:0 2px 14px rgba(45,52,54,.07);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --primary:#5A9FD4; --bg:#1A1D23; --card:#232830;
+      --text:#E4E7EB; --dim:#9BA3AE; --line:#2F3640;
+      --shadow:0 2px 14px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    line-height:1.6; -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:760px; margin:0 auto; padding:56px 20px 40px;}
+  .brand{display:flex; align-items:center; gap:12px; margin-bottom:26px;}
+  .mark{
+    width:44px; height:44px; border-radius:12px; flex:0 0 auto;
+    background:var(--primary); color:#fff; font-size:22px; font-weight:600;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .brand h1{font-size:20px; margin:0; font-weight:600;}
+  .brand span{display:block; font-size:12px; color:var(--dim); font-weight:400;}
+  .lead{margin:0 0 10px; font-size:15px; color:var(--dim);}
+  .warn{
+    font-size:12px; color:var(--dim); background:var(--card);
+    border:1px solid var(--line); border-left:3px solid var(--primary);
+    border-radius:8px; padding:10px 14px; margin:0 0 26px;
+  }
+  .cards{display:grid; grid-template-columns:1fr; gap:16px;}
+  @media (min-width:620px){ .cards{grid-template-columns:1fr 1fr;} }
+  .card{
+    background:var(--card); border:1px solid var(--line); border-radius:14px;
+    padding:22px; box-shadow:var(--shadow); display:flex; flex-direction:column;
+  }
+  .card.wide{grid-column:1 / -1;}
+  .card h2{font-size:16px; margin:0 0 4px;}
+  .card .meta{font-size:12px; color:var(--dim); margin-bottom:12px;}
+  .card p{font-size:13px; color:var(--dim); margin:0 0 18px; flex:1;}
+  .btn{
+    display:block; text-align:center; text-decoration:none;
+    padding:11px 16px; border-radius:9px; font-size:14px; font-weight:500;
+    background:var(--primary); color:#fff; border:1px solid transparent;
+  }
+  .btn:hover{filter:brightness(.95);}
+  .btn.ghost{background:transparent; color:var(--text); border-color:var(--line);}
+  .btn.ghost:hover{border-color:var(--primary); color:var(--primary);}
+  .note{font-size:11px; color:var(--dim); text-align:center; margin-top:8px;}
+  h3{font-size:15px; margin:34px 0 10px;}
+  table{width:100%; border-collapse:collapse; font-size:13px;}
+  th,td{text-align:left; padding:8px 10px; border-bottom:1px solid var(--line);}
+  th{font-size:12px; color:var(--dim); font-weight:500;}
+  td.num{text-align:right; color:var(--dim); font-variant-numeric:tabular-nums;}
+  .foot{margin-top:34px; padding-top:16px; border-top:1px solid var(--line);
+    font-size:12px; color:var(--dim); display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;}
+  .foot a{color:var(--primary); text-decoration:none;}
+  code{font-size:11px; background:var(--bg); padding:1px 5px; border-radius:4px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="brand">
+    <div class="mark">冉</div>
+    <h1>设计与决策台账<span>冉星 Novarise · 为什么这么做</span></h1>
+  </div>
+
+  <p class="lead">这里放三份东西：立项书、思路档、决策台账。记录这个项目怎么想的、试过哪些路、哪些路明确不走。</p>
+  <p class="warn">写给自己的底稿，随时会改，不当承诺看。台账里的判断都是当时的结论，过时了会留在原处不删——改了就看不出一件事是怎么演化的。</p>
+
+  <div class="cards">
+    <div class="card">
+      <h2>决策台账</h2>
+      <div class="meta">Excel · 85.5 KB · 9 张表</div>
+      <p>改动清单、宗旨、暂缓与不做、避坑速查、思路总表、存储方案、知识清单、变更日志。所有改动都在这里更新状态，不散在聊天记录里。</p>
+      <a class="btn" href="Novarise-ledger.xlsx" download>下载台账</a>
+      <div class="note">需要 Excel 或 WPS 打开</div>
+    </div>
+
+    <div class="card">
+      <h2>立项书</h2>
+      <div class="meta">Markdown · 26.1 KB</div>
+      <p>要解决什么问题、给谁用、做到什么程度算成。写于动手之前，留着以后对照「当初想的」和「现在做的」差多少。</p>
+      <a class="btn ghost" href="Novarise-proposal.md">查看原文</a>
+      <div class="note">浏览器直接显示纯文本</div>
+    </div>
+
+    <div class="card wide">
+      <h2>思路整合档</h2>
+      <div class="meta">Markdown · 8.3 KB</div>
+      <p>把散在各处的想法收成一条线：为什么是这个形态、为什么不用那些方案、下一步按什么顺序走。</p>
+      <a class="btn ghost" href="Novarise-thinking.md">查看原文</a>
+    </div>
+  </div>
+
+  <h3>台账里有什么</h3>
+  <table>
+    <tr><th>表</th><th>条数</th><th>记什么</th></tr>
+    <tr><td>宗旨</td><td class="num">12</td><td>不变的主张，对外只讲这一页</td></tr>
+    <tr><td>改动清单</td><td class="num">39</td><td>待改项与完成状态，含优先级评分</td></tr>
+    <tr><td>暂缓与不做</td><td class="num">10</td><td>主动不要的路线，以及什么条件下重启</td></tr>
+    <tr><td>避坑速查</td><td class="num">21</td><td>试过不通的坑与替代方案</td></tr>
+    <tr><td>思路总表</td><td class="num">66</td><td>想法、依据、状态</td></tr>
+    <tr><td>存储方案台账</td><td class="num">21</td><td>从 localStorage 到 WebRTC 的逐条评估</td></tr>
+    <tr><td>知识清单</td><td class="num">248</td><td>名词一句话解释，查不到就先补一行</td></tr>
+    <tr><td>变更日志</td><td class="num">20</td><td>台账本身改了什么、为什么改</td></tr>
+  </table>
+
+  <div class="foot">
+    <span>冉晓 · 豆包整理 · 2026-12-02 同步</span>
+    <a href="../">返回冉星 →</a>
+  </div>
+
+</div>
+</body>
+</html>

@@ -82,10 +82,10 @@
 
     <div class="card">
       <h2>电脑版</h2>
-      <div class="meta">Windows 10 / 11 · 64 位 · 32 MB</div>
+      <div class="meta">Windows 10 / 11 · 64 位 · <span id="dlSize">33 MB</span></div>
       <p>数据存在本机、自动保存；能读本机英雄联盟客户端的信息。安装时可自选路径，不需要管理员权限。</p>
-      <a class="btn ghost" href="download/Novarise_1.0.0_win64.exe" download>下载安装包</a>
-      <div class="note">装完安装包可以删掉，不影响使用</div>
+      <a class="btn ghost" id="dlBtn" href="release/Novarise-setup_1.0.1013.exe" download>下载安装包</a>
+      <div class="note" id="dlNote">装完安装包可以删掉，不影响使用</div>
     </div>
   </div>
 
@@ -101,14 +101,39 @@
     <li>安装时可选安装路径（默认装在当前用户目录，不写系统盘敏感位置），普通账户即可安装。</li>
     <li>卸载走系统「应用和功能」，卸载后会清掉程序文件；你自己的数据留在用户目录，需要的话先导出。</li>
     <li>程序只读取本机英雄联盟客户端的公开接口信息，不改客户端文件、不注入进程。</li>
-    <li>安装包 SHA256：<code>daa9ad38c59fe1979175f57f767d99be440298264f427025ce51a9297df40f7a</code>，可用 <code>certutil -hashfile 文件名 SHA256</code> 核对。</li>
+    <li>安装包 SHA256：<code id="dlSha">见 release/update.json</code>，可用 <code>certutil -hashfile 文件名 SHA256</code> 核对。</li>
   </ul>
 
   <div class="foot">
-    <span>冉星 Novarise · 网页版 2.8.0 · 电脑版 1.0.0</span>
+    <span>冉星 Novarise · 网页版 2.8.0 · <span id="dlVer">电脑版</span></span>
     <a href="./">返回冉星 →</a>
   </div>
 
 </div>
+
+<script>
+// 2026-12-02 改：原来这里写死 download/Novarise_1.0.0_win64.exe，升到 1.0.10xx 后
+// 下载页一直发旧包。改成读 release/update.json —— 版本、大小、SHA 都从清单来，
+// 以后升版只改一个 update.json，不用再动这一页。
+(function () {
+  fetch('release/update.json', { cache: 'no-store' })
+    .then(function (r) { return r.json(); })
+    .then(function (j) {
+      if (!j || !j.url) return;
+      var btn = document.getElementById('dlBtn');
+      var note = document.getElementById('dlNote');
+      if (btn) { btn.href = j.url; btn.textContent = '下载安装包 ' + j.version; }
+      if (note) { note.textContent = (j.size / 1048576).toFixed(1) + ' MB · 装完安装包可以删掉，不影响使用'; }
+      var sz = document.getElementById('dlSize');
+      if (sz) sz.textContent = (j.size / 1048576).toFixed(1) + ' MB';
+      var sha = document.getElementById('dlSha');
+      if (sha) sha.textContent = j.sha256;
+      var ver = document.getElementById('dlVer');
+      if (ver) ver.textContent = '电脑版 ' + j.version;
+    })
+    .catch(function () { /* 清单取不到就退回写死的那个版本，页面照常可用 */ });
+})();
+</script>
+
 </body>
 </html>
