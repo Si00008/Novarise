@@ -104,3 +104,10 @@
 - **「!」一直闪**：旧版浮层是 `QFrame(None, Qt.Popup)` 独立窗口，一 show 原窗口就吃一次 Leave，hover 被重置 → 0.5s 弹、120ms 收、再弹。`ui\widgets.py` 第 298 行起整类重写：浮层改 `QFrame(self.window())` 同窗口子控件（`_build_pop` 第 407 行、`_show_pop` 第 424 行 `mapTo` 定位 + `raise_()`），`eventFilter`（第 352 行）只在弹出期间给 `QApplication` 装过滤器，按 `ev.globalPosition()` 判 `_hit()`（第 383 行）；`HIDE_MS` 120→320（第 318 行），慢速穿过 8px 空隙不再中途消失；点空白与窗口失焦立即收
 - **验证**：`check_help_cursor.py` 事件模拟 21 项全 PASS（连跑 3 次一致）——按钮上停 0.72s 不闪、穿过空隙 120ms 不收、进浮层保持、移开 320ms 后收、点空白即收、四边与两角光标分发、中间与框外回箭头、看门狗自动清箭头；`check_help_real.py` 在真实 `MainWindow`（1177×662，含边框与页面滚动）里浮层 590×259 完整落在窗口内、压住内容不被盖；打包 selftest「1.0.1008 / 页面 8 / 加载失败 无 / 通过」
 - **发布**：安装包 33.10 MB，sha256 `73e08ebb…`，commit `446e750`；本机 `/DIR=D:\Programs\Novarise` 静默覆盖后 selftest 通过
+
+## [2026.12.02] - 桌面端 1.0.1009 · 日期框三处统一（已推）
+- **问题**：上一版只把待办页的日期框换成 DateField，习惯打卡与坚持历程还是 `QDateEdit + setCalendarPopup`，同一个功能三个页两种长相，年份依旧只能一年年点
+- **习惯打卡**：`ui\pages\habit_page.py` 第 33 行改 `DateField()`，第 34 行 `changed.connect(render_list)`；第 72 行 `_day()` 直接取 `date()`（ISO 字符串）；原第 173 行 `setReadOnly(False)` 删掉（DateField 没有只读态，「历史日期只读」仍由提示语与按钮禁用表达）；第 12/14/20 行清理 `QDate`、`QDateEdit` 导入并补 `DateField`
+- **坚持历程**：`ui\pages\journey_page.py` 第 6–7 行 `QDate`/`QDateEdit` 导入整行删除，第 9 行补 `DateField`，第 23 行改 `DateField()`，第 42 行 `_day()` 同上
+- **一致的行为**：标签常显年份（2026年12月2日）；单击弹 `QCalendarWidget`（点顶部年份直接跳年份表）；双击标签转输入框，认 `2026-12-02` / `2026年12月2日` / `2026/12/2` / `20261202` / `12-02`，认不出退回原值
+- **验证**：`check_datefield.py` 34 项全 PASS（解析器 6 种写法、三页类型与初值、双击进编辑态、敲 2026-11-05 生效并回按钮态、日历弹窗定位在该日）；打包 selftest「1.0.1009 / 页面 8 / 加载失败 无 / 通过」；commit `2937b49`，本机已静默覆盖
