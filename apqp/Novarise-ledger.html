@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>冉星 · 决策台账在线预览</title>
+<style>
+  :root{--primary:#6CB4EE;--bg:#F5F7FA;--card:#FFFFFF;--text:#2D3436;--dim:#6B7280;--line:#E3E8EF;}
+  @media (prefers-color-scheme: dark){:root{--primary:#5A9FD4;--bg:#1A1D23;--card:#232830;--text:#E4E7EB;--dim:#9BA3AE;--line:#2F3640;}}
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75;}
+  .wrap{max-width:900px;margin:0 auto;padding:40px 20px 64px;}
+  .bar{font-size:12px;color:var(--dim);margin-bottom:26px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;}
+  .bar a{color:var(--primary);text-decoration:none;}
+  h1{font-size:22px;margin:0 0 18px;} h2{font-size:17px;margin:34px 0 12px;} h3{font-size:15px;margin:26px 0 10px;}
+  p{margin:0 0 14px;font-size:14.5px;}
+  ul,ol{margin:0 0 16px;padding-left:22px;font-size:14.5px;} li{margin:6px 0;}
+  hr{border:0;border-top:1px solid var(--line);margin:28px 0;}
+  .quote{background:var(--card);border-left:3px solid var(--primary);border-radius:8px;padding:12px 16px;margin:0 0 18px;font-size:13px;color:var(--dim);}
+  .quote p{margin:0 0 6px;font-size:13px;} .q-item{margin:4px 0;}
+  .tbl{overflow-x:auto;margin:0 0 20px;}
+  table{width:100%;border-collapse:collapse;font-size:13px;background:var(--card);}
+  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top;}
+  th{font-size:12px;color:var(--dim);font-weight:600;white-space:nowrap;}
+  code{font-size:12px;background:var(--bg);padding:1px 5px;border-radius:4px;}
+  .nav{position:sticky;top:0;background:var(--bg);padding:8px 0 10px;border-bottom:1px solid var(--line);margin-bottom:18px;
+       display:flex;flex-wrap:wrap;gap:6px;z-index:5;}
+  .nav a{font-size:12px;text-decoration:none;color:var(--dim);border:1px solid var(--line);border-radius:999px;padding:3px 10px;background:var(--card);}
+  .nav a:hover{color:var(--primary);border-color:var(--primary);}
+  .stamp{font-size:12px;color:var(--dim);margin:0 0 18px;}
+</style></head><body><div class="wrap">
+<div class="bar"><span>冉星 Novarise · 台账 vv1.33</span><a href="../">← 返回文件列表</a></div>
+<style>.tbl table{min-width:660px;}td{font-size:12.5px;max-width:380px;word-break:break-word;}th{white-space:normal;}td:first-child,th:first-child{white-space:nowrap;}</style><h1>决策台账 · 在线预览</h1><p class="stamp">版本 v1.33（变更日志 2026-12-04）· 11 张表 · 只读快照，2026-12-04 22:43 生成；要改请打开 Excel 原件，改完重新发布即可。</p><div class="nav"><a href="#s0台账清单">0-台账清单（12）</a><a href="#s1宗旨">1-宗旨（13）</a><a href="#s2改动清单">2-改动清单（25）</a><a href="#s3下一步行动清单">3-下一步行动清单（43）</a><a href="#s4准备事项">4-准备事项（7）</a><a href="#s5暂缓与不做">5-暂缓与不做（12）</a><a href="#s6思路总表">6-思路总表（85）</a><a href="#s7避坑速查">7-避坑速查（21）</a><a href="#s8知识清单">8-知识清单（254）</a><a href="#s9变更日志">9-变更日志（43）</a><a href="#s10使用说明">10-使用说明（30）</a><a href="Novarise-ledger.xlsx" download>下载原件</a></div><h2 id="s0台账清单">0-台账清单<span class="stamp">　12 条</span></h2>
+<div class="tbl"><table><thead><tr>
+<th>表</th>
+<th>字母</th>
+<th>这张表记什么</th>
+</tr></thead><tbody>
+<tr><td>0-台账清单</td><td>—</td><td>就是这一页：查哪张表、用哪个字母</td></tr>
+<tr><td>1-宗旨</td><td>Z</td><td>不变的主张：为谁做、做什么、明确不做什么</td></tr>
+<tr><td>2-改动清单</td><td>R</td><td>已经做完、能跑起来的事，只记桌面端与网页端两个端</td></tr>
+<tr><td>3-下一步行动清单</td><td>R</td><td>这一阶段要做的事，与 2、4 两张表共用同一套 R 号</td></tr>
+<tr><td>4-准备事项</td><td>R</td><td>开工前的备料：探针、抓包、schema 快照、真机核对</td></tr>
+<tr><td>5-暂缓与不做</td><td>S</td><td>现在不做的事，“暂缓”必须写清什么条件下重启</td></tr>
+<tr><td>6-思路总表</td><td>T</td><td>按主题聚类的判断与结论，一行一个方向</td></tr>
+<tr><td>7-避坑速查</td><td>X</td><td>试过、确认走不通、别再回头的事</td></tr>
+<tr><td>8-知识清单</td><td>K</td><td>名词与技术：一句话是什么、当时问什么、现在用在哪</td></tr>
+<tr><td>9-变更日志</td><td>v</td><td>台账自己怎么改的，按 v0.1、v1.21 这样的版本号往下记</td></tr>
+<tr><td>10-使用说明</td><td>—</td><td>这本台账怎么用：状态怎么标、编号怎么排、怎么追加</td></tr>
+<tr><td>R 号是三张表共用的一套，全局唯一、不重编；Z、S、T、X、K 各用一套，字母后面接两位数字。</td><td></td><td></td></tr>
+</tbody></table></div>
+<h2 id="s1宗旨">1-宗旨<span class="stamp">　13 条</span></h2>
+<div class="tbl"><table><thead><tr>
+<th>编号</th>
+<th>宗旨</th>
+<th>怎么理解</th>
+<th>为什么这么定</th>
+</tr></thead><tbody>
+<tr><td>Z01</td><td>数据归用户，不归服务器</td><td>所有记录存在用户自己的设备里，冉星没有用户的数据库。用户想看、想删、想带走，都是自己说了算。</td><td>服务器一旦存了用户数据，就要对泄露、丢失、司法调取负责。个人开发者担不起这个责任，也没必要担。</td></tr>
+<tr><td>Z02</td><td>宁可报错，不给假数据</td><td>接口断了就在页面上写清楚断在哪，不用假数字填满界面。空白是诚实的，假数字是欺骗。</td><td>假数据会让人误判系统状态：以为功能好了，其实早就断了。这条已经写进代码——所有兜底假数据都删了。</td></tr>
+<tr><td>Z03</td><td>不要账号也能用</td><td>打开就用，不注册、不授权、不登录。要用到第三方数据时，由用户自己填自己的凭证。</td><td>账号就是身份库，身份库就要有人保管。不设账号，就不存在「谁的密码被拖库」这件事。</td></tr>
+<tr><td>Z04</td><td>一个人也要能维护</td><td>结构清楚胜过功能堆叠。宁可少一个功能，也不要多一个没人看得懂的文件。</td><td>作者不是每天都能摸电脑，改动要能随时停下、随时接上。文件越少、边界越清，接上的成本越低。</td></tr>
+<tr><td>Z05</td><td>免费就好好活着</td><td>不靠烧钱，不靠融资，靠能一直开着。哪个平台免费且活着，就用哪个。</td><td>这个项目的生命线是「一直能用」，不是「功能最全」。额度耗尽、服务关停都经历过，所以只选长期免费的。</td></tr>
+<tr><td>Z06</td><td>只做自己用得上的功能</td><td>不做「可能有人需要」的功能。每个功能先问一句：我自己会用吗。</td><td>个人项目最大的风险是摊子铺太大，铺开了收不回。功能少但每个都能用，比功能多但一半是坏的强。</td></tr>
+<tr><td>Z07</td><td>各平台各自为政，冉星只做汇总</td><td>不替用户登录、不替用户操作、不代跑。只把用户自己拿到的数据汇总到一个界面里。</td><td>代登录、代操作会碰到平台规则和账号安全的边界，一旦出问题，责任在冉星。汇总没有这个风险。</td></tr>
+<tr><td>Z08</td><td>手机优先</td><td>电脑能用，但先保证手机能看、能点、不塌。</td><td>实际使用场景是手机上顺手看一眼，不是在电脑前坐着研究。手机上不好用，功能等于不存在。</td></tr>
+<tr><td>Z09</td><td>每次改动都能退回去</td><td>改之前留一份，改完能对比、能退回。不接受「改完看看再说」。</td><td>一个人开发，没有第二双眼睛兜底。回滚能力就是唯一的保险。</td></tr>
+<tr><td>Z10</td><td>慢就是稳，按阶段不按天</td><td>一个阶段只做一件能验证的事，做完验完再进下一件。不并行开工。</td><td>并行开工的结果是每件都半成品，出问题不知道是哪件引起的。阶段推进虽然慢，但每步都可交付。</td></tr>
+<tr><td>Z11</td><td>测试覆盖必测项，不带已知问题上线</td><td>每个改动先列出要验的几条，跑完自检脚本与打包自测再交；「我本地试了下没问题」不算数。漏一条就等用户来报。</td><td>一个人开发没有第二双眼睛，测试是唯一的复核。上线后由用户发现的 bug，代价比补测大得多。</td></tr>
+<tr><td>Z12</td><td>新功能在原有结构上长出来</td><td>先问能不能并进既有页面、组件、数据模型；同一种交互复用同一个件，不开第二个平行入口。</td><td>页面一多，平行入口就是两套逻辑，改一处漏一处。日期框和确认卡片都是先统一再复用，才没长出第二套。</td></tr>
+<tr><td>Z13</td><td>凭据不外发</td><td>凡涉及账号身份与凭据的东西——社交软件的账号 ID、查分器的 token、任何平台的密码——一律不进导出文件。外发版、搬运版以后加的每一种导出格式都适用，勾选里没有「包含凭据」这一项，代码层直接剔除，任何开关都改不回来。</td><td>凭据是别人的资产：随文件流出去，等于替别人把钥匙交了，泄出去撤不回、也追不回来。所以按硬约束处理，不做成可选项。</td></tr>
+</tbody></table></div>
+<h2 id="s2改动清单">2-改动清单<span class="stamp">　25 条</span></h2>
+<div class="tbl"><table><thead><tr>
+<th>编号</th>
+<th>端</th>
+<th>模块</th>
+<th>事项</th>
+<th>具体要求（照着这条做）</th>
+<th>类型</th>
+<th>重要性</th>
+<th>难度</th>
+<th>优先级分</th>
+<th>排名</th>
+<th>批次</th>
+<th>状态</th>
+<th>来源</th>
+<th>备注 / 依赖</th>
+</tr></thead><tbody>
+<tr><td>R01</td><td>网页</td><td>待办</td><td>按类型/日期筛选与批量管理点了没反应</td><td>「按类型」「按日期」切换后列表不刷新，批量管理也进不去；先查事件绑定是否在重构后丢失、折叠态是否把容器 display:none 掉导致事件落空。</td><td>Bug</td><td>5</td><td>2</td><td>=G2*2-H2</td><td>=RANK(I2,$I$2:$I$25)+COUNTIF($I$2:I2,I2)-1</td><td>P0</td><td>已完成</td><td>改动项 2026-12-01 二-1</td><td>已修 2026-12-02：① #todoViewTabs 补 click 监听（原来只换高亮不重排）；② bindTap 的 touchend 不再对按钮/tab/输入框 preventDefault，触屏点「批量管理」不再落空；③ 批量范围统一走 getVisibleTodos，日期与搜索改为交集（原来有搜索词就忽略日期，选今天会搜出昨天的）；④ 批量态自动展开分组、取消列表 3 条高度的裁切、批量栏显示「已选 M / 列表 N 条」，点分组标题不再退出批量。实测：全部 4 选 4、筛今天 2 选 2、今天+搜「工作」1 选 1。</td></tr>
+<tr><td>R03</td><td>网页</td><td>待办</td><td>卡片收起时批量管理按钮仍外露</td><td>老问题：卡片折叠后不能留任何操作按钮，折叠态统一 display:none / visibility:hidden，并检查其他卡片是否同样漏按钮。</td><td>Bug</td><td>4</td><td>1</td><td>=G3*2-H3</td><td>=RANK(I3,$I$2:$I$25)+COUNTIF($I$2:I3,I3)-1</td><td>P0</td><td>已完成</td><td>改动项 2026-12-01 二-1</td><td>已修 2026-12-02：style.css 折叠态补 #todoSelectModeBtn 与 .todo-batch-bar 的 display:none。实测折叠后批量管理、切换 tab、清空已完成全部不可见，展开恢复正常。</td></tr>
+<tr><td>R04</td><td>桌面</td><td>习惯打卡</td><td>打卡项的新增 / 编辑 / 删除</td><td>现在只能对网页版已有的项加减次数，桌面端不能自建打卡项、不能改名改图标、不能删；要补齐增改删并写进 data.json，保持与网页端同一数据结构。</td><td>功能缺口</td><td>5</td><td>4</td><td>=G4*2-H4</td><td>=RANK(I4,$I$2:$I$25)+COUNTIF($I$2:I4,I4)-1</td><td>P1</td><td>已完成</td><td>README 还没做的</td><td>涉及数据层与迁移，单独一批做<br>2026-12-02 已完成：storage.migrate_data 补 category/planDays 迁移（旧 cat 兜底归「生活」），widgets.HabitDialog + habit_page 新增/编辑/删除，删项同步清 checkinLog；18 项断言通过。随 1.0.1006 发布。</td></tr>
+<tr><td>R05</td><td>桌面</td><td>设置</td><td>自动更新「下载→校验→覆盖」真机全流程</td><td>清单与安装包已上线、下载校验已实测，但静默覆盖安装没在本机完整跑过；需把线上版本抬到高于本机，走一遍下载、sha256 校验、静默安装、重启后版本变化。</td><td>验证</td><td>4</td><td>2</td><td>=G5*2-H5</td><td>=RANK(I5,$I$2:$I$25)+COUNTIF($I$2:I5,I5)-1</td><td>P1</td><td>已完成</td><td>README 还没做的</td><td>要发一版测试包，占用一个版本号<br>2026-12-02 已完成：修掉 /DIR 传参被 subprocess 转义、安装器退出码 3 的问题；改 /VERYSILENT + CloseApplications，安装包加 restartreplace，先退出程序再覆盖。本机实测 1.0.1005 → 1.0.1006：下载 33.10 MB、sha256 一致、旧进程被关、版本变 1.0.1006、自检 8 页通过；线上清单与包哈希已复验。</td></tr>
+<tr><td>R06</td><td>两端</td><td>数据导出</td><td>所有报告合并成一份 HTML</td><td>novarise-backup、冉星档案 html/json 现在分散；合并成单一 html 文件，打开能看到前面所有报告的内容（待办、心情、打卡、游戏 rating 全在里面），两端导出结果一致。</td><td>重构</td><td>5</td><td>4</td><td>=G6*2-H6</td><td>=RANK(I6,$I$2:$I$25)+COUNTIF($I$2:I6,I6)-1</td><td>P1</td><td>已完成</td><td>改动项 2026-12-01 三-1</td><td>网页端 archive.js 已有档案对象，可复用<br>2026-12-02 已完成：archive.js 的 buildHTML 改为概览 → 游戏 rating → 待办/习惯/心情/便签，新增 readLifeDetail，修掉 readLifeSummary 读错字段（habits/moodLog → checkins/mood）；report_html.py 同步六板块。两端 h2 序列与底部声明逐字一致，桌面 14 项 + 网页 15 项断言通过。</td></tr>
+<tr><td>R07</td><td>桌面</td><td>今日</td><td>今日概览重做 + 每日一句挪位置</td><td>概览只保留两类信息：今天没填心情才提示心情，待办只显示截至今天到期的那几条，其余待办一律不显示；两条都为空则整块隐藏。同时把「每日一句」移到「今日概览」和「今日便签」中间。</td><td>体验</td><td>4</td><td>3</td><td>=G7*2-H7</td><td>=RANK(I7,$I$2:$I$25)+COUNTIF($I$2:I7,I7)-1</td><td>P1</td><td>已完成</td><td>改动项 2026-12-01 一-1</td><td>信息架构调整，影响首页布局<br>2026-12-02 已完成：概览只答两件事——今天没记心情才提示，待办只列 ≤今天 的到期项（逐条标「逾期/今天」，最多 5 条，超出补「另有 N 条到期未完成」），两者皆空整卡隐藏；卡片顺序改为 问候→今日概览→每日一句→今天的便签。离屏截图 + 断言验证通过。</td></tr>
+<tr><td>R08</td><td>桌面</td><td>待办</td><td>日期筛选框重做</td><td>参考网页端的日期控件；在现有「只能翻月份和日期」基础上补年份，双击整串能一次性输入；与搜索框交换位置；要么去掉「筛选」两个字，要么给每个框补标题说明它是什么。</td><td>交互</td><td>4</td><td>3</td><td>=G8*2-H8</td><td>=RANK(I8,$I$2:$I$25)+COUNTIF($I$2:I8,I8)-1</td><td>P1</td><td>已完成</td><td>改动项 2026-12-01 一-2</td><td>可复用网页端 datepicker 思路<br>2026-12-02 已完成：新建 ui\widgets.py 的 DateField——标签常显年份（2026年12月2日），单击弹 QCalendarWidget（自带年份跳转、双击日期即确定），双击标签转输入框一次敲完整串，支持 2026-12-02 / 2026年12月2日 / 2026/12/2 / 20261202 / 12-02（补当年）；筛选行改为搜索最左、日期靠右，去掉「筛选」标题并给每个控件补名称。<br>2026-12-02 补齐：当初只改了待办页，习惯打卡与坚持历程漏了，见 R35。</td></tr>
+<tr><td>R09</td><td>桌面</td><td>心情记录</td><td>心情页布局与历史记录</td><td>「今天的心情」改名「今日心情」；历史记录不再一条条罗列，先做成网页端那种卡片样式；整体改成品字形——上今日心情、左下历史记录、右下留空；顶部心情图标被容器裁掉，要完整显示。</td><td>体验</td><td>4</td><td>3</td><td>=G9*2-H9</td><td>=RANK(I9,$I$2:$I$25)+COUNTIF($I$2:I9,I9)-1</td><td>P1</td><td>已完成</td><td>改动项 2026-12-01 一-4</td><td>用户已说心情统一改，放一起做<br>2026-12-02 已完成：品字形用 QGridLayout 实现（上「今日心情」跨两列，左下历史记录、右下留空占位 2:1）；历史改为卡片网格（最多 6 天，词 + MM.DD + 备注截 26 字）；表情按钮整体移除后 42×42 裁切问题随之消失；页尾加罗素环形模型科普。</td></tr>
+<tr><td>R10</td><td>两端</td><td>心情记录</td><td>用词汇体系替代表情包描述心情</td><td>表情包不能当心情描述。按心理学维度（效价高低 × 唤醒高低，可参考罗素环形模型）把心情分级，用对应形容词，分级要保留但要细；两端同一套词表，并附一段科普说明。</td><td>设计</td><td>4</td><td>3</td><td>=G10*2-H10</td><td>=RANK(I10,$I$2:$I$25)+COUNTIF($I$2:I10,I10)-1</td><td>P1</td><td>已完成</td><td>改动项 2026-12-01 三-2</td><td>先定词表再改两端 UI<br>2026-12-02 已完成：按效价 × 唤醒九组、每组轻/中/重共 27 词，桌面在 core\mood_words.py、网页内联在 modules\life\app.js（同一份词表）；写入 word/valence/arousal/intensity/emoji 五字段（emoji 保留供旧数据与网页日历读取），显示统一词优先、老记录用 EMOJI_TO_WORD 反查；两端页尾附科普说明。网页实测点词写入与选中态正常。</td></tr>
+<tr><td>R11</td><td>桌面</td><td>设置</td><td>数据保存路径可选</td><td>用户能自己选 data.json 与快照的落地目录（默认仍在 %APPDATA%\Novarise），换盘或放同步盘时不用手动搬；改路径要能迁移已有数据。</td><td>功能缺口</td><td>4</td><td>3</td><td>=G11*2-H11</td><td>=RANK(I11,$I$2:$I$25)+COUNTIF($I$2:I11,I11)-1</td><td>P1</td><td>已完成</td><td>改动项 2026-12-01 一-8</td><td>改路径要处理旧数据搬迁<br>2026-12-02 已完成：settings.json 存 data_dir（配置文件本身固定留在 %APPDATA%\Novarise，避免鸡生蛋）；Store 支持 data_dir 参数与 relocate()，迁移时复制 data.json/.bak/snapshots 后切目录、旧目录不删，建目录失败自动回退默认；设置页新增「数据目录」只读框 + 更改…/打开。迁移自检通过。</td></tr>
+<tr><td>R12</td><td>桌面</td><td>设置</td><td>导入导出报告</td><td>对齐网页端：能导出档案 HTML / JSON，也能导入恢复；与 R06 的合并报告同一格式，两端互通。</td><td>功能缺口</td><td>4</td><td>3</td><td>=G12*2-H12</td><td>=RANK(I12,$I$2:$I$25)+COUNTIF($I$2:I12,I12)-1</td><td>P1</td><td>已完成</td><td>改动项 2026-12-01 一-8</td><td>依赖 R06 定格式<br>2026-12-02 已完成：新增 core\report_html.py，CSS 与结构对齐网页端 archive.js 的 buildHTML（自包含 HTML，板块=概览/待办≤300/习惯打卡/心情 60 天/便签 30 天，底部声明不含 Token）；配合原有「导出备份 JSON」「导入备份」（导入前自动快照 + 二次确认）实现两端互通。导出实测 3154 字节，内容断言全部为真。</td></tr>
+<tr><td>R13</td><td>网页</td><td>待办</td><td>清空已完成加确认弹窗</td><td>点击后弹「确认清除所有已完成吗？」，确认在右侧、取消在左，点窗口外侧等同取消。</td><td>体验</td><td>3</td><td>1</td><td>=G13*2-H13</td><td>=RANK(I13,$I$2:$I$25)+COUNTIF($I$2:I13,I13)-1</td><td>P1</td><td>已完成</td><td>改动项 2026-12-01 二-1</td><td>防止误删，改动小<br>2026-12-02 已完成：自建通用确认框 #confirmMask（取消在左、确认在右、点窗口外侧=取消、DOM 缺失时回退原生 confirm）；clearDone 改 async，先询问再清，文案带待清条数。实测取消不动数据、确认后仅剩未完成项；冒烟 58/58 通过。</td></tr>
+<tr><td>R14</td><td>网页</td><td>习惯打卡</td><td>管理习惯 + 管理分类两个入口</td><td>现在只能管分类，要在原有基础上加「管理习惯」，能对具体打卡项改名、改图标、调顺序、删除。</td><td>功能缺口</td><td>4</td><td>3</td><td>=G14*2-H14</td><td>=RANK(I14,$I$2:$I$25)+COUNTIF($I$2:I14,I14)-1</td><td>P1</td><td>已完成</td><td>改动项 2026-12-01 二-2</td><td>与 R04 共用数据层设计<br>2026-12-02 已完成：习惯卡保留「管理分类」并新增「管理习惯」（#habitItemManageBtn）；弹窗支持点图标轮换（12 个）、改名（失焦即存）、↑↓ 调序、删除（走确认框并同步清掉 checkinLog 里该 id 的记录）。实测改图标/改名/调序/删除/点外侧取消全部正确，数据结构未变、桌面端直接认。</td></tr>
+<tr><td>R15</td><td>网页</td><td>后端</td><td>公开访问域名 404</td><td>si00008-novarise-api.ms.show 底层 FcApp 域名已不存在，不带自定义头也返回 404 DomainNameNotFound；舞萌/舞立方查分因此不可用，要重建魔搭空间或换可用域名。</td><td>故障</td><td>4</td><td>3</td><td>=G15*2-H15</td><td>=RANK(I15,$I$2:$I$25)+COUNTIF($I$2:I15,I15)-1</td><td>P1</td><td>已完成</td><td>网页日志 2026-11-23</td><td>属可用性问题，非功能改动<br>2026-12-02 复核：域名已恢复——根路径、/api/hello、/docs、/openapi.json 均 200，根返回 {&quot;service&quot;:&quot;Novarise API&quot;,&quot;status&quot;:&quot;ok&quot;}，DomainNameNotFound 不再复现，无需重建魔搭空间。查分仍不可用但已不是域名问题：maimai 返回 500「水鱼 Import-Token 无效或已过期」（需换新 Token）；dancecube 401 为缺 X-Mx-ReqToken 头（设计如此）；lol/hok/valorant 501 未实现。</td></tr>
+<tr><td>R31</td><td>两端</td><td>心情 / 报告</td><td>心理学模型「!」浮层</td><td>心情卡右上角与两端导出报告页头都放「!」：悬停 0.5 s 展开「模型 ↔ 图 的对应关系」8 行表（峰终定律 / 效价-唤醒 / 进度原则 / 目标梯度效应 / 损失厌恶 / 刻意练习 / 心流 / 自我决定理论），模型名点入百度百科；点按钮也能切换，点外部收起。</td><td>新功能</td><td>4</td><td>2</td><td>=G16*2-H16</td><td>=RANK(I16,$I$2:$I$25)+COUNTIF($I$2:I16,I16)-1</td><td>P1</td><td>已完成</td><td>口头 2026-12-02</td><td>已随桌面 1.0.1007 / 网页 commit 8b608c2 上线；心情页与报告两端一致</td></tr>
+<tr><td>R32</td><td>两端</td><td>心情记录</td><td>心情七选一 + 自己写一句</td><td>心情选项由 27 词九宫格改为一排 7 个代表性词（🤩兴奋 / 😄开心 / 🙂平静 / 😐平淡 / 😤烦躁 / 😔失落 / 😪疲惫），每词前带对应 emoji；下方允许自己写一句（≤12 字，emoji 记 ✍️，坐标留空），两端同款；旧 27 词记录仍能反查显示。</td><td>改进</td><td>4</td><td>2</td><td>=G17*2-H17</td><td>=RANK(I17,$I$2:$I$25)+COUNTIF($I$2:I17,I17)-1</td><td>P1</td><td>已完成</td><td>口头 2026-12-02</td><td>已随桌面 1.0.1007 / 网页 commit 8b608c2 上线；自定义 emoji 未做，暂固定 ✍️</td></tr>
+<tr><td>R33</td><td>桌面</td><td>窗口 · 边框</td><td>改窗口大小时缩放光标一直粘着</td><td>鼠标从窗口边缘往里挪到内容区（卡片、列表、页面滚动区）后，光标还是左右/上下/斜向缩放形状，不会变回箭头，只有再划到窗口外才恢复；顺带把抓边框的热区从 4px 放宽到 6px。</td><td>Bug</td><td>4</td><td>3</td><td>=G18*2-H18</td><td>=RANK(I18,$I$2:$I$25)+COUNTIF($I$2:I18,I18)-1</td><td>P1</td><td>已完成</td><td>口头 2026-12-02</td><td>桌面 1.0.1008 / commit 446e750：ui\frame.py 第 220 行加 60ms 光标看门狗，EDGE_GRAB 4→6</td></tr>
+<tr><td>R34</td><td>桌面</td><td>心情 · 报告</td><td>「!」浮层一直闪、显示不稳定</td><td>鼠标停在心情卡「!」上，浮层弹出后自己收起又弹出，反复闪；报告页头同一个浮层一样。要求停住不动就持续显示，鼠标能挪进浮层看内容，移开或点空白才收起。</td><td>Bug</td><td>4</td><td>4</td><td>=G19*2-H19</td><td>=RANK(I19,$I$2:$I$25)+COUNTIF($I$2:I19,I19)-1</td><td>P1</td><td>已完成</td><td>口头 2026-12-02</td><td>桌面 1.0.1008 / commit 446e750：HelpPop 改同窗口子控件 + 事件驱动，离开缓冲 120→320ms</td></tr>
+<tr><td>R35</td><td>桌面</td><td>日期筛选</td><td>习惯打卡、坚持历程的日期框没跟着换</td><td>待办页换成 DateField 之后，习惯打卡与坚持历程还是旧的 QDateEdit（年份只能一年年点箭头、改不了键盘输入），同一个功能三种页面两种长相。要求三处统一：标签常显年份、单击弹日历可点年份跳转、双击标签直接敲整串。</td><td>Bug</td><td>4</td><td>1</td><td>=G20*2-H20</td><td>=RANK(I20,$I$2:$I$25)+COUNTIF($I$2:I20,I20)-1</td><td>P1</td><td>已完成</td><td>口头 2026-12-02</td><td>桌面 1.0.1009 / commit 2937b49：habit_page 第 33 行、journey_page 第 23 行改 DateField；check_datefield.py 34 项全 PASS</td></tr>
+<tr><td>R36</td><td>桌面</td><td>日期筛选</td><td>日历弹窗是系统原生皮肤，顶部「十二月、2026」年份还排在后面</td><td>点日期框弹出的日历是 QCalendarWidget，整块原生 Windows 皮肤：顶栏「十二月、2026」，年份在月份后面还夹顿号；表头红字、按钮方角，跟冉星浅色圆角卡片不是一路。要求重做：自绘浅色圆角卡片 + 轻投影，顶部「‹ 2026年12月 ›」年份在前，双击顶部那行能整串敲年月日，日期格按主题色画选中/今天/非本月。</td><td>体验</td><td>4</td><td>2</td><td>=G21*2-H21</td><td>=RANK(I21,$I$2:$I$25)+COUNTIF($I$2:I21,I21)-1</td><td>P1</td><td>已完成</td><td>口头 2026-12-02</td><td>桌面 1.0.1010 / commit 33a1f0a：新增 ui/calpop.py 的 CalendarPop（380 行自绘），widgets.py 第 144 行 open_calendar 改调用并缓存浮层、第 165 行补 hideEvent；theme.py 第 159–190 行新增日历 QSS；check_calpop.py 三页 51 项全 PASS</td></tr>
+<tr><td>R37</td><td>桌面</td><td>日期筛选</td><td>点窗口标题栏或边框，日历浮层抛 TypeError 报黄条</td><td>1.0.1010 装好后点窗口标题栏/边框，顶部弹黄条：isAncestorOf(QWindow) called with wrong argument types。根因是浮层的事件过滤器装在 QApplication 上，顶层 QWindow 的鼠标事件也会进来，而代码默认 obj 一定是 QWidget。要求点哪都不再冒异常。</td><td>Bug</td><td>5</td><td>1</td><td>=G22*2-H22</td><td>=RANK(I22,$I$2:$I$25)+COUNTIF($I$2:I22,I22)-1</td><td>P1</td><td>已完成</td><td>口头 2026-12-02</td><td>桌面 1.0.1011 / commit 29d542d：calpop.py 第 288 行改 isinstance(obj, QWidget) 短路判断，第 23 行补 QWidget 导入；check_calpop.py 三页 57 项全 PASS（新增 QWindow 事件不抛异常 / 点 QWindow 收起）</td></tr>
+<tr><td>R38</td><td>桌面</td><td>待办</td><td>「清空已完成」点一下就直接删，没有任何确认</td><td>待办页右下「清空已完成」原来点一下就把当前筛出来的已完成全删掉，删完不可恢复，也没有条数提示；网页版早有 askConfirm 先问一句。要求：点之前先弹确认，写明要清几条、清后不可恢复，且弹窗得是冉星自己的白卡圆角风格，不用系统 QMessageBox。</td><td>功能缺口</td><td>4</td><td>2</td><td>=G23*2-H23</td><td>=RANK(I23,$I$2:$I$25)+COUNTIF($I$2:I23,I23)-1</td><td>P1</td><td>已完成</td><td>口头 2026-12-02</td><td>桌面 1.0.1012 / commit 09bd447：新增 ui/confirm.py 的 ConfirmDialog（无边框 + 透明底 + ConfirmCard 圆角白卡 + 投影，取消为默认键、清除走 Danger 红）；theme.py 第 17/29 行加 danger、第 221 行补 danger_dark、第 194–202 行加四段 QSS；todo_page.py 第 18 行导入、第 140 行 clear_done 在动数据前 ask()；check_confirm.py 22 项全 PASS</td></tr>
+<tr><td>R39</td><td>桌面</td><td>待办 / 习惯打卡</td><td>删单条待办、删打卡项没有任何确认，还各弹各的系统框</td><td>待办每条的「删除」紧挨着勾选框，点一下就没了，且不可撤销；习惯页「删除」用的是 QMessageBox 系统皮肤，跟待办那边刚做的自绘卡片两个样子。要求三处共用同一张卡片、同一句式：确定删除这条待办 / 这项打卡 / 这批待办吗？按钮统一写「删除」，取消为默认键。</td><td>体验</td><td>4</td><td>2</td><td>=G24*2-H24</td><td>=RANK(I24,$I$2:$I$25)+COUNTIF($I$2:I24,I24)-1</td><td>P1</td><td>已完成</td><td>口头 2026-12-02</td><td>桌面 1.0.1013 / commit 3babfe3：todo_page 第 166 行 _delete 接入 ConfirmDialog（文案带条目、超 30 字截断），第 140 行 clear_done 文案改「这批待办」；habit_page 第 18 行导入 ConfirmDialog、第 144 行 delete_item 换掉 QMessageBox、第 15 行删 QMessageBox 导入；check_confirm2.py 22 项全 PASS</td></tr>
+<tr><td>R40</td><td>桌面</td><td>游戏数据 / 英雄联盟</td><td>双方名单合成一张卡、统计窗口 10 场改 20 场、段位行不再取别人 wins/losses</td><td>组排一局有两队（teamOne / teamTwo），原来只列我方 5 人，对手看不到；统计只有 10 场，样本偏小。要求：双方 10 人并成一张卡，我方与对方分两段，自己在的那行高亮标「我」，对手也进卡；窗口取到 20 场（接口对任何人固定回 20，begIndex/endIndex 无效）；不算法线胜率这类精算，但段位、近 N 场胜-负、胜率、KDA、场均补刀与三档评语要留。别人 ranked-stats 的 wins/losses 不可信（实测 288 胜 0 负、64 胜 0 负、46 胜 0 负、31 胜 0 负），段位行不许拿它算胜率。任何时候不得内置假数据，缺数据画「—」。</td><td>功能缺口</td><td>4</td><td>3</td><td>=G25*2-H25</td><td>=RANK(I25,$I$2:$I$25)+COUNTIF($I$2:I25,I25)-1</td><td>P1</td><td>已完成</td><td>口头 2026-12-02 网吧 / 2026-12-03 家用机</td><td>桌面 1.0.1016（commit 40b4b4d，已推 GitHub）：lcu_extra.py 第 230 行 fetch_team 加 side、读 theirTeam 与 gameData.teamOne/teamTwo，排序键 (side, not me, cell)，缺人不补；第 346 行 fetch_player_brief 窗口 10→20、删 wins/losses、段位只取 tier/division/lp；第 398 行 fetch_team_briefs 同步 20。lol_page.py 第 570/584 行卡改「这一把的双方」并按 side 拆两段，第 599 行新增 _team_block，第 617 行 _team_row 加 blank 参数与「（我）」高亮；段位分支补判断——tier 与 level 都读不到画「—」，不写「未定级」冒充。check_lol_1015.py 27 项全 PASS、自检 29/29，安装包 1.0.1015 已生成并静默覆盖 D:\Programs\Novarise。另：战绩改真取 20 场（endIndex 含端点，超出部分在 fetch_matches / fetch_player_brief 里截掉），lcu_extra 第 428 行按 match_limit 截断；lol_page 第 393 行接 core/lol_history.py，按 gameId 去重累积，第 507-509 行显示「已收录 N 场 · 自 MM-DD HH:MM 起累计」；自己那行左侧竖条加到 4×20。本轮验收 39 项全 PASS、自检 29/29；安装包已覆盖 D:\Programs\Novarise；线上 update.json 已是 1.0.1016，安装包 35,158,027 B 可下载</td></tr>
+<tr><td>R75</td><td>文档</td><td>APQP 文件站</td><td>台账能在网页上直接看；首页四份文件都出统计；立项书第 15 节按三样缺口重写</td><td>① 台账 11 张表逐表铺成 Novarise-ledger.html（只读快照，顶上给各表跳转与下载原件，改还是改 Excel）；② 首页每份文件显示大小、版本、章数、表数、字数、更新时间，全部由脚本从原文件现算，发布即刷新，不手写；③ 立项书第 15 节改为「能关门干活的地方 / 只跑冉星的机器 + 10 人扩招位 / 平台数据与腾讯白名单」，钱排在这三样后面。</td><td>文档</td><td>3</td><td>2</td><td>=G26*2-H26</td><td>=RANK(I26,$I$2:$I$26)+COUNTIF($I$2:I26,I26)-1</td><td>P2</td><td>已完成</td><td>12-04 冉晓要求</td><td>APQP站点生成.py 的 ledger_preview()、docx_stats()、build_index()；立项书 v0.2→v0.3</td></tr>
+</tbody></table></div>
+<h2 id="s3下一步行动清单">3-下一步行动清单<span class="stamp">　43 条</span></h2>
+<div class="tbl"><table><thead><tr>
+<th>编号</th>
+<th>分组</th>
+<th>端</th>
+<th>模块</th>
+<th>事项</th>
+<th>具体要求（照着这条做）</th>
+<th>类型</th>
+<th>重要性</th>
+<th>难度</th>
+<th>优先级分</th>
+<th>排名</th>
+<th>批次</th>
+<th>状态</th>
+<th>来源</th>
+<th>备注 / 依赖</th>
+<th>冲突 / 依赖说明</th>
+</tr></thead><tbody>
+<tr><td>R41</td><td>LOL · BP 与档案</td><td>桌面</td><td>游戏数据 / 英雄联盟</td><td>结算阶段阵容残缺、组队关系丢失：缺一份「本局快照」</td><td>两个真问题：①「我常梦到她」是和冉晓双排的，卡片上没有任何组队标记；②对局结束后人一退就看不全，结算阶段 teamTwo 只回 3 人、summonerName 恒空，只能画 3 行 + 2 个「—」。要求：组排时标出和自己组队的人；整局结束后仍能看到这一局双方 10 个人（含已退出的人），不因某人退出就成了「—」。</td><td>功能缺口</td><td>4</td><td>3</td><td>=H2*2-I2</td><td>=RANK(J2,$J$2:$J$43)+COUNTIF($J$2:J2,J2)-1</td><td>P1</td><td>待做</td><td>口头 2026-12-03 家用机</td><td>组队标与快照分两步：①组队标已随 1.0.1016 落地——lcu_extra 第 240 行起 fetch_party_puuids() 读 /lol-lobby/v2/lobby 与 /members，第 303-307 行按 party 集合给每人打 mate，lol_page 第 664-666 行在名字后加「· 组队」，读不到就一个都不标；真机仍未验证（本机无 LeagueClient），选人阶段 theirTeam 是否回满 5 个对手同样未验。②本局快照（结算后仍看全 10 人含已退出者）未做，见思路总表 T66。实测依据（12-02）：结算阶段 lobby 404 LOBBY_NOT_FOUND、champ-select 404，teamTwo 只回 3 人、summonerName 恒空。</td><td></td></tr>
+<tr><td>R42</td><td>LOL · BP 与档案</td><td>桌面</td><td>游戏数据 / 英雄联盟</td><td>BP 席位图：选人阶段的即时动态查看器（蓝左红右两列）</td><td>选人阶段点「重新检测」进 BP 席位图，形态是即时动态查看器，不是一张静态名单。版式照冉晓给的样子：左右两列并排，左列蓝色方、右列红色方，各 5 行；行序按席位（cellId 0-4 是蓝、5-9 是红），左右同一行即同一席位对位，队友的分路要能对上。每行：席位编号 / 名字 / 分路或 P1-P5 / 当前英雄。三类身份必须一眼分得开：我、与我组排的人（可能不止一个）、普通队友——沿用阵营色系，靠亮度层级 + 徽标 + 左侧竖条样式区分，不另起色相，红方里的人就不能还用蓝。实时元素：英雄位预选（描边）与锁定（实心）两态、正在选的那一行整行高亮 + 行尾倒计时、双方 ban 位逐个填充、BP 阶段名与总剩余秒数。谁选了、谁换英雄、谁换席位，都要在 1-2 秒内反映到图上。对方缺人画「—」，不补人不造数。</td><td>功能缺口</td><td>4</td><td>3</td><td>=H3*2-I3</td><td>=RANK(J3,$J$2:$J$43)+COUNTIF($J$2:J3,J3)-1</td><td>P1</td><td>待做</td><td>口头 2026-12-03 家用机（BP 视图方案）</td><td>版式已由冉晓给图确认（2026-12-03）：两列并排、蓝左红右，不是上下分区。全系统只有三个界面：我的信息 / BP 席位图 / 召唤师档案，不给任何单个玩家另开页面。实施拆成 R45-R54 十条步骤，另加 R55。数据现状：core/lcu_extra.py 第 221 行 _brief_of 已取 puuid / summoner_id / champion_id / cell / position，第 260 行 fetch_team 已按 side=1/2 分我方对方、第 305-307 行已判 me / mate；缺的是 champ-select 的实时动作、ban、倒计时，以及「预选 vs 锁定」的区分。抓包目录 E:\leisure\agent\Novarise\0.2-杂项\LCU抓包 里没有 champ-select session，落码前要先抓一份。另：台上每处缺失都不许写「暂无」，按 R56 的原因分型写清是哪一种（未公开 / 客户端没给 / 不在这个阶段 / 接口出错 / 结构不认识 / 客户端没开）。</td><td></td></tr>
+<tr><td>R43</td><td>LOL · BP 与档案</td><td>桌面</td><td>游戏数据 / 英雄联盟</td><td>召唤师档案页：点人按需拉近 10 场逐场 + 单场评分</td><td>从 BP 席位图点席位编号或召唤师 ID 进新视图，顶部「‹ 返回 BP」，Esc 同样返回。内容：名字 / 等级 / 段位 / LP，近 10 场逐场一行（胜负、英雄、KDA、补刀、时长、评分），下接近 10 场汇总（胜-负、胜率、KDA、场均刀）。评分按 KDA、补刀、伤害、胜负加权算 0-10 分再折 S/A/B/C，界面注明「本地估算，非官方评分」。按需拉取：点谁才拉谁，不预先 10 人全拉；结果内存缓存 60 秒。对手查不到就写「这名玩家的战绩客户端没给」，不补假数据。全系统就这三个界面，不为单个玩家建页。</td><td>功能缺口</td><td>5</td><td>4</td><td>=H4*2-I4</td><td>=RANK(J4,$J$2:$J$43)+COUNTIF($J$2:J4,J4)-1</td><td>P1</td><td>待做</td><td>口头 2026-12-03 家用机（BP 视图方案）</td><td>需在 core/lcu_extra.py 新增 fetch_player_matches(puuid, summonerId, limit=10)，返回逐场明细；现有 fetch_player_brief 只回 rate_player 的汇总，没有逐场。评分算法单独放 core/ 下一个纯函数，便于单测。接口上限仍是 20 场，取 10 要在本地截（endIndex 含端点，回 11 场）。</td><td></td></tr>
+<tr><td>R44</td><td>LOL · BP 与档案</td><td>桌面</td><td>游戏数据 / 英雄联盟</td><td>胜负底色统一：三个界面一致，一眼分出胜场负场</td><td>BP 席位图、召唤师档案、现有近期战绩表与单场 5v5，胜负两种底色规则一致：胜场绿、负场红，整行铺底而不是只把字染色；深色 / 浅色两套主题各给一组色值，写进 ui/theme.py 统一取用，不再各处散写。</td><td>体验优化</td><td>3</td><td>1</td><td>=H5*2-I5</td><td>=RANK(J5,$J$2:$J$43)+COUNTIF($J$2:J5,J5)-1</td><td>P2</td><td>待做</td><td>口头 2026-12-03 家用机（BP 视图方案）</td><td>现有 lol_page 第 166-167 行只有 _win_color / _lose_color 两个文字色，没有底色；本次要补底色与行高一致性，改完在 1180 宽截一次图核对，避免深色主题下红绿发灰。</td><td></td></tr>
+<tr><td>R45</td><td>LOL · BP 与档案</td><td>桌面</td><td>游戏数据 / 英雄联盟</td><td>BP 实时快照接口 fetch_champ_select()</td><td>在 core/lcu_extra.py 新增一个函数，读 /lol-champ-select/v1/session，产出一份可直接画图的快照：两方各 5 人（cellId 0-4 蓝、5-9 红）、每人当前 championId 与是否已锁定、是否正在选（isActing / actions 里的 actorCellId）、双方 ban 列表、阶段名与剩余秒数。读不到（不在选人）静默返回空，不抛错、不弹提示。</td><td>功能缺口</td><td>4</td><td>4</td><td>=H6*2-I6</td><td>=RANK(J6,$J$2:$J$43)+COUNTIF($J$2:J6,J6)-1</td><td>P1</td><td>待做</td><td>口头 2026-12-03</td><td>落点 core/lcu_extra.py 末尾新增函数，沿用 lcu._any 的写法。前置：先真机抓一份 session 存进 LCU抓包，确认 actions 的 type（ban / pick）与 isInProgress、completed 语义；目前抓包目录没有该文件，未公开结构不许猜着写。</td><td></td></tr>
+<tr><td>R46</td><td>LOL · BP 与档案</td><td>桌面</td><td>游戏数据 / 英雄联盟</td><td>席位归位与对位映射</td><td>把两方 5 人按 cellId 升序排成固定 5 行，蓝方 0-4、红方 5-9，左右同行即同席位。行内分路优先取 assignedPosition；为空时显示 P1-P5 席位号，绝不按 cellId 猜成上单打野。</td><td>功能缺口</td><td>3</td><td>2</td><td>=H7*2-I7</td><td>=RANK(J7,$J$2:$J$43)+COUNTIF($J$2:J7,J7)-1</td><td>P1</td><td>待做</td><td>口头 2026-12-03</td><td>现有 fetch_team 第 311 行排序是 (side, 非我优先, cell)，那是给竖排卡片用的；席位图要改成严格按 cell，不再把我提前。_brief_of 第 227 行已取 cell，不用改结构；POS_CN 在第 170 行，补空值分支即可。</td><td></td></tr>
+<tr><td>R47</td><td>LOL · BP 与档案</td><td>桌面</td><td>游戏数据 / 英雄联盟</td><td>分层轮询：快层 1.5 秒、慢层只拉一次</td><td>选人期间快层每 1.5 秒只打一个 champ-select session 请求，负责阵容、预选、ban、倒计时；名字、等级、段位、近况属慢层，本次选人会话内每人只拉一次并缓存，别在几十秒里 10 人 ×3 请求全打一遍。离开选人阶段立刻停快层，不空转。</td><td>功能缺口</td><td>4</td><td>3</td><td>=H8*2-I8</td><td>=RANK(J8,$J$2:$J$43)+COUNTIF($J$2:J8,J8)-1</td><td>P1</td><td>待做</td><td>口头 2026-12-03</td><td>现有 LolPanel 定时器是 6 秒（lol_page 第 300-303 行），只探连接状态，不能当快层。新计时器挂在 BpPage 上，页面不可见就停。慢层复用 fetch_team_briefs（第 434 行，ThreadPoolExecutor 并发）。</td><td></td></tr>
+<tr><td>R48</td><td>LOL · BP 与档案</td><td>桌面</td><td>游戏数据 / 英雄联盟</td><td>席位图骨架：两列并排、蓝左红右</td><td>新页 ui/pages/bp_page.py，类 BpPage(BasePage)，title 定「对局」，挂进 main_window 第 43 行 PAGE_REGISTRY。版式：一张大卡里左右两列，左列蓝色方、右列红色方，列头写阵营名 + 双方 ban 条 + 阶段与倒计时；每列 5 行等高，两列中间画一条淡竖线。</td><td>功能缺口</td><td>3</td><td>3</td><td>=H9*2-I9</td><td>=RANK(J9,$J$2:$J$43)+COUNTIF($J$2:J9,J9)-1</td><td>P1</td><td>待做</td><td>口头 2026-12-03</td><td>两个视图（席位图 / 档案）用 show/hide 切换，不用 QStackedWidget——game_page 第 89-96 行记着这个坑。卡片样式沿用 lol_page 的 _card / _team_row 口径，不另造一套。</td><td></td></tr>
+<tr><td>R49</td><td>LOL · BP 与档案</td><td>桌面</td><td>游戏数据 / 英雄联盟</td><td>三类身份视觉：我 / 组排 / 普通队友</td><td>三种身份靠层级而不是换色相区分：我自己——左侧 4px 实心竖条 + 整行描边 + 名字后「我」徽标 + 加粗；组排队友——左侧双点虚线竖条 + 「组排」小徽标；普通队友——无徽标、正常字重。三者都跟阵营走：蓝方就是蓝系三档亮度，红方就是红系三档，红方里的人不能还用蓝。</td><td>体验优化</td><td>4</td><td>3</td><td>=H10*2-I10</td><td>=RANK(J10,$J$2:$J$43)+COUNTIF($J$2:J10,J10)-1</td><td>P1</td><td>待做</td><td>口头 2026-12-03</td><td>现有 lol_page 第 645-671 行只分了「我」（竖条 + 加粗 + （我））和 mate（名字后缀「· 组队」）两级，且没有阵营色概念。新三档色阶写进 ui/theme.py，深浅主题各一套。</td><td></td></tr>
+<tr><td>R50</td><td>LOL · BP 与档案</td><td>桌面</td><td>游戏数据 / 英雄联盟</td><td>实时 BP 呈现：预选 / 锁定 / 谁在选 / ban / 倒计时</td><td>英雄位三态：空（虚线框 + 「未选」）、预选中（描边 + 英雄名 + 半透明）、已锁定（实心 + 英雄名 + 加粗）。正在选的人整行加高亮底 + 行尾显示剩余秒数，轮到他时高亮跟着换人。ban 位在列头下方排 5 个小格，ban 一个填一个。顶部显示阶段名（禁用 / 选人一轮 / 二轮）与总剩余。换英雄或换席位做 0.2 秒过渡，不整块闪。</td><td>功能缺口</td><td>5</td><td>4</td><td>=H11*2-I11</td><td>=RANK(J11,$J$2:$J$43)+COUNTIF($J$2:J11,J11)-1</td><td>P1</td><td>待做</td><td>口头 2026-12-03</td><td>依赖 R45 的快照字段；英雄名走现有 fetch_champion_map，不另拉。倒计时按 session 的 timer 取，两次轮询之间本地插值，避免每秒发请求。</td><td></td></tr>
+<tr><td>R51</td><td>LOL · BP 与档案</td><td>桌面</td><td>游戏数据 / 英雄联盟</td><td>点人进档案 + 返回</td><td>席位图里席位编号和召唤师 ID 都可点，点了切到档案视图；「‹ 返回 BP」按钮和 Esc 都回席位图。返回后席位图保持离开前的数据，不重新拉一遍。</td><td>体验优化</td><td>3</td><td>1</td><td>=H12*2-I12</td><td>=RANK(J12,$J$2:$J$43)+COUNTIF($J$2:J12,J12)-1</td><td>P1</td><td>待做</td><td>口头 2026-12-03</td><td>BpPage 内两个 QWidget show/hide；当前查的人记在 _cur_puuid，返回只切显示、不清数据。</td><td></td></tr>
+<tr><td>R52</td><td>LOL · BP 与档案</td><td>桌面</td><td>游戏数据 / 英雄联盟</td><td>fetch_player_matches：按人拉近 10 场逐场明细</td><td>在 core/lcu_extra.py 新增 fetch_player_matches(puuid, summoner_id=None, limit=10)，返逐场：胜负、英雄、KDA、补刀、伤害、时长、队列、时间。接口上限 20 场且 endIndex 含端点，取 10 要在本地截成正好 10 条。</td><td>功能缺口</td><td>4</td><td>3</td><td>=H13*2-I13</td><td>=RANK(J13,$J$2:$J$43)+COUNTIF($J$2:J13,J13)-1</td><td>P1</td><td>待做</td><td>口头 2026-12-03</td><td>fetch_player_brief（第 380 行）只回 rate_player 的汇总，没有逐场；_parse_matches（第 317 行）已有逐场结构，直接复用。不要改 fetch_player_brief 的返回形状，别动 1.0.1016 的双方名单卡。</td><td></td></tr>
+<tr><td>R53</td><td>LOL · BP 与档案</td><td>桌面</td><td>游戏数据 / 英雄联盟</td><td>单场评分纯函数</td><td>新增 core/lcu_score.py，输入一场的结构化字典，输出 0-10 分与 S/A/B/C 等级。权重：KDA 50 分（KDA 6 封顶）、每分钟补刀 20 分（8 刀/分封顶）、每分钟伤害 20 分（1000/分封顶）、胜负 10 分。界面必须标注「本地估算，非官方评分」。</td><td>功能缺口</td><td>4</td><td>2</td><td>=H14*2-I14</td><td>=RANK(J14,$J$2:$J$43)+COUNTIF($J$2:J14,J14)-1</td><td>P1</td><td>待做</td><td>口头 2026-12-03</td><td>纯函数不碰网络，才好写断言；权重与阈值集中在文件常量里。这是看趋势用的，不做 WeGame 那种对线精算。</td><td></td></tr>
+<tr><td>R54</td><td>LOL · BP 与档案</td><td>桌面</td><td>游戏数据 / 英雄联盟</td><td>BP 快照与玩家档案写入用户数据</td><td>选人阶段把这一局双方 10 人（puuid、名字、席位、分路、组队集合、所选英雄、ban）连同 gameId 落一份快照；查过的玩家近 10 场也落一份、按 puuid 去重。文件放在用户设置的数据目录，不写进 data.json。</td><td>功能缺口</td><td>4</td><td>3</td><td>=H15*2-I15</td><td>=RANK(J15,$J$2:$J$43)+COUNTIF($J$2:J15,J15)-1</td><td>P1</td><td>待做</td><td>口头 2026-12-03</td><td>先例：core/lol_history.py 用独立文件 lol_matches.json 按 gameId 去重、CAP 5000，照此再开 bp_snapshots。写入落 appinfo.data_root 指向的目录，不能写死在程序目录。</td><td></td></tr>
+<tr><td>R56</td><td>取数层 · 缺失原因</td><td>桌面</td><td>core/lcu.py + 全站文案</td><td>缺失原因分型：缺数据不是一种状态，是六种</td><td>所有「没拿到」都不许混成一句「暂无」。统一原因码，一处定义、处处复用：private 未公开（接口成功，但玩家自己设了隐私）；absent 客户端没给（接口成功，响应里就是没有这个人或这个字段）；out_of_phase 此刻不在这个阶段（404，属预期）；error 接口出错（连不上 / 超时 / 非 200）；format 结构不认识（拿到了但不是预期形状，多半客户端更新了）；offline 客户端没开或未登录；unknown 兜底——真判断不出来时把原始错误片段照抄给用户，绝不猜。界面每条缺失都写清是哪一种；error / format 后面带原始片段（如 HTTP 500、超时 3.0s）。算不算故障也要分开：out_of_phase / private / absent 属正常，不进错误日志、不弹黄条；error / format / offline 记日志但不打断操作。</td><td>功能缺口</td><td>5</td><td>3</td><td>=H16*2-I16</td><td>=RANK(J16,$J$2:$J$43)+COUNTIF($J$2:J16,J16)-1</td><td>P1</td><td>待做</td><td>口头 2026-12-03</td><td>改造点：lcu.py 第 89 行 _get 把所有 404 折成 None，第 111 行 _any 把所有失败折成一句 err，调用方分不出原因。做法：_get 加返回原因码（404→out_of_phase、其它 HTTPError/超时→error、JSON 解析失败→format）；_any 加 detail 关键字参数，为 True 时多返回 (reason, 片段)，默认行为不变，20 多处旧调用不用改。文案表与「算不算故障」的开关放 core/reasons.py 统一维护。术语沿用 IATF 那套缺陷分类思路：原因不明也要写出来。 判据已经找到（2026-12-03 查 LCU schema）：PlayerSelection 里有官方字段 nameVisibilityType，private 先看它有没有明确声明隐藏、再看 gameName 是否为空，两者都空才判 absent；不许靠名字空不空单独下结论；名字隐藏时 obfuscatedSummonerId / obfuscatedPuuid 仍有值，可用于标识同一个人。字段定义见 0.2-杂项\LCU接口速查-BP相关-20261203.md。 纠正（2026-12-03 复核 schema 原文）：该字段定义只有 {&quot;type&quot;: &quot;string&quot;}，**没有任何 enum**，所以「取值有哪几种」是未知，不许硬编码 VISIBLE 之类的值；落码时先把首次出现的原始取值原样记进日志，用实测值建映射表。另外排位选人阶段对手名字到底会不会下发，schema 答不了、也从未实测，属未验证项。</td><td></td></tr>
+<tr><td>R55</td><td>台账站点 · HTML</td><td>两端</td><td>APQP 台账 / 报告导出</td><td>HTML 改多页：参考桌面端左侧导航，不要再一根长条</td><td>现在那个 HTML 从第一屏拉到最底。改成多页：左侧一列导航（对应几大块），右侧只显示当前页，切页不整页重载。版式与桌面端一致：同一套卡片、同一套字号层级、同一套留白。细节（几页、哪几页）之后再说。</td><td>体验优化</td><td>3</td><td>2</td><td>=H17*2-I17</td><td>=RANK(J17,$J$2:$J$43)+COUNTIF($J$2:J17,J17)-1</td><td>P2</td><td>待做</td><td>口头 2026-12-03</td><td>对象按「不要老长老长、参考桌面端」判断为站点里的台账页 apqp/（9 个 sheet 全铺在一页）；若指导出报告那份 HTML（R06），把落点改到报告模板即可，一句就能改。</td><td></td></tr>
+<tr><td>R02</td><td>真机联调</td><td>桌面</td><td>游戏数据</td><td>LCU 真机联调与打包后复测</td><td>数据层已用 13 份真实抓包回放验证（21 场战绩 / 10 人单场 / 熟练度 Top5 / 段位三档）；还需在装了客户端的机器跑一遍真实链路，打包成 1.0.1002 后再复测一次。</td><td>验证</td><td>5</td><td>2</td><td>=H18*2-I18</td><td>=RANK(J18,$J$2:$J$43)+COUNTIF($J$2:J18,J18)-1</td><td>P0</td><td>待做</td><td>README 还没做的 + 明日真机</td><td>依赖本机装英雄联盟客户端</td><td></td></tr>
+<tr><td>R16</td><td>桌面体验欠账</td><td>桌面</td><td>今日</td><td>每日一句居中 + 换一句 / 收藏按钮</td><td>每日一句内容居中、标题位置不动；「换一句」和「收藏」现在裸着没样式，要做成按钮，但与网页端差异化，不照抄。</td><td>体验</td><td>3</td><td>2</td><td>=H19*2-I19</td><td>=RANK(J19,$J$2:$J$43)+COUNTIF($J$2:J19,J19)-1</td><td>P2</td><td>待做</td><td>改动项 2026-12-01 一-1</td><td></td><td></td></tr>
+<tr><td>R17</td><td>桌面体验欠账</td><td>桌面</td><td>今日</td><td>今日便签改名与自动增高</td><td>「今天的便签」改名「今日便签」；右侧加滑条但不允许手动拖拽，按内容行数自动撑高——5 行全显示、10 行只显示 7 行，上限 10 行，超出才出滚动条。</td><td>体验</td><td>3</td><td>2</td><td>=H20*2-I20</td><td>=RANK(J20,$J$2:$J$43)+COUNTIF($J$2:J20,J20)-1</td><td>P2</td><td>待做</td><td>改动项 2026-12-01 一-1</td><td>高度按行高换算，不用固定像素</td><td></td></tr>
+<tr><td>R18</td><td>桌面体验欠账</td><td>桌面</td><td>待办</td><td>所有选择控件补白色勾</td><td>「全部待办」「只看未完成」等带选择功能的按钮都要有白色勾（像网页端那样），主题色设计思路不变。</td><td>体验</td><td>3</td><td>2</td><td>=H21*2-I21</td><td>=RANK(J21,$J$2:$J$43)+COUNTIF($J$2:J21,J21)-1</td><td>P2</td><td>待做</td><td>改动项 2026-12-01 一-2</td><td>和设置页深色模式的勾一起统一</td><td></td></tr>
+<tr><td>R19</td><td>桌面体验欠账</td><td>桌面</td><td>待办</td><td>待办条目美化</td><td>每条待办现在太单调，做成有层次的卡片：主文字、时间标签、完成态区分清楚，间距统一。</td><td>体验</td><td>3</td><td>2</td><td>=H22*2-I22</td><td>=RANK(J22,$J$2:$J$43)+COUNTIF($J$2:J22,J22)-1</td><td>P2</td><td>待做</td><td>改动项 2026-12-01 一-2</td><td></td><td></td></tr>
+<tr><td>R20</td><td>桌面体验欠账</td><td>桌面</td><td>习惯打卡</td><td>日期控件与按钮对齐待办</td><td>日期选择做成与「待办事项」筛选同款外观和功能；去掉「查看」标题；「+1」「-1」补描边框，跟随主题色。</td><td>体验</td><td>3</td><td>2</td><td>=H23*2-I23</td><td>=RANK(J23,$J$2:$J$43)+COUNTIF($J$2:J23,J23)-1</td><td>P2</td><td>待做</td><td>改动项 2026-12-01 一-3</td><td>R08 做完后直接复用同一个控件</td><td></td></tr>
+<tr><td>R21</td><td>桌面体验欠账</td><td>桌面</td><td>坚持历程</td><td>改成报告式布局</td><td>整体做成之前说的报告样式，但比网页端紧凑，与其他模块保持同一间距；能一行摆两项就摆两项，不要三项。</td><td>重构</td><td>4</td><td>4</td><td>=H24*2-I24</td><td>=RANK(J24,$J$2:$J$43)+COUNTIF($J$2:J24,J24)-1</td><td>P2</td><td>待做</td><td>改动项 2026-12-01 一-5</td><td>页面整体重排，工作量在布局</td><td></td></tr>
+<tr><td>R22</td><td>桌面体验欠账</td><td>桌面</td><td>工程</td><td>桌面端源码纳入仓库</td><td>现在 _推送 仓库里只有网页端和 release/，桌面端源码不在版本控制里；把 0.0.0 源码、0.0.1 构建脚本、.iss 一起入库，二进制仍只放 release/。</td><td>工程</td><td>3</td><td>2</td><td>=H25*2-I25</td><td>=RANK(J25,$J$2:$J$43)+COUNTIF($J$2:J25,J25)-1</td><td>P2</td><td>待做</td><td>本轮讨论</td><td>决定后一次性初始化，之后每版一个提交</td><td></td></tr>
+<tr><td>R23</td><td>桌面体验欠账</td><td>桌面</td><td>待办</td><td>导航名改「待办事项」</td><td>侧边栏「待办」改为「待办事项」，与页面标题统一。</td><td>文案</td><td>2</td><td>1</td><td>=H26*2-I26</td><td>=RANK(J26,$J$2:$J$43)+COUNTIF($J$2:J26,J26)-1</td><td>P3</td><td>待做</td><td>改动项 2026-12-01 一-2</td><td>一行常量</td><td></td></tr>
+<tr><td>R24</td><td>桌面体验欠账</td><td>桌面</td><td>待办</td><td>「清空已完成」补描边框</td><td>按钮加框、跟随主题色，别裸在页面上。</td><td>体验</td><td>2</td><td>1</td><td>=H27*2-I27</td><td>=RANK(J27,$J$2:$J$43)+COUNTIF($J$2:J27,J27)-1</td><td>P3</td><td>待做</td><td>改动项 2026-12-01 一-2</td><td></td><td></td></tr>
+<tr><td>R25</td><td>桌面体验欠账</td><td>桌面</td><td>设置</td><td>深色模式缺勾选标记</td><td>深色模式选项没有勾，和主题色选项不一致；补上白勾。</td><td>Bug</td><td>2</td><td>1</td><td>=H28*2-I28</td><td>=RANK(J28,$J$2:$J$43)+COUNTIF($J$2:J28,J28)-1</td><td>P3</td><td>待做</td><td>改动项 2026-12-01 一-8</td><td>与 R18 同批改</td><td></td></tr>
+<tr><td>R26</td><td>桌面体验欠账</td><td>桌面</td><td>设置</td><td>主题色显示改美术色名 + 全色域取色</td><td>不要用 RGB 十六进制展示颜色，改用美术上的叫法（如蒂芙尼蓝、普鲁士蓝）；这些色作为预设，另外提供调色盘让用户自取，十六进制覆盖不全时要能取任意色。</td><td>体验</td><td>3</td><td>3</td><td>=H29*2-I29</td><td>=RANK(J29,$J$2:$J$43)+COUNTIF($J$2:J29,J29)-1</td><td>P3</td><td>待做</td><td>改动项 2026-12-01 一-8</td><td>需要一张色名对照表，得查准不许编</td><td></td></tr>
+<tr><td>R27</td><td>桌面体验欠账</td><td>桌面</td><td>AI 对话</td><td>做成桌宠形态（可关闭）</td><td>AI 对话改成桌宠：以冉星图标为原型，可随时关闭；切换模块时桌宠位置不跳；动作与互动逻辑参考现有桌宠（拖拽、点击、待机动画）。</td><td>新功能</td><td>4</td><td>5</td><td>=H30*2-I30</td><td>=RANK(J30,$J$2:$J$43)+COUNTIF($J$2:J30,J30)-1</td><td>P3</td><td>待做</td><td>改动项 2026-12-01 一-7</td><td>工程量大，单独排期</td><td></td></tr>
+<tr><td>R28</td><td>桌面体验欠账</td><td>网页</td><td>AI 对话</td><td>多模型聚合收尾</td><td>网页日志 2026-11-18 记「litellm 聚合，支持智谱/DeepSeek/百炼多 Key 故障转移（未完成）」；确认线上是否已生效，没生效就补完。</td><td>功能缺口</td><td>3</td><td>3</td><td>=H31*2-I31</td><td>=RANK(J31,$J$2:$J$43)+COUNTIF($J$2:J31,J31)-1</td><td>P3</td><td>待做</td><td>网页日志 2026-11-18</td><td>先核实现状再决定是否做</td><td></td></tr>
+<tr><td>R29</td><td>桌面体验欠账</td><td>桌面</td><td>游戏数据</td><td>沙盒 / RPG / 塔防真实接入</td><td>我的世界、原神、终末地、明日方舟界面已占位，等真机测试过了再逐个接数据源（多数没有公开接口，可能只能做本地记录）。</td><td>新功能</td><td>3</td><td>4</td><td>=H32*2-I32</td><td>=RANK(J32,$J$2:$J$43)+COUNTIF($J$2:J32,J32)-1</td><td>P3</td><td>待做</td><td>README 还没做的 + 改动项 一-6</td><td>用户明确说等真机过了再说</td><td></td></tr>
+<tr><td>R30</td><td>桌面体验欠账</td><td>桌面</td><td>工程</td><td>目录结构语义化（0.0.0 / 0.0.1）</td><td>0.0.0 / 0.0.1 是结构名不是版本号，跟四段制版本号容易混。建议一次性改成「源码」「构建」，顺手改打包脚本里的 12 处路径，之后升版本不再动目录。</td><td>工程</td><td>2</td><td>2</td><td>=H33*2-I33</td><td>=RANK(J33,$J$2:$J$43)+COUNTIF($J$2:J33,J33)-1</td><td>P3</td><td>待做</td><td>本轮截图 → 待确认</td><td>改目录名要同步打包/自检/iss 路径</td><td></td></tr>
+<tr><td>R64</td><td>网页端欠账</td><td>两端</td><td>设置 / 数据导出</td><td>导出收敛成一颗按钮：只出一份 HTML 报告</td><td>原话（冉晓自己写的清单 `0.2-杂项\冉星改动项.txt`，2026-12-01 03:11）：「二、网页端 3. 设置：用户导出数据我都不知道要导出什么，合并一下」；「三、两端共有 1. 用户导出的数据：把所有报告（novarise-backup、冉星档案.html/json）全部合并到一份报告里去，我导出的数据只有一个文件，html，能看到前面所有报告的内容，这才是我最开始说的意思」。当时只做了后半截——R06 把报告内容合并成一份（archive.js 的 buildHTML 与 report_html.py，12-02 上线），导出入口一颗没合。现状（2026-12-03 实测）：网页设置面板五颗——导出数据（index.html:525）、导入数据（:526）、导出档案 HTML（:530）、导出档案 JSON（:531）、导入档案（:532）；桌面两颗——导出备份 JSON（settings_page.py:109）、导出报告 HTML（:112）。要求：两端设置里只露一颗「导出报告 HTML」，导出结果就是一份 html，打开能看到概览、游戏 rating、待办、习惯打卡、心情记录、今日便签、档案（含战绩）全部内容；判准是冉晓那句「我导出的数据只有一个文件」，不许再让用户在几个按钮里猜哪颗该点。补充（12-03）：勾选就放在导出数据的这一页，不另开页面——默认「外发版」（仅自己可见的内容不写进文件，页面顶部标注已省略 N 项），可切「搬运版」（全量数据，给自己换设备用）。</td><td>功能缺口</td><td>5</td><td>2</td><td>=H34*2-I34</td><td>=RANK(J34,$J$2:$J$43)+COUNTIF($J$2:J34,J34)-1</td><td>P0</td><td>待做</td><td>改动项 2026-12-01 三-1（含二-3）</td><td>方案已定（2026-12-03，取代原 A/B 两案）：导出物只有一份 .html——渲染区给人看，页内另嵌一段原始数据（script type=application/json 或同等容器），导入时从同一份 HTML 取数回填，不再单发 JSON。要点：①两端共用这一种格式，以后任何端只认它；②旧 JSON 备份与旧档案文件继续可导、按最新结构迁移，旧报告不重新渲染（旧 HTML 里没有数据段，天生回不去）；③导入后与本地数据逐项比对，不一致弹窗说明；④私密项是否写进文件由导出页勾选决定。现状：网页五颗 index.html 525/526/530/531/532，桌面两颗 settings_page.py 109/112；archive.js 键 23 行、buildHTML 525 行、exportHTML 649 行、importText 685 行。</td><td>冲突：①R69——同一份文件既要给别人预览又要装全部数据，互斥，只能靠导出时勾选拆成外发版/搬运版；②R74——「导入后与后端核对」依赖后端可用，R74 未修前只能本地比对。依赖：R65 必须跟着改。</td></tr>
+<tr><td>R65</td><td>网页端欠账</td><td>网页</td><td>设置 / 数据导入</td><td>导入同步收敛：两颗变一颗，自动识别旧文件</td><td>现状：网页「导入数据」（index.html:526，读 data.json 形态）与「导入档案」（:532，读档案形态）分开；导出合成一份之后，导入不能再让用户先想「这份是数据还是档案」。要求：一颗「导入」按文件内容自动分流——含 data 段走数据导入并先留快照；含 archive 段并进档案；两者都有就一次导完。旧的两类文件、旧三按钮时代导出的文件都要继续能导；报告 HTML 是只读产物，导入时明确提示「报告 HTML 不能导回」，不许静默失败。</td><td>功能缺口</td><td>4</td><td>1</td><td>=H35*2-I35</td><td>=RANK(J35,$J$2:$J$43)+COUNTIF($J$2:J35,J35)-1</td><td>P1</td><td>待做</td><td>改动项 2026-12-01 三-1（导入侧）</td><td>依赖 R64 定案后再动。导入前留快照的规矩沿用桌面 settings_page 166-182 行；网页两处存储分家（data 与 novarise_archive_v1），合并导入要同时写两处，只写一处会造成半截数据。</td><td>冲突：R69——外发版剔除私密项后，用它导入会缺项，必须弹「这份文件省略了 N 项、不是完整恢复」，不许当全量。依赖：R64 定格式后再动。</td></tr>
+<tr><td>R66</td><td>网页端欠账</td><td>网页</td><td>全局 / 错误兜底</td><td>全局错误兜底：报错不再白屏</td><td>现状（实测）：index.html 与 modules\life\app.js 里只有头像的 onerror 兜底（app.js:691），没有 window.onerror、没有 unhandledrejection，设置面板也没有错误列表——JS 一崩就是白屏，用户直接走，你永远不知道。要求三件：①接住 window.onerror 与 unhandledrejection；②顶部出一条黄条「出了点问题，已记录」，不弹窗、不白屏；③把「时间 / 消息 / 文件:行号 / 版本号」存本地（如 Novarise_errors），只留最近 5 条，设置面板能看。实现放 app.js 最外层，不碰业务代码。</td><td>功能缺口</td><td>4</td><td>2</td><td>=H36*2-I36</td><td>=RANK(J36,$J$2:$J$43)+COUNTIF($J$2:J36,J36)-1</td><td>P1</td><td>待做</td><td>11-26 两遍讨论 · 网页欠账找回</td><td>11-26 讲了两遍、代码 0 行。必须先有 R67 的界面版本号，否则黄条里的「版本号」没有来源。</td><td>依赖：R67 未做时，黄条要显示的版本号没有来源。</td></tr>
+<tr><td>R67</td><td>网页端欠账</td><td>网页</td><td>设置 / 关于</td><td>设置面板显示当前版本与数据版本</td><td>现状：app.js 只有数据版本常量 DATA_VERSION=&#x27;2.4.12&#x27;（270 行），页面上不显示「现在跑的是哪一版」；用户报「某某坏了」只能靠猜。要求：设置面板加一行「冉星 Novarise vX · 数据 v2.4.12」，点开是简介；版本号取自一处常量，不许多处手写。</td><td>功能缺口</td><td>3</td><td>1</td><td>=H37*2-I37</td><td>=RANK(J37,$J$2:$J$43)+COUNTIF($J$2:J37,J37)-1</td><td>P2</td><td>待做</td><td>11-26 发布就绪盘点 · 网页欠账找回</td><td>桌面侧已有 appinfo.py VERSION=1.0.1016（20 行）、DATA_VERSION=2.4.12（24 行）；两端各自记各自的版本，不要互相盖。</td><td>无冲突。R64 的文件头要写数据版本，取值同样来自这一处常量。</td></tr>
+<tr><td>R68</td><td>网页端欠账</td><td>网页</td><td>站点入口</td><td>站点没有入口指向 archive.html</td><td>现状：线上 archive.html 可直接打开（11-30 随 a681956 上线），但 index.html 与 app.js 全篇没有一处链接，用户只能靠记住网址；11-30 推送时我就提过「设置页加一行『冉星历程 · 查看』」，至今没加。要求：设置面板加「冉星历程 · 查看」，新窗口打开；不动归档页版式。</td><td>功能缺口</td><td>3</td><td>1</td><td>=H38*2-I38</td><td>=RANK(J38,$J$2:$J$43)+COUNTIF($J$2:J38,J38)-1</td><td>P2</td><td>待做</td><td>11-30 推送提醒 · 网页欠账找回</td><td>与 R55（台账站点 HTML 改多页）不是一件事，别混。改完在线上核一次 200 与页面标题。</td><td>冲突：R69 顺序冲突——先加入口等于把人引到还挂着真实内容的归档页，应等 R69 处理完再加。</td></tr>
+<tr><td>R69</td><td>网页端欠账</td><td>网页</td><td>站点 / 隐私</td><td>公开归档页带着真实心情与待办原文</td><td>现状：<a href="https://si00008.github.io/Novarise/archive.html" target="_blank" rel="noopener">https://si00008.github.io/Novarise/archive.html</a> 公开可访问，页内是 11-06 到 11-27 的真实心情备注与待办原文，任何人打开都能看到。要求三选一并落定：①改成模板 / 示意数据，真实内容只在本地生成；②加访问门槛（口令或仅本地打开）；③把该页移出公开仓库，改为本地导出产物。未处理前不得再往该页追加真实内容。</td><td>风险</td><td>4</td><td>2</td><td>=H39*2-I39</td><td>=RANK(J39,$J$2:$J$43)+COUNTIF($J$2:J39,J39)-1</td><td>P1</td><td>待做</td><td>11-30 推送提醒 · 网页欠账找回</td><td>2026-12-03 冉晓定性：线上 archive.html 是他自己的样本，公开当预览没问题；今后不再把真实内容推上公开仓库（除非改模板/示意数据）；客户数据一律本地生成、只在客户自己的设备打开。另：不要口令/密码这条路。免密码的替代——①一次性配对（像微信扫码登录：A 端出二维码含公钥，B 端扫后 ECDH 协商共享密钥，各自保存，以后免输）；②设备白名单（交付时给一个 .key 文件，客户本机导入即记住）；③服务端账号（最像微信，但要后端与登录，现阶段 R74 未解）。注意「只有冉星能打开」＝私有格式，不等于加密，能被逆向，不能当安全边界。</td><td>冲突：①R64/R65——私密项到底写不写进文件；②R68——入口与前门顺序。定性已按冉晓 12-03 意见重写。</td></tr>
+<tr><td>R70</td><td>网页端欠账</td><td>网页</td><td>反馈</td><td>反馈页没有落地的接收端</td><td>现状：feedback.html 只有「复制内容」（117 行）与「去 GitHub 提交」（118 行，拼 issue 链接），全篇没有 fetch、没有 action、没有后端路由——用户填完只能自己找地方发。要求：定一处接收端并接上（GitHub Issue 自动预填 / 发到邮箱的 mailto / 后端新增 /api/feedback 转发），页面上写明「会进我的待办清单」到底怎么进。</td><td>功能缺口</td><td>2</td><td>2</td><td>=H40*2-I40</td><td>=RANK(J40,$J$2:$J$43)+COUNTIF($J$2:J40,J40)-1</td><td>P3</td><td>待做</td><td>网页欠账找回</td><td>后端现有 4 个路由（/、/api/hello、/api/get_game_data、/api/chat），没有 feedback；若走 /api/feedback，先解决 R74 的网关访问。</td><td>依赖：走后端 /api/feedback 要等 R74 恢复公开访问；走 GitHub Issue 则不依赖。</td></tr>
+<tr><td>R71</td><td>网页端欠账</td><td>网页</td><td>布局 / 窄屏</td><td>手机竖屏与各宽度从没实测过</td><td>现状：桌面端按 1180 宽出图核过，网页端从没按 375 / 768 / 1024 / 1440 逐档过一遍；11-25、11-26 的欠账里「个人控制台 · 手机竖屏重排」一直挂着。要求：四个宽度各截一屏，列出溢出、挤压、按钮换行、表格横滚的具体位置，再决定改法；竖屏优先修设置面板与导出按钮那一块（与 R64 同批改，避免改两遍）。</td><td>验证</td><td>3</td><td>3</td><td>=H41*2-I41</td><td>=RANK(J41,$J$2:$J$43)+COUNTIF($J$2:J41,J41)-1</td><td>P3</td><td>待做</td><td>11-25 / 11-26 欠账 · 网页欠账找回</td><td>没有真机就用浏览器设备模拟截图，别凭印象说「应该没问题」。</td><td>依赖：与 R64 同批改，否则导出按钮那块要改两遍。</td></tr>
+<tr><td>R73</td><td>网页端欠账</td><td>网页</td><td>发布流程</td><td>发布清单 checklist.md 一直没落盘</td><td>现状：有 发布.ps1（语法校验→冒烟→同步→推送）、冒烟测试.ps1、版本对照.md，但没有一张「照着一行行勾」的清单，每次发版还是靠我记得。要求落 0.0-用户数据\发布清单.md，八行：改完跑 -DryRun → 看清单 → 正式发布 → 核线上是否生效 → 记 changelog（带「（已推）」）→ 手机竖屏过一眼 → 导出一份备份。</td><td>文档</td><td>2</td><td>1</td><td>=H42*2-I42</td><td>=RANK(J42,$J$2:$J$43)+COUNTIF($J$2:J42,J42)-1</td><td>P3</td><td>待做</td><td>11-26 发布就绪盘点 · 网页欠账找回</td><td>与 R71 联动：清单里「手机竖屏过一眼」这条要等 R71 修完才算真能勾。</td><td>依赖：清单里「手机竖屏过一眼」要等 R71 修完才能真勾。</td></tr>
+<tr><td>R74</td><td>网页端欠账</td><td>网页</td><td>后端 / 查分</td><td>后端公开直连被网关拦：网页查分实际不可用</td><td>现状实测（2026-12-03）：<a href="https://si00008-novarise-api.ms.show/" target="_blank" rel="noopener">https://si00008-novarise-api.ms.show/</a> 与 /api/get_game_data?game=lol&amp;qq=test 都返回 403，body 是 {&quot;Code&quot;:10010101007,&quot;Message&quot;:&quot;当前接口不支持通过SDK Token直接访问，请使用API专用地址：<a href="https://studio-si00008-novarise-api.api-inference.modelscope.net&quot;}；换到该专用地址、不带" target="_blank" rel="noopener">https://studio-si00008-novarise-api.api-inference.modelscope.net&quot;}；换到该专用地址、不带</a> Token 返回 401 Authentication failed。即空间活着，但公开直连被网关挡住，网页查分与 AI 对话都走不通。要求：①确认魔搭空间是否还允许匿名访问，不允许就换成允许公开调用的部署方式，或前端改走可用地址并处理凭据；②修完用网页实际点一次舞萌查分与 AI 对话，不能只看 curl 200。</td><td>功能缺口</td><td>5</td><td>3</td><td>=H43*2-I43</td><td>=RANK(J43,$J$2:$J$43)+COUNTIF($J$2:J43,J43)-1</td><td>P1</td><td>待做</td><td>12-03 实测 · 网页欠账找回</td><td>与 R15 冲突：R15 写的是 12-02「域名 404 已恢复、根路径 200」，12-03 整站 403，按时间新的为准；R15 的结论已过期，等这条修完再定 R15 要不要重开。</td><td>冲突：与 2 表 R15 结论相反（R15 记 12-02「域名 404 已恢复」，12-03 实测整站 403），按时间新的为准，R15 结论已过期。</td></tr>
+<tr><td>R76</td><td>文件站欠账</td><td>网页</td><td>APQP 文件站 / 访问闸门</td><td>网址加访问密码：别人填对才能看，且要防暴力拆解</td><td>静态站做不了真鉴权，唯一「真防」是密文上线：整页内容 AES-GCM 加密后推到 GitHub，页面上只放一个输入框；口令不进源码，用 PBKDF2-SHA256（迭代 60 万次 + 随机盐）派生密钥在浏览器本地解密，错口令解不出明文。防暴力靠迭代次数把每次尝试拖到零点几秒，配「连续错 5 次停 30 秒」的本地冷却（刷新即失效，只挡手速快的）。口径：这是「网站访问口令」，丢了换密码重发链接即可；方案 V6 否掉的是「导出文件口令」，丢了数据就没了，两者不是一回事。</td><td>安全</td><td>3</td><td>3</td><td>=H44*2-I44</td><td>=RANK(J44,$J$2:$J$44)+COUNTIF($J$2:J44,J44)-1</td><td>P2</td><td>待做</td><td>12-04 冉晓：先要法子，暂不做</td><td>未实施：冉晓明确「先不做密码，有法子之后再说」；真要做得先定「给谁看、看哪几页」再动手</td><td></td></tr>
+</tbody></table></div>
+<h2 id="s4准备事项">4-准备事项<span class="stamp">　7 条</span></h2>
+<div class="tbl"><table><thead><tr>
+<th>编号</th>
+<th>类别</th>
+<th>事项</th>
+<th>具体要求（照着这条做）</th>
+<th>现在到哪一步</th>
+<th>状态</th>
+<th>产物 / 落点</th>
+<th>来源</th>
+<th>备注 / 依赖</th>
+</tr></thead><tbody>
+<tr><td>R57</td><td>LCU 探针</td><td>probe_lcu.py：已写好，只等真机跑一次</td><td>新增 0.1-开发工具\probe_lcu.py，只在开发时跑，不进安装包。范围已缩小——1292 条路径的字段定义已从 LCU 的 /help 快照拿到（见 R58），只有 actions 是裸 object 没定义。所以探针只做三件事：①打 GET /lol-champ-select/v1/session，把 actions 元素的真实字段名与取值落成 JSON（重点 type / completed / actorCellId / isInProgress / isAllyAction / championId / pickTurn）；②打 GET /lol-patch/v1/game-version，核对客户端版本与 R58 快照的 16.21.829.8620 是否一致，不一致就在速查表顶部加警示；③补测 schema 回答不了的两条：theirTeam 在选人阶段是否回满 5 人、obfuscatedPuuid 能否用于查战绩。</td><td>脚本已就绪：py_compile 通过，无客户端失败路径已实测（友好提示、退出码 2）；已加 POST /Help 采本机 schema 并与 16.21 快照比对</td><td>进行中</td><td>0.1-开发工具\probe_lcu.py + probe_lcu.bat</td><td>口头 2026-12-03</td><td>脚本已就绪：0.1-开发工具\probe_lcu.py + 同名 .bat（双击即可）。只读，没有任何 PATCH/POST。做法：每 1.5 秒打一次 session 并记录变化，默认采 180 秒，覆盖整个 BP；同时采版本、阶段、lobby、timer、bans、十次 slotId、以及用 obfuscatedPuuid 试查战绩；最后在脚本旁生成 LCU采样_时间戳\ 目录，里面【摘要.txt】可直接发回。已过 py_compile；无客户端时的失败路径已实测（友好提示、退出码 2）。另已加一步：POST /Help 拉本机客户端的完整 schema（这是唯一等于当前版本的定义，社区站都滞后），存 lcu_help_raw.json，并与 16.21 快照自动对比列出新增/消失字段。剩余动作：等冉晓上号进 BP 时跑一次，把摘要发回，据此定 nameVisibilityType 的取值表与对手可查性。</td></tr>
+<tr><td>R58</td><td>LCU schema</td><td>LCU schema 快照与 BP 字段速查（已落，不用再等真机）</td><td>把 swagger.dysolix.dev/lcu 的完整定义（16.21.829.8620，1292 条路径）存成 0.2-杂项\LCU接口文档-16.21.829.8620.json；再抽一份只讲 BP 的速查表 0.2-杂项\LCU接口速查-BP相关-20261203.md，写清：席位字段（cellId/team/assignedPosition/championPickIntent/championId/nameVisibilityType/pickTurn/isAutofilled）、timer 单位是毫秒、bans 已按阵营分好、actions 是唯一缺口、以及「现象→原因码」对照。客户端大版本更新后重新拉一次，版本号写进文件名，不覆盖旧文件，留旧版便于比对字段变化。</td><td>已落地：16.21.829.8620 快照 1292 条路径 + BP 速查表；官方国服当前 16.23.1，落后两个版本，字段名可参考、结构以真机为准</td><td>已完成</td><td>0.2-杂项\LCU接口文档-16.21.829.8620.json / LCU接口速查-BP相关-20261203.md</td><td>2026-12-03 用户提供网址</td><td>来源是社区站（由客户端 /help 端点自动生成），非 Riot 官方，只当字段参考，不在发布物里引用为权威。本机 raw.githubusercontent 的 DNS 不通，改走 cdn.jsdelivr.net 镜像成功（5.17 MB）。结论：BP 席位图所需字段全部有定义，探针从「四阶段全扫」缩成「只补 actions」。 版本对照（2026-12-03 查 Riot 官方 ddragon realms/tencent）：官方国服当前 16.23.1，本快照 16.21.829.8620，落后两个版本。字段名与结构仍可参考，但不能假定完全一致，以真机实采为准。 来源补记：dysolix 是个人项目（GitHub dysolix/hasagi-types，11 star），最后提交 2026-10-27 停在 16.21，没跟上 16.22/16.23；lcu.kebs.dev 更旧（PlayerSelection 只 16 字段，缺 pickTurn/isAutofilled 等 7 个）；Riot 官方从不提供 LCU 文档。要当前版本只能用本机 POST /Help，已写进 R57 的探针。</td></tr>
+<tr><td>R59</td><td>真机抓包</td><td>抓一份 champ-select session 存进 LCU抓包</td><td>客户端登录后进一局 BP，把 GET /lol-champ-select/v1/session 的完整响应存下来。现有 LCU抓包 目录没有这个文件，actions 的元素字段名只能靠这份真数据定</td><td>未开始</td><td>待做</td><td>0.2-杂项\LCU抓包\champ-select_&lt;版本&gt;.json</td><td>2026-12-03 查 schema：actions 只定义为 array&lt;object&gt;，无元素定义</td><td>R45/R46 落码的前置</td></tr>
+<tr><td>R60</td><td>字段实测</td><td>核 nameVisibilityType 的实际取值，建映射表</td><td>该字段 schema 只写 {&quot;type&quot;: &quot;string&quot;}、没有 enum，不许硬编码 VISIBLE 之类的值；把真机首次出现的原始取值原样记日志，用实测值建映射</td><td>未开始</td><td>待做</td><td>0.2-杂项\LCU接口速查-BP相关-20261203.md（实测段）</td><td>R56 备注里对 schema 原文的复核纠正</td><td>决定「未公开 private」这一档怎么判</td></tr>
+<tr><td>R61</td><td>字段实测</td><td>核三件未验证的事：对手名字是否下发 / obfuscatedPuuid 能否查战绩 / theirTeam 是否回满 5 人</td><td>排位 BP 时对手名字会不会下发、名字被隐藏时能否靠 obfuscatedPuuid 查战绩、选人阶段 theirTeam 是否回满 5 个，schema 答不了，只能真机测</td><td>未开始</td><td>待做</td><td>probe_lcu.py 跑完的【摘要.txt】</td><td>12-02 实测：teamTwo 只回 3 人、summonerName 恒空</td><td>决定 BP 席位图里对手那五格怎么写</td></tr>
+<tr><td>R62</td><td>版本核对</td><td>客户端版本与 16.21 快照对表</td><td>真机读 GET /lol-patch/v1/game-version，与 16.21.829.8620 比对；不一致就在速查表顶部加警示，并重新采一份 POST /Help</td><td>未开始</td><td>待做</td><td>0.2-杂项\LCU接口文档-&lt;版本&gt;.json</td><td>2026-12-03 查 ddragon realms/tencent：官方国服 16.23.1</td><td>客户端大版本更新后每次都要跑</td></tr>
+<tr><td>R63</td><td>社区复核</td><td>社区 schema 站点是否跟上当前版本</td><td>dysolix / kebs / mingweisamuel 三家只核一件事：版本号是否等于当前客户端版本。跟上了才可当「快速翻结构」的图形界面用</td><td>未开始</td><td>待做</td><td>5-暂缓与不做 S11</td><td>2026-12-03 实测：dysolix 停 16.21、kebs 更旧、mingweisamuel 版本号是占位值</td><td>暂缓处理，等更新了再说</td></tr>
+</tbody></table></div>
+<h2 id="s5暂缓与不做">5-暂缓与不做<span class="stamp">　12 条</span></h2>
+<div class="tbl"><table><thead><tr>
+<th>编号</th>
+<th>端</th>
+<th>事项</th>
+<th>性质</th>
+<th>现在为什么不做</th>
+<th>什么条件下重启</th>
+<th>依据</th>
+</tr></thead><tbody>
+<tr><td>S01</td><td>两端</td><td>腾讯系游戏接入（含英雄联盟手游 LOLM、王者荣耀）</td><td>暂缓</td><td>手游数据源与端游完全不同，腾讯系也没有公开接口；当前人力先保桌面端和网页端主链路。</td><td>腾讯侧开放接口、或出现可用的第三方数据源，且主链路已稳定。</td><td>冉晓 2026-11-30 / 2026-12-01 复述</td></tr>
+<tr><td>S02</td><td>桌面</td><td>战绩列表翻页 / BP 面板 / 更早历史</td><td>暂缓</td><td>LCU 列表硬上限 21 场，够看近期状态；BP 面板只在选人阶段有数据，价值低于补主功能。</td><td>LCU 放开更早历史，或战绩页真正需要复盘时。</td><td>冉晓 2026-11-30</td></tr>
+<tr><td>S03</td><td>两端</td><td>无登录的跨设备找回</td><td>暂缓</td><td>跨设备找回要同时解决两件事：知道你是谁（认证）、知道数据在哪（寻址）。脑机这类技术只改变认证方式，寻址仍然需要中心登记，中心即账号体系，与宗旨 Z01 冲突。</td><td>近场点对点配对成为可接受的主流（两台设备同时在手边，扫码或蓝牙直连搬数据），或出现不依赖中心登记的设备发现机制。</td><td>台账 T26 / 冉晓 2026-12-01</td></tr>
+<tr><td>S04</td><td>两端</td><td>数据库替代 localStorage / 换 SQLite</td><td>不做</td><td>与宗旨 Z01「数据归用户，不归服务器」冲突；现有本地存储已够用。</td><td>数据量或并发超出本地存储能力，且仍能保证数据留在用户本机。</td><td>台账 Z01 / 网页日志 2026-11-12</td></tr>
+<tr><td>S05</td><td>桌面</td><td>把桌面端全部文件塞进 release/</td><td>不做</td><td>Pages 会把目录下每个文件变成公开静态文件（源码等于开源），且每版 33MB 会撞 git 1GB 上限。</td><td>托管方式换成不公开目录的存储，或改用对象存储分发。</td><td>2026-12-01 实测</td></tr>
+<tr><td>S06</td><td>两端</td><td>拿「自测通过」代替验收</td><td>不做</td><td>自测只覆盖自己想得到的那几条，回归、边界、老数据兼容都没跑过；今天这轮 1.0.1012 就是因为只想着「取消/确认」两条路径，差点漏掉「没有已完成时不弹框」。</td><td>不重启。验收只有一条路：列必测项、跑自检、打包自测全过。</td><td>抖音「程序员码牛」反面教材 2026-12-02 / 宗旨 Z11</td></tr>
+<tr><td>S07</td><td>两端</td><td>等用户投诉了再改</td><td>不做</td><td>用户来报的时候，问题已经在真实数据上发生了；删除类操作还没有撤销，报上来也补不回。</td><td>不重启。上线前把边界情况过一遍，比事后道歉便宜。</td><td>抖音「程序员码牛」反面教材 2026-12-02 / 台账 T03</td></tr>
+<tr><td>S08</td><td>两端</td><td>「代码能跑就别碰」，靠堆新代码绕开旧问题</td><td>不做</td><td>能跑只说明当前路径没踩到；旧逻辑不动、新逻辑旁挂，等于同一个功能两套实现，出了 bug 得猜是哪套在跑。</td><td>不重启。该重构就重构，改前留快照，改完跑回归。</td><td>抖音「程序员码牛」反面教材 2026-12-02 / 宗旨 Z09</td></tr>
+<tr><td>S09</td><td>两端</td><td>新功能直接往原文件上继续写，不并入既有结构</td><td>不做</td><td>这就是 1.0.1008–1.0.1013 这几轮反复踩的：日期框三处各写一个、确认框一处系统弹窗一处自绘。合并时花的时间远超当初省下的。</td><td>不重启。新功能先给「并入哪一层、改哪个件」的方案，再动手。</td><td>抖音「程序员码牛」反面教材 2026-12-02 / 宗旨 Z12</td></tr>
+<tr><td>S10</td><td>两端</td><td>能用开源库就绝不自己写，出问题甩给社区</td><td>不做</td><td>冉星的分发方式是安装包加静态页，依赖一旦坏在用户机器上，社区不会来修。甩得出去的是责任，甩不出去的是口碑。</td><td>不重启。引入依赖先答两个问题：它挂了我在哪一层兜住？能不能只用标准库实现？</td><td>抖音「程序员码牛」反面教材 2026-12-02 / 宗旨 Z04</td></tr>
+<tr><td>S11</td><td>两端</td><td>把社区 LCU schema 站点当字段来源（dysolix / kebs / mingweisamuel）</td><td>暂缓</td><td>Riot 从不公开 LCU 文档，这些站全是二手转写，而转写会停更。2026-12-03 实测：dysolix（swagger.dysolix.dev，个人项目，GitHub dysolix/hasagi-types，11 star）最后提交 2026-10-27，停在 16.21，当时官方国服已是 16.23.1；lcu.kebs.dev 更旧，ChampSelectPlayerSelection 只 16 个字段，比 16.21 少 pickTurn / isAutofilled / pickMode / playerAlias / playerType / internalName / wardSkinId，而这 7 个正是 BP 席位图要用的；mingweisamuel 的版本号是占位值 1.0.0，看不出新旧。字段只增不减，用旧版会直接少功能。既然当前要的是 16.23，就先不用它们。</td><td>dysolix 或任一站点跟上当前客户端版本、且能核出版本号时，可以拿它当「快速翻结构」的图形界面用；在那之前一律以本机 POST /Help 为准。</td><td>2026-12-03 实测 + 冉晓口头「等再更新了再说」</td></tr>
+<tr><td>S12</td><td>网页</td><td>上架前合规五件：隐私政策、用户协议、删除全部数据、AI 内容过滤与免责声明、备案</td><td>暂缓</td><td>审核规则与备案流程都在变，早做要返工；现在没有明确的上架排期</td><td>上架排期确定前一周，一次过把五件做完</td><td>原 3 表 R72，2026-12-03 按性质移入本表</td></tr>
+</tbody></table></div>
+<h2 id="s6思路总表">6-思路总表<span class="stamp">　85 条</span></h2>
+<div class="tbl"><table><thead><tr>
+<th>编号</th>
+<th>分组</th>
+<th>类型</th>
+<th>主题</th>
+<th>详细说明（是什么 / 为什么 / 怎么做）</th>
+<th>状态</th>
+<th>依据</th>
+<th>后续动作</th>
+<th>原编号</th>
+</tr></thead><tbody>
+<tr><td>T01</td><td>存储与数据归属</td><td>已验证</td><td>localStorage + 导出导入</td><td>所有用户数据存浏览器本地，不上传。导出在 app.js 2160 行，导入在 2174 行，导入带 migrateData 做旧结构兼容。换设备靠手动导出再导入，清缓存即丢。<br>——— 原「存储方案台账」S02 ———<br>具体设想 / 现在怎么做：一键导出整个数据包，换设备时导入。导入带 migrateData 做旧结构兼容。<br>当时的判断：「你现在的导出/导入功能已经足够做备份了，别在哈希加密这种伪需求上内耗。」<br>技术判断：是换设备最稳的兜底手段，也是唯一不依赖任何服务器的远场迁移方式。缺点是要人记得做。<br>结论：已落地</td><td>已落地</td><td>初试#227；v1#123；app.js 2160/2174</td><td>加备份提醒，见 T06</td><td>V03 / S02</td></tr>
+<tr><td>T02</td><td>存储与数据归属</td><td>已验证</td><td>localStorage 明文</td><td>具体设想 / 现在怎么做：现在就这样：打卡、心情、习惯、待办、第三方 token 全部以 JSON 明文存在浏览器本地，键名固定，读写由 app.js 里的一套存取函数统一走。<br>当时的判断：「localStorage 存在用户自己电脑里，浏览器有同源策略，别的网站偷不到；黑客能翻你的 localStorage 说明你电脑已经中木马，这时加什么算法都没用。就老老实实存明文 JSON。」<br>技术判断：同源策略只挡「跨站读取」，挡不住本机 F12、共用电脑、浏览器扩展、木马。但以本项目的威胁模型（个人打卡数据），明文是合理选择。<br>结论：已落地</td><td>已落地</td><td>初试 11960-11964</td><td>—</td><td>S01</td></tr>
+<tr><td>T03</td><td>存储与数据归属</td><td>避坑-技术</td><td>用哈希当加密</td><td>哈希（SHA-256 等）单向不可逆，只能校验不能还原。要能解开就必须用对称加密（AES-GCM）。这两个概念混用，方案从第一步就是错的。</td><td>已封堵</td><td>初试 11960</td><td>要还原就用 AES</td><td>X22</td></tr>
+<tr><td>T04</td><td>存储与数据归属</td><td>可尝试</td><td>时间密钥 + 哈希包裹数据</td><td>具体设想 / 现在怎么做：「用我之前的『时间密钥+哈希算法』，网页里的代码算法给用户数据包裹起来，导出时包裹，再进到网页就要重新导入。」<br>当时的判断：「纯属脱裤子放屁，而且技术逻辑有硬伤。」三条：①哈希不可逆，你说的其实是 AES 对称加密；②localStorage 有同源策略，加算法收益为零；③每次进网页都要重新导入，反人类。<br>技术判断：①成立：SHA-256 无法还原，能还原的必须是对称加密（AES-GCM）。②在「防跨站」上成立，在「防本机查看」上不成立。③成立：每次打开都输密码的网页，自己用两次就会弃。<br>结论：部分可行</td><td>待验证</td><td>初试 11950-11964</td><td>—</td><td>S03</td></tr>
+<tr><td>T05</td><td>存储与数据归属</td><td>可尝试</td><td>加密导出（AES-GCM + 密码派生）</td><td>导出文件时用用户自设的密码派生出密钥（PBKDF2 或 Argon2），再用 AES-GCM 加密 json。注意：不能用哈希，哈希不可逆、还原不出数据；也不要用时间当密钥，时间可预测等于没有密钥。</td><td>待验证</td><td>初试 11960；11.25 补查</td><td>先做一个导出加密的 Demo</td><td>T11</td></tr>
+<tr><td>T06</td><td>存储与数据归属</td><td>可尝试</td><td>定期备份提醒</td><td>本地记一个「上次导出时间」，超过设定天数就在首页提示一句。不联网、不记录、不违反任何宗旨。</td><td>待做</td><td>讨论结论</td><td>优先级最高，成本最低</td><td>T01</td></tr>
+<tr><td>T07</td><td>存储与数据归属</td><td>已验证</td><td>卖点 C：多副本优先，不承诺永不丢失</td><td>卖点 C 主张“不承诺永不丢失，承诺永远不止一份”。单点存放才怕丢：同一份数据在手机、电脑、U 盘各存一份，一台坏了另一台顶上，全都丢了才是真丢。现有手段：手动导出/导入（已可用）、系统级浏览器同步（系统自带）、近场互传（二维码容量小、iOS 不支持 Web Bluetooth）、WebRTC 直连（未实现）。表达上禁用“永不丢失”——清缓存、磁盘损坏都能让本地数据消失。</td><td>已落地</td><td>11.26 立项书第 4 节卖点 C</td><td>阶段 2 做 WebRTC 直连，把“不止一份”从手动升为自动</td><td>V14</td></tr>
+<tr><td>T08</td><td>存储与数据归属</td><td>远期</td><td>用户自有空间 + 端到端加密（自持密钥）</td><td>设想中的“虚空空间”：数据可以放在任何实体上，包括别人的服务器，但钥匙只存在用户自己的设备里，服务方拿到的只是密文。它绕开的不是“存不存服务器”，是“谁能读”。代价：钥匙丢了就永远进不去，所以钥匙本身也要多副本；多设备既是数据副本，也是钥匙副本。</td><td>设想</td><td>11.26 讨论</td><td>先定密钥轮换与丢失预案，再谈实现</td><td>F05</td></tr>
+<tr><td>T09</td><td>存储与数据归属</td><td>避坑-技术</td><td>Supabase 等 BaaS 云数据库</td><td>具体设想 / 现在怎么做：浏览器直连 Supabase，基础数据上云，第三方 token 存另一张表并加密。<br>当时的判断：列为方案之一，优点是不用自己运维数据库。<br>技术判断：违反「云服务器永不存用户数据」铁律。且浏览器直连意味着 anon key 在前端，行级权限配错就是全表可读。<br>结论：否决</td><td>已废弃</td><td>初试 9190-9271</td><td>—</td><td>S12</td></tr>
+<tr><td>T10</td><td>存储与数据归属</td><td>远期</td><td>IPFS / Arweave 永久存储</td><td>具体设想 / 现在怎么做：数据加密后写进去中心化网络，开发者隐身，数据「永生」。<br>当时的判断：「开发者彻底隐身，不需要任何中心化服务器，数据真正永生。」<br>技术判断：技术成立。三个问题：写入要付费（Arweave 按字节收费）、读取慢、内容是公开的（必须前端加密，密钥又回到用户手上）。<br>结论：概念可行，成本不匹配</td><td>设想</td><td>初试 9474-9476</td><td>—</td><td>S13</td></tr>
+<tr><td>T11</td><td>存储与数据归属</td><td>可尝试</td><td>端到端加密的临时中转站</td><td>具体设想 / 现在怎么做：第三方只做中转，密钥不在服务器，服务器看到的是密文。<br>当时的判断：列为「方向 F」。<br>技术判断：这是唯一「可以上云又不违反数据主权」的形态。但它仍依赖第三方存活，且「临时」意味着过期就没了。<br>结论：可行，需选可信第三方</td><td>设想</td><td>初试 9484</td><td>—</td><td>S14</td></tr>
+<tr><td>T12</td><td>存储与数据归属</td><td>避坑-技术</td><td>数据存基站</td><td>基站是接入设备，只做转发不做持久化，没有为任意用户存数据的机制。而且「不用登录」不成立——SIM 卡的 IMSI 本身就是账号，手机一直在向运营商认证。结构上、法理上、经济上都不通。<br>——— 原「存储方案台账」S20 ———<br>具体设想 / 现在怎么做：数据存进基站，换设备后请求基站找回，不用登录、不用云。<br>当时的判断：未讨论（本对话新增）。<br>技术判断：基站是接入设备，只转发不持久化；且 SIM 的 IMSI 本身就是账号，「不用登录」不成立。结构、法理、经济三重不可行。<br>结论：否决</td><td>已封堵</td><td>11.25 讨论</td><td>别再论证这条路</td><td>X01 / S20</td></tr>
+<tr><td>T13</td><td>存储与数据归属</td><td>远期</td><td>MEC 边缘云存数据</td><td>技术上可行，但机房是运营商或第三方的。「归我所有、运营商无权读」只有端到端加密能保证，合同不行——运维和司法调取不由合同决定。<br>——— 原「存储方案台账」S21 ———<br>具体设想 / 现在怎么做：数据存「基站旁边的云」，归开发者所有，运营商无权读。<br>当时的判断：未讨论（本对话新增）。<br>技术判断：技术可行。但机房属运营商或第三方，「无权读」只能靠端到端加密保证，合同约束不了运维与司法调取。<br>结论：设想</td><td>设想</td><td>11.25 讨论</td><td>先解决密钥归属</td><td>F02 / S21</td></tr>
+<tr><td>T14</td><td>存储与数据归属</td><td>避坑-废弃</td><td>数据库替代 localStorage</td><td>换机不丢这件事已经由导出/导入实现（2160 导出、2174 导入，带 migrateData）。上库等于把数据搬到服务器，违反 Z01。这笔账不用再算。</td><td>已废弃</td><td>v1#123；app.js 2160/2174</td><td>最多加备份提醒</td><td>X16</td></tr>
+<tr><td>T15</td><td>身份认证与账号</td><td>未解矛盾</td><td>统一账户 vs 不注册</td><td>想一次登录打通各平台身份；同时又不要注册、不要授权。统一身份必然是中心化账号体系，OAuth/SSO 全部如此。现状用本地凭证聚合绕开，代价是每个平台手动绑一次、平台改规则就失效。</td><td>未解</td><td>初试#156–158；v1#133</td><td>只能二选一，现状选本地聚合</td><td>M01</td></tr>
+<tr><td>T16</td><td>身份认证与账号</td><td>避坑-废弃</td><td>账号 / 登录 / OAuth 授权</td><td>有账号就有身份库，就有「谁的密码存在哪」这个责任。作者明确说过连账号密码都不想注册。</td><td>已废弃</td><td>v1#133</td><td>本地凭证，用户自己填 token</td><td>X15</td></tr>
+<tr><td>T17</td><td>身份认证与账号</td><td>避坑-技术</td><td>时间锚点做动态盐</td><td>拿到哈希值和时戳就等于拿到盐和密文，退化成普通加盐哈希，显卡集群照样跑字典；时间同步误差还会让人登不上。盐必须随机且每人不同，不能是时间。<br>——— 原「存储方案台账」S04 ———<br>具体设想 / 现在怎么做：「123 结合时间靠网站独立算法生成动态盐（如 20261105140664），abc 做哈希，盐值就是时间串。」<br>当时的判断：1 号会话第 155 轮：「这确实不仅仅是传统 TOTP，而是密码拆分 + 动态盐值 + 分离存储的混合系统」「极其聪明的新路子」，只提两个漏洞：abc 太短、算法在前端等于公开。<br>2 号会话：拿到哈希值和时戳就等于拿到盐和密文，直接退化成普通加盐哈希，显卡集群照样跑字典。<br>技术判断：2 号的判断成立。盐的作用是「每个用户不同」，时间戳当盐没有任何熵增益——盐就明文存在旁边。另外时间同步误差会让人登不上。<br>结论：驳回</td><td>已封堵</td><td>1 号 10738；2 号 12028-12032</td><td>认证只用标准 TOTP</td><td>X20 / S04</td></tr>
+<tr><td>T18</td><td>身份认证与账号</td><td>避坑-技术</td><td>分离存储防撞库</td><td>具体设想 / 现在怎么做：「时间锚点存账户库，哈希值存云端库，黑客同时攻破两个库也拼不出原密码。」<br>当时的判断：「时间锚点存本地，换台电脑清个缓存就全丢；存服务器，黑客既然能同时攻破两个库，这个分离除了增加开发难度没有任何意义。」<br>技术判断：成立。分离存储的前提是「攻击者只能拿到一个库」，但威胁模型里写的就是「同时攻破两个库」。<br>结论：驳回</td><td>已废弃</td><td>初试 12043-12044</td><td>—</td><td>S05</td></tr>
+<tr><td>T19</td><td>身份认证与账号</td><td>避坑-技术</td><td>硬件指纹做物理锚点</td><td>浏览器用 JS 读不到 MAC、CPU 序列号，这是安全模型的硬限制。能拿到的 UA、分辨率、Canvas 指纹都可被插件或虚拟机伪造。<br>——— 原「存储方案台账」S06 ———<br>具体设想 / 现在怎么做：「读取网卡 MAC、CPU 序列号，甚至未来脑机接口的脑电波，混进哈希；不在指定设备上就永远穷举不出来。」<br>当时的判断：「现代浏览器为了防指纹追踪，用 JS 绝对禁止读取这些底层硬件信息。最多拿到 UA、分辨率、Canvas 指纹，虚拟机或一键伪装插件可 100% 伪造。」<br>技术判断：成立。Web 端拿不到 MAC/CPU 序列号，这是浏览器安全模型的硬限制，不是实现难度问题。<br>结论：驳回</td><td>已封堵</td><td>初试 12034-12036</td><td>设备绑定用 Passkey</td><td>X21 / S06</td></tr>
+<tr><td>T20</td><td>身份认证与账号</td><td>避坑-技术</td><td>自造整套认证协议（时空折叠）</td><td>具体设想 / 现在怎么做：「一套主密码全网通用，不依赖微信/谷歌 OAuth，一个平台泄露不影响其他账号，换设备也不失效。」<br>当时的判断：「教科书级的业余缝合怪，不仅没有新颖之处，而且逻辑自相矛盾，工程上是一场灾难。」最致命的是第 3 条：既要换设备不失效，又要绑死物理设备——换设备时系统凭什么认新设备？还是得用主密码解绑，那黑客拿到主密码也能解绑。<br>技术判断：成立。这四个痛点两两冲突，任何单点方案只能同时满足其中两个。<br>结论：驳回</td><td>已废弃</td><td>初试 12020-12044</td><td>—</td><td>S07</td></tr>
+<tr><td>T21</td><td>身份认证与账号</td><td>可尝试</td><td>标准替代：Argon2id + TOTP + Passkey</td><td>具体设想 / 现在怎么做：不要手搓哈希用 Argon2id/bcrypt；要时间码用标准 TOTP；要设备绑定用 Passkey。<br>当时的判断：「标准答案早就在考卷上了。」三者分别替代「哈希计算」「时间戳」「硬件指纹」。<br>技术判断：成立，这三者是工业标准。但引入 Passkey 需要服务端存公钥，与「后端绝不落库」冲突。<br>结论：可行</td><td>待做</td><td>初试 12048-12065</td><td>—</td><td>S08</td></tr>
+<tr><td>T22</td><td>身份认证与账号</td><td>可尝试</td><td>Passkey / WebAuthn 免密</td><td>设备本地生成密钥对，公钥做标识，不用密码。代价是私钥丢了永久找不回，因为「找回」本身需要中心。要上必须先想清楚怎么向用户解释这个代价。<br>——— 原「存储方案台账」S09 ———<br>具体设想 / 现在怎么做：设备安全芯片生成密钥对，指纹或面容解锁，私钥不出设备，公钥发给服务端。<br>当时的判断：「这才是真正的物理锚点，黑客除非物理偷走你的手机。」迁移由 iCloud 钥匙串或系统级端到端同步完成。<br>技术判断：技术成立。代价有二：私钥丢失永久找不回；要服务端存公钥并做挑战校验。<br>结论：可行但冲突铁律</td><td>待做</td><td>11.25 讨论</td><td>先写清楚代价，再决定要不要</td><td>T05 / S09</td></tr>
+<tr><td>T23</td><td>身份认证与账号</td><td>可尝试</td><td>TOTP 动态码（当彩蛋或加锁）</td><td>具体设想 / 现在怎么做：30 秒变一次的 6 位码，给 AI 聊天框或核心操作加一把动态锁。<br>当时的判断：「你根本不需要从零发明算法，引入现成库（OTPAuth / otplib）就行。」<br>技术判断：成立。纯前端 TOTP 只能当「防误触/防他人用你电脑」的软锁，不能当真正的身份认证——密钥在前端就是公开的。<br>结论：可行（低优先级）</td><td>待做</td><td>1 号 10659-10661</td><td>—</td><td>S10</td></tr>
+<tr><td>T24</td><td>身份认证与账号</td><td>避坑-废弃</td><td>DID 去中心化身份（钱包扫码）</td><td>具体设想 / 现在怎么做：不存手机号，用 MetaMask 等钱包扫码登录，身份由链上地址代表。<br>当时的判断：「科技界有两个高级学名：去中心化身份 DID 和通行密钥 Passkeys。」<br>技术判断：概念成立，但对普通用户门槛极高（装插件、管助记词），且与「不要账号」的初衷相反——钱包就是账号。<br>结论：概念可行，产品不适用</td><td>已废弃</td><td>初试 9007-9028</td><td>—</td><td>S11</td></tr>
+<tr><td>T25</td><td>身份认证与账号</td><td>远期</td><td>统一账户（远期形态）</td><td>与 Z01、Z03 直接冲突，只有做中心化 SSO 才能实现。真要做，就不是个人开发者阶段的事了。</td><td>设想</td><td>初试#156；11.25 讨论</td><td>不做，只保留本地聚合</td><td>F04</td></tr>
+<tr><td>T26</td><td>跨设备与迁移</td><td>未解矛盾</td><td>自动同步 vs 不上云</td><td>自动同步必须有一台服务器替你存数据，与 Z01 直接冲突。能同时满足的只有「存进用户自己的空间」：自有网盘、局域网共享盘。这条路想出过但没落地。</td><td>未解</td><td>初试#167–169；v1#128</td><td>先做手动导出，再看自有云盘</td><td>M02</td></tr>
+<tr><td>T27</td><td>跨设备与迁移</td><td>避坑-技术</td><td>无登录跨设备找回数据</td><td>要让另一台设备找到自己的数据，必须有一个中心登记「这数据属于谁、存在哪」。这个中心就是账号体系。「不要账号」和「自动找回」不可兼得。</td><td>已封堵</td><td>初试#167–169；v1#123</td><td>接受手动搬，或用自有存储</td><td>X02</td></tr>
+<tr><td>T28</td><td>跨设备与迁移</td><td>可尝试</td><td>二维码搬数据</td><td>把导出的 json 压缩后生成二维码，另一台设备扫码即可导入。硬限制是二维码容量：数据一大就必须切分成多个码，且两台设备要在同一现场，替代不了真正的远场同步。<br>——— 原「存储方案台账」S15 ———<br>具体设想 / 现在怎么做：数据压缩切片，生成多个二维码，另一台设备连续扫描重组。<br>当时的判断：「最简单，但有硬伤：普通二维码容量只有几千字节，你的数据很容易超，扫几十个码体验极差，只适合极小数据包。」<br>技术判断：成立。容量是硬限制，不是优化能解决的。<br>结论：只适合小数据</td><td>待做</td><td>v1#123</td><td>先压体积，再谈二维码容量</td><td>T04 / S15</td></tr>
+<tr><td>T29</td><td>跨设备与迁移</td><td>避坑-技术</td><td>蓝牙同步数据</td><td>iOS Safari 不支持 Web Bluetooth，而本项目主力用户在手机上，等于对一半用户不可用。<br>——— 原「存储方案台账」S16 ———<br>具体设想 / 现在怎么做：针对不能扫码的设备，用蓝牙近场传。<br>当时的判断：「差（iOS 不支持 Web Bluetooth）。」<br>技术判断：成立。iOS Safari 至今不支持 Web Bluetooth，而本项目主力用户在手机上。<br>结论：否决</td><td>已封堵</td><td>v1 6899</td><td>跨设备走 WebRTC 或文件</td><td>X23 / S16</td></tr>
+<tr><td>T30</td><td>跨设备与迁移</td><td>可尝试</td><td>WebRTC + 二维码跨设备直连</td><td>A 设备生成邀请二维码，B 扫一下建立 P2P 通道，数据点对点传输，不经过服务器。满足「大数据量 + 跨平台 + 不落库」，是现有方案里唯一三项全满足的。复杂 NAT 需要极轻的 STUN 牵线，STUN 只转发握手不存数据。<br>——— 原「存储方案台账」S17 ———<br>具体设想 / 现在怎么做：设备 A 生成含连接邀请的二维码，设备 B 扫一下，两边交换信令后建立直连通道，数据点对点加密传输，不经过任何服务器。<br>当时的判断：「方案三：最优解，推荐。」跨平台（含 iOS Safari）、支持大数据。挑战是要引 PeerJS 之类的小库，复杂 NAT 下需要极轻的 STUN 服务器牵线，但那不算传统云服务器。<br>技术判断：技术成立，且是这批方案里唯一同时满足「大数据量、跨平台、不落库」的。STUN 只转发握手包，不存数据，不违反铁律。实现成本中等（一个页面 + 一个库）。<br>结论：可行，优先级最高</td><td>待验证</td><td>v1 6878-6904（DeepSeek 评「最优解」）</td><td>先跑通 PeerJS 最小 Demo</td><td>T12 / S17</td></tr>
+<tr><td>T31</td><td>跨设备与迁移</td><td>可尝试</td><td>用户自有云盘备份</td><td>导出文件存在用户自己的网盘，冉星不碰。远场跨设备的唯一合规解。<br>——— 原「存储方案台账」S18 ———<br>具体设想 / 现在怎么做：导出文件放进用户自己的网盘（百度网盘/OneDrive/iCloud），冉星完全不碰。<br>当时的判断：未讨论。<br>技术判断：最省事的远场方案：数据在用户自己的服务里，责任也在用户自己的服务里。缺点是要教用户操作。<br>结论：可行</td><td>待做</td><td>11.25 讨论</td><td>要设计一个低成本操作路径</td><td>T03 / S18</td></tr>
+<tr><td>T32</td><td>跨设备与迁移</td><td>可尝试</td><td>局域网共享盘部署</td><td>把整套文件放到公司共享盘，同事双击 index.html 就能用，不需要部署、不需要服务器。限制是只在内网可达，公网访问不到，也不能当正式发布渠道。<br>——— 原「存储方案台账」S19 ———<br>具体设想 / 现在怎么做：整套文件放公司共享盘，同事双击 index.html 直接用，数据各存各的浏览器。<br>当时的判断：未讨论。<br>技术判断：只解决「内网多人用同一套页面」，不解决「同一个人换设备」。<br>结论：可行（内网场景）</td><td>待做</td><td>v1#128</td><td>只做内网版，不上公网</td><td>T08 / S19</td></tr>
+<tr><td>T33</td><td>跨设备与迁移</td><td>远期</td><td>近场传输（蓝牙 / AirDrop 式）</td><td>可行，但只解决「面对面」，解决不了「人在外地」。可以作为二维码的替代方案之一。</td><td>设想</td><td>11.25 讨论</td><td>先看浏览器支不支持</td><td>F03</td></tr>
+<tr><td>T34</td><td>部署、托管与后端</td><td>已验证</td><td>GitHub Pages 部署前端</td><td>前端是纯静态 HTML/CSS/JS，推到仓库即发布，不需要服务器、不需要构建。曾用 Netlify，免费额度用尽后迁到这里。代价是没有服务端能力，任何需要保密的逻辑都不能放前端。</td><td>已落地</td><td>初试#203；si00008.github.io/Novarise</td><td>新页面加进 modules 后同步推送</td><td>V01</td></tr>
+<tr><td>T35</td><td>部署、托管与后端</td><td>已验证</td><td>魔搭托管无状态后端</td><td>FastAPI 只做 token 透传和第三方接口转发，绝不落库。冷启动慢，首次访问可能要等十几秒。CORS 已配好，前端可以直连，中间不再挂代理。</td><td>已落地</td><td>v1#70；Novarise-API/main.py；PORT=7860</td><td>加保活，见 T41</td><td>V02</td></tr>
+<tr><td>T36</td><td>部署、托管与后端</td><td>避坑-技术</td><td>cpolar / frp 类内网穿透</td><td>免费版隧道地址每次重启都会变，会话一断就失效，手机端存下的链接立刻变死链。付费档能固定地址，但为个人项目每月付这笔钱没必要，直接绕开这类方案。</td><td>已封堵</td><td>初试期间</td><td>直接上魔搭</td><td>X04</td></tr>
+<tr><td>T37</td><td>部署、托管与后端</td><td>避坑-技术</td><td>Zeabur / Vercel</td><td>试过用它部署后端，免费档有休眠和额度限制，国内访问时快时慢，首屏等十几秒属于常态。作为长期入口不可靠，判断为不值得依赖，退回 GitHub Pages 加魔搭组合。</td><td>已封堵</td><td>初试期间</td><td>GitHub Pages + 魔搭</td><td>X05</td></tr>
+<tr><td>T38</td><td>部署、托管与后端</td><td>避坑-技术</td><td>Netlify</td><td>免费档的构建分钟和带宽都有上限，用尽之后站点被限制访问，既不能新增部署也不能保证现有页面打开。当时只能整站迁走，迁完没再回头。</td><td>已封堵</td><td>初试#203</td><td>迁 GitHub Pages</td><td>X06</td></tr>
+<tr><td>T39</td><td>部署、托管与后端</td><td>避坑-技术</td><td>Cloudflare Worker 代理</td><td>四轮判断连续得出不划算，不是一时放弃。多一层代理就多一个故障点和一份配置。</td><td>已废弃</td><td>v1#70</td><td>前端直连魔搭</td><td>X07</td></tr>
+<tr><td>T40</td><td>部署、托管与后端</td><td>避坑-废弃</td><td>买云服务器</td><td>违反宗旨 Z01。云主机只允许两个用途：传代码（以后不必传 GitHub）、看用户调研。绝不存用户数据。</td><td>已废弃</td><td>v1#1；三条铁律</td><td>提服务器方案先问数据放哪</td><td>X14</td></tr>
+<tr><td>T41</td><td>部署、托管与后端</td><td>可尝试</td><td>LiteLLM 多模型聚合</td><td>后端接一层网关，前端只认自己的接口，换模型不用改前端。后端无状态，接它不违反 Z01。</td><td>待做</td><td>v1 期间讨论</td><td>多一个服务和 key，注意保活</td><td>T06</td></tr>
+<tr><td>T42</td><td>部署、托管与后端</td><td>可尝试</td><td>后端保活</td><td>UptimeRobot 或外部定时 ping，解决冷启动导致的首访慢。免费额度够个人用。</td><td>待做</td><td>初试期间</td><td>和 T06 一起做</td><td>T07</td></tr>
+<tr><td>T43</td><td>部署、托管与后端</td><td>可尝试</td><td>关键词联网搜索</td><td>异常关键词触发联网检索，走百炼 enable_search 或 forced_search。FreeLLM 因本地端口与 https 混合内容已确认不可用，不要回头试。</td><td>待做</td><td>欠账清单第 2 条</td><td>先确认 key 与配额</td><td>T10</td></tr>
+<tr><td>T44</td><td>架构与代码组织</td><td>已验证</td><td>core + modules 目录结构</td><td>core 放全站公用：style.css、shared.js、panel.js；modules 按功能分：life、game、ai、lol。业务文件从 11 个降到 9 个。规则是只被一个模块用的函数留在该模块，两个以上才提到 core。</td><td>已落地</td><td>11.25 清理；index.html 656 行</td><td>新增分类时建 modules/&lt;类&gt;/</td><td>V04</td></tr>
+<tr><td>T45</td><td>架构与代码组织</td><td>已验证</td><td>加载顺序 shared→game→panel→ai→app</td><td>index.html 里五个 script 按此顺序加载，后面的文件依赖前面挂在 window 上的函数。顺序颠倒会直接报未定义。新增文件必须插到正确位置，不能随手放最后。</td><td>已落地</td><td>index.html 656 行</td><td>改动后必查加载顺序</td><td>V05</td></tr>
+<tr><td>T46</td><td>架构与代码组织</td><td>已验证</td><td>纯静态的天花板</td><td>没有服务端模板，HTML 结构无法自动拼装。新增页面必须手工写骨架，不能指望一个函数动态生成整页再注入。这是纯静态的硬边界，不是没做好。</td><td>已落地</td><td>清理期间结论</td><td>要自动化就得换框架，代价另算</td><td>V11</td></tr>
+<tr><td>T47</td><td>架构与代码组织</td><td>避坑-废弃</td><td>把 app.js 继续拆成 7~8 个文件</td><td>11 → 9 是整合不是细分。文件越多，加载顺序越脆，一个顺序错就整页白屏。现在的 9 个是终点，不是中途站。</td><td>已废弃</td><td>11.25 清理；用户明确纠正</td><td>新功能加到对应模块，不再拆</td><td>X17</td></tr>
+<tr><td>T48</td><td>架构与代码组织</td><td>避坑-技术</td><td>用行号或字符偏移切函数</td><td>正则字面量里的花括号会被当成代码块，括号配对必错。实测两次失败，都留下了语法错。</td><td>已封堵</td><td>步骤 2 两次失败</td><td>改用「行首 } 即函数结束」的缩进判定</td><td>X03</td></tr>
+<tr><td>T49</td><td>架构与代码组织</td><td>已验证</td><td>函数哈希三阶段体检</td><td>改动先用未改动原版跑基线（3 页 / 5 js / 188 函数），改完再跑比对，输出四类：一致 ok、改动 changed、丢失 lost、新增 added。lost 必须为 0，不为 0 就回滚，不解释。</td><td>已落地</td><td>tools/体检.js；体检报告 6 份</td><td>每次改动都跑，基线固定用阶段1</td><td>V09</td></tr>
+<tr><td>T50</td><td>架构与代码组织</td><td>已验证</td><td>哈希必须同口径、取全值</td><td>字符级哈希与行级哈希交集为 0，两套口径不可互比，换了口径就要重建基线。哈希取归一化后的全 64 位，不截断——截断会撞。</td><td>已落地</td><td>步骤 5 实测</td><td>比对前先确认口径一致</td><td>V10</td></tr>
+<tr><td>T51</td><td>前端与界面</td><td>已验证</td><td>LOL 两页合并为单页双签</td><td>原来 lol-pro、lol-honor 两个 html 加两套 js、两套 css，合并成 lol.html 一页两签（pane-my / pane-pro）。切换用 .is-on 三属性覆盖，不加 background 过渡。</td><td>已落地</td><td>v1#68；步骤 4</td><td>已删 4 个旧文件，勿恢复</td><td>V06</td></tr>
+<tr><td>T52</td><td>前端与界面</td><td>已验证</td><td>页签切换不能加背景过渡</td><td>这是实测踩出来的：给 .lol-tab 加 background 过渡后，切换瞬间两个页签会同时显蓝。用 .is-on 三个属性加 !important 强制覆盖才干净。</td><td>已落地</td><td>步骤 4；step4-lol-search.png 为瑕疵证据</td><td>同类切换一律不用过渡</td><td>V07</td></tr>
+<tr><td>T53</td><td>前端与界面</td><td>已验证</td><td>顶部常驻搜索栏</td><td>搜索栏固定在页面顶部，不随页签切换消失。搜索与页签联动时要防止两个签同时高亮，这一条是第 V07 条的具体表现。</td><td>已落地</td><td>步骤 4</td><td>新增页签时同步检查联动</td><td>V08</td></tr>
+<tr><td>T54</td><td>前端与界面</td><td>已验证</td><td>宽屏两列、窄屏单列</td><td>宽屏两列展示，560px 以下退回单列。CDP 按 390×844 与 1280 宽分别截图确认过，真机未验。</td><td>已落地</td><td>v1 期间；CDP 截图</td><td>真机验证待做</td><td>V12</td></tr>
+<tr><td>T55</td><td>产品、表达与运营</td><td>已验证</td><td>崩溃写明原因，不做兜底</td><td>删掉全部假数据。后端挂了就在页面上写清楚挂在哪，不给假数字。理由是假数据让人误判系统真实状态，比空白更糟。</td><td>已落地</td><td>初试#31；v1#11</td><td>新接口一律照此处理</td><td>V13</td></tr>
+<tr><td>T56</td><td>产品、表达与运营</td><td>避坑-废弃</td><td>假数据兜底</td><td>看着更友好，实际是掩盖故障。用户以为功能正常，开发者以为没坏。已全部删除。</td><td>已废弃</td><td>初试#31；v1#11</td><td>挂就写明原因</td><td>X18</td></tr>
+<tr><td>T57</td><td>产品、表达与运营</td><td>未解矛盾</td><td>想看用户习惯 vs 不收集数据</td><td>想知道用户是为主播来的还是为打卡来的，但任何能关联到具体人的统计都是个人信息，受审时是负债。唯一安全交集是无标识计数：只记按钮被点几次，不记人、不记 IP、不记设备。</td><td>未解</td><td>v1#132</td><td>统计功能现在一行都没有</td><td>M03</td></tr>
+<tr><td>T58</td><td>产品、表达与运营</td><td>可尝试</td><td>无标识计数统计</td><td>只记「某按钮今天点了几次」，不记人、不记 IP、不记设备，聚合后看趋势。要一个极轻的计数端点。</td><td>待做</td><td>v1#132</td><td>先定死「绝不关联到人」</td><td>T02</td></tr>
+<tr><td>T59</td><td>产品、表达与运营</td><td>可尝试</td><td>每日一句扩到 50 条 + 洗牌队列</td><td>扩到 50 条，nextQuote 改成洗牌队列：同句间隔 ≥10、同标签连续 ≤2、一轮清零再续。目标是既不重复也不乱序。</td><td>待做</td><td>欠账清单第 1 条</td><td>先写队列逻辑再补句子</td><td>T09</td></tr>
+<tr><td>T60</td><td>产品、表达与运营</td><td>远期</td><td>小程序 / App</td><td>纯静态网页可以套壳（uni-app / Taro / Capacitor），但套壳不改变数据仍在本地这一事实。没验证过，不要当承诺对外说。</td><td>设想</td><td>11.25 讨论</td><td>先验证一个最小壳</td><td>F01</td></tr>
+<tr><td>T61</td><td>产品、表达与运营</td><td>避坑-废弃</td><td>NoneBot2 + NapCat QQ 机器人</td><td>太重；查分结果还是要自己渲染，绕了一圈回到原点。已经整体移除。</td><td>已废弃</td><td>初试#2</td><td>不要装回来</td><td>X13</td></tr>
+<tr><td>T62</td><td>工具与环境</td><td>避坑-技术</td><td>--dump-dom 抓动态内容</td><td>它输出的是页面加载完成那一刻的 HTML，JS 渲染和异步请求拿到的内容都不在里面，等于抓到一个空壳，用它判断页面是否正常会全部误判。</td><td>已封堵</td><td>排查期间</td><td>走 CDP 通道</td><td>X08</td></tr>
+<tr><td>T63</td><td>工具与环境</td><td>避坑-技术</td><td>web_fetch 抓小红书短链</td><td>xhslink 这类短链要带登录态和特定 UA 才跳转，直接请求会被挡在登录页或返回空内容，看起来像页面没内容，其实是被拦了。</td><td>已封堵</td><td>发布侧核验期间</td><td>用浏览器通道</td><td>X09</td></tr>
+<tr><td>T64</td><td>工具与环境</td><td>避坑-技术</td><td>浏览器通道里传箭头函数</td><td>报 result must be JSON serializable。通道要的是可序列化结果。</td><td>已封堵</td><td>发布侧核验期间</td><td>传返回 JSON.stringify(...) 的字符串</td><td>X10</td></tr>
+<tr><td>T65</td><td>工具与环境</td><td>避坑-技术</td><td>--screenshot 命令行拍交互态</td><td>命令行截图只能拍初始态，切页签、输搜索词这类状态改不了。要拍交互后画面只能走 CDP：Page.navigate + Emulation.setDeviceMetricsOverride + Page.captureScreenshot。</td><td>已封堵</td><td>步骤 4 实测</td><td>截图一律走 CDP</td><td>X11</td></tr>
+<tr><td>T66</td><td>工具与环境</td><td>避坑-技术</td><td>用图片体积判断是否一致</td><td>命令行截图与 CDP 截图字节数能差 100KB，内容其实一样。体积不是判据。</td><td>已封堵</td><td>步骤 4 实测</td><td>按内容逐块对照</td><td>X12</td></tr>
+<tr><td>T67</td><td>英雄联盟数据与 BP</td><td>可尝试</td><td>LOL 本局快照（选人时存 10 人 + 组队集合）</td><td>是什么：在选人阶段把这一局 10 个人的 puuid、名字、等级、段位、所属方（我方/对方）连同大厅成员集合写成一份「本局快照」，按 gameId 去重；之后对局结束、有人退出、甚至退出重进页面，卡片都从快照渲染。为什么：组队关系的唯一来源是 /lol-lobby/v2/lobby 的 members，它只在「大厅等候 / 选人」阶段存在，结算阶段直接 404 LOBBY_NOT_FOUND；champ-select session 在结算时也是 404，只剩 gameflow 的 teamOne（5 人）与 teamTwo（3 人）且 summonerName 恒空。也就是说名单和组队关系只在选人那几十秒里完整，错过就拼不回来。怎么做：进 ChampSelect / InProgress 时拉一次 lobby members 存 puuid 集合，同一时刻把双方 5+5 落成快照；渲染时先读快照，读不到再退回实时接口；组队者在本行加「· 组队」标。代价：多一个 lobby 请求；大厅空闲时该接口本来就 404，需要静默处理，不能当成错误弹提示。</td><td>待做</td><td>11.30 LCU 实测结论（lobby / champ-select 生命周期）+ 12.02 实测（teamTwo 只回 3 人、summonerName 恒空、lobby 404）</td><td>先在真机组排的选人阶段抓一次响应，确认 theirTeam 是否回满 5 个对手，再落代码；本机无 LeagueClient，暂无法验证</td><td>T13</td></tr>
+<tr><td>T68</td><td>英雄联盟数据与 BP</td><td>可尝试</td><td>BP 席位图：怎么做一个「即时动态查看器」而不是一张名单</td><td>是什么：选人阶段的三栏式对位图——左右两列并排，左蓝右红，各 5 席，行序按 cellId；同一个人在里面能被认出是「我 / 组排 / 普通队友」，英雄位能看出「还没选 / 预选中 / 已锁定」，正在选的那一行带倒计时高亮，ban 位逐个填；点任一席位进召唤师档案，返回键回图。为什么：选人只有几十秒，静态名单给不了决策信息——真正要看的是「谁还没选、他在选什么、他对上谁」。动态元素的价值在于把「现在进行到哪一步」直接画出来，而不是让用户自己去对时间。怎么做：①快慢分层——快层 1.5 秒只打 champ-select session 一个请求，管阵容 / 预选 / ban / 倒计时；慢层（名字、段位、近况）本次会话每人只拉一次，缓存住。②身份用层级不用换色相：阵营定色系，我在色系里最亮 + 实心竖条 + 徽标，组排次之 + 虚线竖条，普通队友最弱；红方的人就全是红系，不会串。③分路在 BP 阶段多半为空，空就显示 P1-P5，不猜。④三个界面封顶：我的信息 / BP 席位图 / 召唤师档案，不给单个玩家建页，档案是同页切换。⑤快照与档案落用户数据，对局结束还能回看。代价：选人期间每 1.5 秒一个本地请求（开销可忽略）；champ-select 字段是非公开接口，结构变了要有兜底。</td><td>待做</td><td>冉晓 2026-12-03 给的版式图（两列蓝左红右、5 行、身份三色区分）+ 12-02 LCU 实测（组队关系只在 lobby、结算阶段 404）</td><td>先真机抓一份 champ-select session 确认 actions / ban / timer 字段，再按 R45-R54 落码；本机无 LeagueClient，字段验证只能在有客户端的机器上做</td><td>T14</td></tr>
+<tr><td>T69</td><td>英雄联盟数据与 BP</td><td>已确定</td><td>缺数据不是一种状态，是六种</td><td>是什么：界面上凡是没拿到的东西，都要说清是哪一种缺——未公开（人家设了隐私）、客户端没给（响应里就没有）、不在这个阶段（此刻本来就没有，404 是正常的）、接口出错（连不上/超时/非 200）、结构不认识（拿到了但形状变了，多半客户端更新）、客户端没开或没登录。判不出来就照抄原始错误，不猜。为什么：混成一句「暂无」，用户没法判断该不该等、该不该重开客户端、是不是自己这边坏了。更麻烦的是把预期缺失（大厅里没有选人数据）当成故障，会天天记一堆假错误，真故障就被淹了。怎么做：①原因码统一放 core/reasons.py，含中文文案与「算不算故障」开关。②lcu._get 现在把所有 404 折成 None、_any 把所有失败折成一句话，要先改成能带出原因码——_any 加 detail 参数，旧调用零改动。③界面对应位置写文案，error/format 附原始片段。④预期类（不在这个阶段/未公开/客户端没给）不进错误日志；异常类记日志但不弹黄条。代价：取数层要动一次；每新增一个接口都要想清楚它的「阶段外」长什么样，否则又会退化成一句暂无。</td><td>已定方向</td><td>12-02 实测（结算阶段 lobby 404、teamTwo 只回 3 人、names 恒空）+ 12-03 冉晓要求「桌面端能识别具体原因」</td><td>按 R56 落码；术语与 IATF 缺陷分类同源，原因不明也必须写出「原因不明 + 原始片段」</td><td>T15</td></tr>
+<tr><td>T70</td><td>方法论与流程</td><td>方法论</td><td>给 AI 的提示词分文件、带理由</td><td>一条提示词只改一个文件，不打包。结尾固定加一句：告诉我改了哪儿、怎么改的、为什么这么改。</td><td>已执行</td><td>v1#6</td><td>继续照此写</td><td>P01</td></tr>
+<tr><td>T71</td><td>方法论与流程</td><td>方法论</td><td>排期按阶段，不按天</td><td>阶段 = 一个能验证的完整动作。阶段结束才进下一阶段，不并行。</td><td>已执行</td><td>v1#93</td><td>写方案时按此拆</td><td>P02</td></tr>
+<tr><td>T72</td><td>方法论与流程</td><td>避坑-废弃</td><td>按天排期</td><td>作者的工作节奏不固定，可能连续几天碰不到电脑。按天排的结果是每天都有一格没完成，第二天顺延、第三天再顺延，一周后整张表作废，反而看不出真实进度。</td><td>已废弃</td><td>v1#93</td><td>按阶段排，一阶段一动作</td><td>X19</td></tr>
+<tr><td>T73</td><td>方法论与流程</td><td>方法论</td><td>交接写回忆录</td><td>新会话开头先给：开发者画像、当前进度、已废弃路线、燃眉之急。背景定一次，避免每轮重讲。</td><td>已执行</td><td>v1#1；初试#51</td><td>换会话就贴这一段</td><td>P03</td></tr>
+<tr><td>T74</td><td>方法论与流程</td><td>方法论</td><td>精度要么算准，要么不标</td><td>出现约等于、位置未定位，就等于埋雷。轮次、行号、文件大小一律给精确值。</td><td>已执行</td><td>多次踩坑</td><td>报数前先核一遍</td><td>P04</td></tr>
+<tr><td>T75</td><td>方法论与流程</td><td>方法论</td><td>改前备份、改后比对</td><td>每一步先整份备份，命名带步骤号；改完跑体检对基线，lost 必须 0；不为 0 就回滚，不解释。</td><td>已执行</td><td>11.25 清理五步</td><td>照抄这套流程</td><td>P05</td></tr>
+<tr><td>T76</td><td>方法论与流程</td><td>方法论</td><td>清理的时机</td><td>清理不是优化，是整理。放在功能封板之后、下一轮开发之前做，不夹在功能开发中间。判断依据是「这一轮没有新功能要加」，不是日历日期。</td><td>已执行</td><td>11.25 讨论</td><td>下次清理等封板</td><td>P06</td></tr>
+<tr><td>T77</td><td>方法论与流程</td><td>方法论</td><td>目录按功能分，公共层在外</td><td>主页相关放一个文件夹，新窗口新页面各自一个文件夹，连它们的放最外层。目标是改哪块就只进哪个文件夹。</td><td>已执行</td><td>11.25 清理</td><td>新分类照此建</td><td>P07</td></tr>
+<tr><td>T78</td><td>方法论与流程</td><td>方法论</td><td>人群按“是否需要外部数据源”分 A/B 组</td><td>写人群清单时不按行业、不按规模分，只问一句：回答他那句话要不要外部数据。不要 → A 组，现有“提醒 + 记录 + 走势”换字段即可，全部可标✅ ；要 → B 组，逐条写明缺什么数据源、需不需要合作。好处是一眼看出哪批人现在就能接，不必等合作方。</td><td>已执行</td><td>11.26 立项书 9.2</td><td>新增人群先判A还是B，再落笔</td><td>P08</td></tr>
+<tr><td>T79</td><td>方法论与流程</td><td>方法论</td><td>差异化按立场写，不按功能罗列</td><td>对比对象要选“同一个位置上的人”，逐条写它怎么做、冉星的不同在哪，最后收敛成一句立场判断（别人把用户数据往自己服务器搬，冉星往回搬）。只罗列功能会写成功能清单，读不出为什么是你。</td><td>已执行</td><td>11.26 立项书第 8 节（3 → 9 个对比对象）</td><td>每加一个对比对象，先问它属于哪个位置</td><td>P09</td></tr>
+<tr><td>T80</td><td>方法论与流程</td><td>已确定</td><td>先翻 schema，再写探针</td><td>是什么：要摸一个没公开的接口，先找官方自己吐出来的接口定义（LCU 的 /help 端点，社区站已整理成 OAS 文档），确认哪些字段有定义、哪些没有；探针只补真缺的那一小块，不做全量试探。为什么：这次一口气拿到 1292 条路径的完整字段，还包括 nameVisibilityType 这种决定性字段——原本要靠真机反复试才能确定的「名字为什么是空的」，文档里直接有答案。全量探针要占真机、占时间、还可能因为阶段没凑齐而白跑；单点探针一次就能收工。怎么做：先拉 schema 存成带版本号的快照 → 抽成只讲当前需求的速查表 → 列出「文档已答」与「文档没答」两张清单 → 只对后者写真机探针。代价：schema 是社区维护的快照，版本可能和本地客户端不一致，必须核 /lol-patch/v1/game-version；文档说有的字段，实际可能不填（比如 theirTeam 只回 3 人），所以「有定义」不等于「有数据」，仍要真机验一遍。</td><td>已定方向</td><td>2026-12-03 用户提供 swagger.dysolix.dev/lcu</td><td>本次直接砍掉 R57 四阶段全扫里的一大半；速查表与 schema 快照落在 0.2-杂项</td><td>T16</td></tr>
+<tr><td>T81</td><td>存储与数据归属</td><td>已定方向</td><td>导出格式：一份 HTML 自包含全部数据</td><td>导出物只发一种文件：渲染好的 .html，页内嵌原始数据，导入时从同一份文件取数，不再区分「报告」与「备份」。逐项可见性（默认公开 / 仅自己）只改渲染区写了什么，数据段是否写入由导出页的勾选决定：默认外发版剔除私密项并标注省略几项，搬运版写全量，两者格式相同。跨端只认这一种文件；导入后与本地数据逐项比对，不一致弹窗说明差在哪；旧 JSON 备份与旧档案文件仍可导并按最新结构迁移，旧报告不重新渲染（页内没有数据段，无法回灌）。</td><td>已定方向</td><td>冉晓 2026-12-03 口述目标</td><td>落到 R64/R65；私密项清单与外发版提示文案待定</td><td>—</td></tr>
+<tr><td>T82</td><td>存储与数据归属</td><td>待验证</td><td>导出报告与设备验证：五手段全做</td><td>结论稿（未敲定）：导出物仍只有一份 .html，既是给人看的报告，也是给冉星读的搬运包。四层叠加判定——文件层（结构自检、哈希清单、审计位：端/时间/版本）；身份层（S1 本机密钥签名认“谁导的”，S2 GitHub 设备授权 Device Flow 认“还是你”，V5 设备码与 24 字符恢复码作一次性取货凭证）；授权层（S3 服务端只存设备公钥表、失败计数、nonce 清单，做回执、配额、封禁、防重放；S4 设备标识仅作换机提示，不作安全边界，网页端不做）；数据层（搬运版整段 AEAD 加密、逐项比对、冲突弹窗由人选）。<br>导入六道闸按序：结构自检 → 身份验签 → 授权（回执/配额/nonce）→ 解密 → 逐项比对 → 落地（写前快照，失败回滚并给备份路径）。任何一道不过立即停下并说明原因，不用“导入失败”一句了事。<br>导入不再整份覆盖：心情、便签、日记按日期取并集，待办按编号取并集且完成的优先，打卡次数取大、连续天数取较新，战绩档案按更新时间取新，设置以本端为准；冲突弹窗逐条选。<br>比“对数据段签名”更强的四条：规范化哈希加条目清单签名（第一版就做）、分块签名加 Merkle 根、签名与加密分离（AEAD）、可信时间戳与服务端回执。<br>明确不做：口令加密、账号体系与注册登录、网页端设备指纹当安全边界、纯前端三次封禁、旧 HTML 回灌、给客户做可公网浏览的归档页。<br>落地三批：第一批导出收敛成一份 HTML 并先自检后写（3–5 天）；第二批 S1 加 V5 与逐项比对（5–8 天）；第三批 S2、S3、S4（8–12 天）。<br>——— 2026-12-04 修订（冉晓拍板）———<br>S2 GitHub 设备授权（Device Flow）取消：不设计任何第三方平台的授权登录，验证只由冉星自己完成。S1 本机密钥签名、S3 服务端验签与回执、S4 设备标识提示、V5 设备码与恢复码全部保留，但都做成导出页上的可选开关，不强制。凭据类字段（任何平台的账号 ID、token、密码）一律不进导出文件，属硬约束，见 T83。</td><td>已定方向</td><td>方案 V6（Word）：冉星-导出报告与设备验证方案-V6.docx</td><td>落 R64 / R65：导出页选项清单里不含凭据项，外发版与搬运版一致剔除；代码里用白名单收口，不用黑名单。剩余未决只剩 S3 部署形态与外发版私有项清单。 S3 改为分期做，见 T84。</td><td>—</td></tr>
+<tr><td>T83</td><td>存储与数据归属</td><td>已确定</td><td>导出物不含账号 ID 与凭据</td><td>全部验证手段做成可选：S1 签名、S3 服务端验签、S4 设备标识提示、V5 设备码与恢复码，用户在导出页自己勾。但有一条不可选、不可关：凡涉及账号 ID、token、密码的字段，不管属于哪个平台——社交软件、水鱼这类查分器、后端服务的凭据——一律不进导出文件，外发版与搬运版同样剔除。实现上用白名单：先列出「允许写进文件的字段」，没列的默认不进，而不是先写全部再逐条删，避免以后加功能时漏删。同时不设计任何第三方平台的授权登录（GitHub 设备授权等一律不做），身份验证只由冉星自己完成。</td><td>已定（强约束）</td><td>冉晓 2026-12-04 拍板</td><td>落 R64 / R65；字段白名单与导出页选项清单一起定稿</td><td>—</td></tr>
+<tr><td>T84</td><td>部署、托管与后端</td><td>待验证</td><td>验签服务分两期：现在不建，以后再加</td><td>现阶段只做本地三件：S1 本机密钥签名、V5 设备码与恢复码、S4 设备标识提示；零网络请求、零成本，S3 服务端验签整条先不做。导出物里留一个回执位，现在写 null，协议版本固定为 1，文件结构以后不再变。以后有服务器时，只在现有域名下加一条 /verify 路由，把回执填进那个预留位，开关默认关；没有回执的文件按离线档照常导入，老文件不用重导。加服务端只多一层保障，不改任何已有行为。请求量按个人量级每天个位数，1 核 1 G 足够；真正会“炸”的不是并发，而是免费容器的限流与冷启动。</td><td>待定</td><td>冉晓 2026-12-04：怕请求量、暂无预算，先本地后服务端</td><td>等有服务器再落成 R 项；届时只动回执位与开关，不动文件结构</td><td>—</td></tr>
+<tr><td>T85</td><td>部署、托管与后端</td><td>待验证</td><td>网站访问密码只能靠密文上线</td><td>静态站没有服务端，任何「前端比一下就放行」都是纸糊的。要真防就两点：内容先加密再推上去（AES-GCM），口令不进源码，PBKDF2 派生密钥本地解密；页面只给一个输入框。暴力拆解靠迭代次数拖慢 + 本地冷却挡手速，刷新即失效，只挡老实人。另有一条口径要分清：网站访问口令丢了换密码重发链接就行，导出文件的口令丢了数据就没了——所以方案 V6 否的是后者，不是前者。</td><td>待定</td><td>冉晓 2026-12-04：想法先给出来，暂不做</td><td>真要做得先定给谁看、看哪几页；落地时把 ledger.html 等页面改成加密包，发布脚本多一步「加密后再推」</td><td>—</td></tr>
+</tbody></table></div>
+<h2 id="s7避坑速查">7-避坑速查<span class="stamp">　21 条</span></h2>
+<div class="tbl"><table><thead><tr>
+<th>编号</th>
+<th>类型</th>
+<th>坑</th>
+<th>死在哪 / 为什么不碰</th>
+<th>替代方案</th>
+<th>别再试的标志</th>
+</tr></thead><tbody>
+<tr><td>X01</td><td>避坑-技术</td><td>数据存基站</td><td>基站只转发不持久化；且 SIM 的 IMSI 就是账号，「不用登录」不成立。</td><td>用户自己的存储</td><td>有人提「基站存数据」，直接指到这里</td></tr>
+<tr><td>X02</td><td>避坑-技术</td><td>无登录跨设备找回</td><td>寻址必须有中心登记，中心就是账号体系。</td><td>手动导出/导入，或自有云盘</td><td>听到「不用登录也能找回」</td></tr>
+<tr><td>X03</td><td>避坑-技术</td><td>行号/字符偏移切函数</td><td>正则字面量的花括号被当代码块，括号配对必错，两次失败都留语法错。</td><td>按行首 } 判断函数结束</td><td>有人说按第 N 行切</td></tr>
+<tr><td>X04</td><td>避坑-技术</td><td>cpolar / frp</td><td>免费地址不固定，会话一断就失效。</td><td>魔搭</td><td>想省服务器钱时</td></tr>
+<tr><td>X05</td><td>避坑-技术</td><td>Zeabur / Vercel</td><td>免费额度与国内访问都不稳。</td><td>GitHub Pages + 魔搭</td><td>看别人推荐这些平台时</td></tr>
+<tr><td>X06</td><td>避坑-技术</td><td>Netlify</td><td>免费额度用尽。</td><td>GitHub Pages</td><td>想换回 Netlify 时</td></tr>
+<tr><td>X07</td><td>避坑-技术</td><td>Cloudflare Worker 代理</td><td>四轮判断不划算，多一层代理多一个故障点。</td><td>前端直连魔搭</td><td>又觉得「加个代理更稳」时</td></tr>
+<tr><td>X08</td><td>避坑-技术</td><td>--dump-dom</td><td>只拿初始 HTML，抓不到 JS 执行结果。</td><td>CDP</td><td>想省事抓动态页时</td></tr>
+<tr><td>X09</td><td>避坑-技术</td><td>web_fetch 抓小红书</td><td>短链要登录态。</td><td>浏览器通道</td><td>需要读笔记正文时</td></tr>
+<tr><td>X10</td><td>避坑-技术</td><td>通道传箭头函数</td><td>报 result must be JSON serializable。</td><td>返回 JSON.stringify 字符串</td><td>写浏览器脚本时</td></tr>
+<tr><td>X11</td><td>避坑-技术</td><td>--screenshot 拍交互态</td><td>命令行只能拍初始态。</td><td>CDP：navigate + 设备模拟 + capture</td><td>想拍切页签后的画面时</td></tr>
+<tr><td>X12</td><td>避坑-技术</td><td>用体积判断截图一致</td><td>两张图能差 100KB 而内容相同。</td><td>按内容逐块比对</td><td>只比文件大小时</td></tr>
+<tr><td>X13</td><td>避坑-废弃</td><td>NoneBot2 + NapCat</td><td>太重，结果还得自己渲染，绕回原点。</td><td>自渲染网页</td><td>想加 QQ 指令入口时</td></tr>
+<tr><td>X14</td><td>避坑-废弃</td><td>买云服务器</td><td>违反 Z01，云主机只准传代码和看调研。</td><td>GitHub Pages + 魔搭</td><td>后端一慢就想买机器时</td></tr>
+<tr><td>X15</td><td>避坑-废弃</td><td>账号 / 登录 / OAuth</td><td>有账号就有身份库和保管责任。</td><td>本地凭证</td><td>想加「一键登录」时</td></tr>
+<tr><td>X16</td><td>避坑-废弃</td><td>数据库替代 localStorage</td><td>导出导入已实现（2160/2174），上库违反 Z01。</td><td>备份提醒</td><td>再有人算这笔账时</td></tr>
+<tr><td>X17</td><td>避坑-废弃</td><td>继续拆 app.js</td><td>9 个是终点不是中途，拆多顺序更脆。</td><td>加到对应模块</td><td>觉得单文件太大时</td></tr>
+<tr><td>X18</td><td>避坑-废弃</td><td>假数据兜底</td><td>掩盖故障，让人误判系统状态。</td><td>写明崩溃原因</td><td>想让空页面好看点时</td></tr>
+<tr><td>X19</td><td>避坑-废弃</td><td>按天排期</td><td>作者不是每天有空，必然天天延期。</td><td>按阶段排</td><td>写计划排日期时</td></tr>
+<tr><td>X21</td><td>避坑-流程</td><td>说「我本地试了下没问题」就发版</td><td>自己试的永远是自己想到的路径。1.0.1012 的自检写了 22 项才把「取消不动数据 / 无已完成不弹框 / 超长文案截断」这几条捞出来，靠手点是点不到的。</td><td>按改动列必测项写成脚本，跑完再打包；打包后必跑 --selftest。</td><td>交付前想说「应该没问题」时</td></tr>
+<tr><td>X22</td><td>避坑-流程</td><td>同一个交互每处各写一套（平行入口）</td><td>日期框曾在待办、习惯、坚持历程各有一份，确认框曾是「待办自绘 + 打卡系统弹窗」。同一个功能两种长相，用户以为不是一回事，改的时候改一处漏一处。</td><td>先抽成一个件（DateField / ConfirmDialog），各处引用；要新弹窗先问能不能复用。</td><td>准备新建一个页面、弹窗或数据处理时</td></tr>
+</tbody></table></div>
+<h2 id="s8知识清单">8-知识清单<span class="stamp">　254 条</span></h2>
+<div class="tbl"><table><thead><tr>
+<th>编号</th>
+<th>分类</th>
+<th>名词 / 技术</th>
+<th>是什么（一句话说清）</th>
+<th>当时问的是什么</th>
+<th>现在用在哪 / 状态</th>
+</tr></thead><tbody>
+<tr><td>K01</td><td>多端与应用形态</td><td>多端上架</td><td>同一个产品同时铺 H5、小程序、APP 三条通道，不是把网页复制三份。</td><td>问「准备转 APP，手机电脑都上线」时</td><td>未动工，2.8 目录只是预留</td></tr>
+<tr><td>K02</td><td>多端与应用形态</td><td>H5</td><td>手机浏览器里直接打开的网页，不用安装，但有 URL、受浏览器沙箱限制。</td><td>讨论去哪上线时</td><td>当前形态，GitHub Pages 托管</td></tr>
+<tr><td>K03</td><td>多端与应用形态</td><td>小程序</td><td>寄生在微信 / 抖音等平台的容器里，包体受限，能力全靠平台开放接口。</td><td>讨论一套代码通吃时</td><td>未做</td></tr>
+<tr><td>K04</td><td>多端与应用形态</td><td>原生 APP</td><td>独立安装包，能调系统能力，但要签名、过市场审核、维护更新机制。</td><td>问「能不能一套代码出 APP」时</td><td>未做</td></tr>
+<tr><td>K05</td><td>多端与应用形态</td><td>跨端框架</td><td>一套代码编译到多端的总称，省人力，但每一端都有一处能力降级。</td><td>问「有种语言能通写」时</td><td>仅了解</td></tr>
+<tr><td>K06</td><td>多端与应用形态</td><td>uni-app</td><td>Vue 语法，一套代码出 H5 / 小程序 / APP（含原生壳）。</td><td>对比技术选型时</td><td>候选，未选</td></tr>
+<tr><td>K07</td><td>多端与应用形态</td><td>Taro</td><td>React 语法，主打小程序 + H5，出原生 APP 要另配壳。</td><td>对比技术选型时</td><td>候选，未选</td></tr>
+<tr><td>K08</td><td>多端与应用形态</td><td>Flutter</td><td>Dart 语言、自绘 UI，能出 Android / iOS / Web / 桌面，Web 性能一般。</td><td>对比技术选型时</td><td>候选，未选</td></tr>
+<tr><td>K09</td><td>多端与应用形态</td><td>React Native</td><td>JS 写逻辑、映射成原生组件，出原生 APP，但不覆盖小程序。</td><td>对比技术选型时</td><td>候选，未选</td></tr>
+<tr><td>K10</td><td>多端与应用形态</td><td>Hippy</td><td>腾讯自研跨端框架，为「原生壳 + 动态页面」这类场景做，不对外通用。</td><td>问「Hippy 我能不能用」时</td><td>能用但你没理由用</td></tr>
+<tr><td>K11</td><td>多端与应用形态</td><td>WMPF</td><td>微信小程序框架，让小程序能跑在非微信环境（车载、TV、独立 App 内嵌）。</td><td>问「WMPF 我能不能用」时</td><td>需要企业资质，个人做不了</td></tr>
+<tr><td>K12</td><td>多端与应用形态</td><td>原生壳 + WebView</td><td>APP 里放一个浏览器控件加载自己的网页，改代码即时生效，能力受壳限制。</td><td>讨论 APP 怎么做时</td><td>最省事的 APP 路线</td></tr>
+<tr><td>K13</td><td>多端与应用形态</td><td>部分页面混编</td><td>一个 APP 里只有某几页用跨端 / H5，其余是原生，大厂普遍这么做。</td><td>问「一个软件不是只用一种程序写的」时</td><td>理解现状，未实施</td></tr>
+<tr><td>K14</td><td>多端与应用形态</td><td>QQ 为什么不用一套代码</td><td>历史包袱 + 聊天视频这类性能敏感页 + 各端要精细控制体验，统一反而更贵。</td><td>问「为啥 QQ 那些不用」时</td><td>认知澄清</td></tr>
+<tr><td>K15</td><td>多端与应用形态</td><td>链式唤起</td><td>由另一个程序（如 WeGame）启动或唤起你的应用，不是用户自己去点图标。</td><td>提「WeGame 启动后唤起冉星」时</td><td>技术成立，网页做不到</td></tr>
+<tr><td>K16</td><td>多端与应用形态</td><td>URL Scheme / 自定义协议</td><td>注册 myapp:// 这类协议，浏览器或系统就能拉起你的 APP。</td><td>讨论链式唤起时</td><td>需要 APP 壳才能注册</td></tr>
+<tr><td>K17</td><td>多端与应用形态</td><td>PWA</td><td>网页加 manifest 和 Service Worker，可「装到桌面」，但分发和能力都受限。</td><td>讨论多端时</td><td>未考虑</td></tr>
+<tr><td>K18</td><td>多端与应用形态</td><td>Tauri</td><td>Rust 内核 + 系统 WebView 的桌面壳，包体比 Electron 小很多。</td><td>DS1 共 3 次</td><td>桌面端候选</td></tr>
+<tr><td>K19</td><td>多端与应用形态</td><td>Electron</td><td>Chromium + Node 的桌面壳，能力全但包体大（100MB 起）。</td><td>DS1 1 次</td><td>不用</td></tr>
+<tr><td>K20</td><td>多端与应用形态</td><td>Capacitor</td><td>把网页直接装进 iOS/Android 原生壳，几乎不改代码。</td><td>DS1 共 2 次</td><td>APP 最省的路线</td></tr>
+<tr><td>K21</td><td>AI 与模型</td><td>Token</td><td>两个意思：一是模型按 token 计费与限长（1 token≈0.5~1 个汉字），二是接口的访问凭据。</td><td>DS1/DS2/DS3 反复出现，共 1074 次</td><td>计费看前者，鉴权看后者，别混</td></tr>
+<tr><td>K22</td><td>AI 与模型</td><td>上下文窗口</td><td>模型一次能记住的总长度，超了就丢开头；长对话必须自己压缩或摘要。</td><td>DS2 讨论「对话太长会忘」时</td><td>决定要不要做摘要</td></tr>
+<tr><td>K23</td><td>AI 与模型</td><td>提示词</td><td>给模型的指令文本；写得好坏直接决定输出质量，不是「随便说一句」。</td><td>DS1 全程（563 次）</td><td>台账 T69 已定「分文件、带理由」</td></tr>
+<tr><td>K24</td><td>AI 与模型</td><td>幻觉</td><td>模型编出看起来合理、实际不存在的事实；对抗办法是让它给来源、再由你核。</td><td>DS1/DS2 共 31 次</td><td>台账 Z02「宁可报错不给假数据」同源</td></tr>
+<tr><td>K25</td><td>AI 与模型</td><td>RAG</td><td>先把你的资料检索出来，再塞进上下文让模型回答，用它压幻觉。</td><td>DS1/DS2/DS3 共 19 次</td><td>未做</td></tr>
+<tr><td>K26</td><td>AI 与模型</td><td>微调</td><td>拿自己的数据继续训练模型，改它的「习惯」；成本高，多数场景用提示词就够。</td><td>DS1 讲「要不要训练自己的模型」时</td><td>判定不做</td></tr>
+<tr><td>K27</td><td>AI 与模型</td><td>思维链 CoT</td><td>让模型先把推理步骤写出来再给结论，正确率通常更高，但也更慢更贵。</td><td>DS2 共 4 次</td><td>仅了解</td></tr>
+<tr><td>K28</td><td>AI 与模型</td><td>Function Calling</td><td>让模型输出结构化参数去调用你的函数，是「AI 真的能干活」的关键机制。</td><td>DS1/DS2/DS3 共 9 次</td><td>后端可接</td></tr>
+<tr><td>K29</td><td>AI 与模型</td><td>System Prompt</td><td>放在最前面的固定指令，定义角色与边界，优先级高于用户临时说的话。</td><td>DS1 2 次 / DS3 6 次</td><td>写提示词时在用</td></tr>
+<tr><td>K30</td><td>AI 与模型</td><td>MCP</td><td>让 AI 客户端统一接外部工具/数据的协议，接一次就能被多个客户端复用。</td><td>DS2 共 3 次</td><td>仅了解</td></tr>
+<tr><td>K31</td><td>AI 与模型</td><td>Agent（智能体）</td><td>模型自己决定下一步做什么、调什么工具、循环到目标达成为止，不是一问一答。</td><td>三份共 31 次</td><td>仅了解</td></tr>
+<tr><td>K32</td><td>AI 与模型</td><td>多模态</td><td>同一模型同时处理文字、图片、音频，不是三个模型拼起来。</td><td>DS1/DS3 共 8 次</td><td>仅了解</td></tr>
+<tr><td>K33</td><td>AI 与模型</td><td>量化（模型压缩）</td><td>把模型权重从高精度压到低精度，体积变小、跑得更快，精度掉一点。</td><td>三份共 18 次</td><td>仅了解</td></tr>
+<tr><td>K34</td><td>AI 与模型</td><td>向量数据库</td><td>把文本变成向量存起来，按「意思相近」检索，是 RAG 的底座。</td><td>DS1 1 次</td><td>未用</td></tr>
+<tr><td>K35</td><td>AI 与模型</td><td>AI IDE</td><td>Cursor / Trae / Claude Code 这类把模型接进编辑器的工具，能直接改你的文件。</td><td>DS1 各 4 次 / DS3 2 次</td><td>仅了解</td></tr>
+<tr><td>K36</td><td>前端与浏览器原理</td><td>相对路径</td><td>src=&quot;modules/life/app.js&quot; 是相对「当前这个 HTML 的地址」拼出来的，不是相对项目根。</td><td>问「HTML 怎么知道读同目录的 app.js」时</td><td>全程在用</td></tr>
+<tr><td>K37</td><td>前端与浏览器原理</td><td>文档基址</td><td>浏览器解析所有资源地址的起点，就是你这个 HTML 所在的 URL。</td><td>同上</td><td>理解即可</td></tr>
+<tr><td>K38</td><td>前端与浏览器原理</td><td>打开哪个 HTML 就读哪套 JS</td><td>版本不由代码决定，而由你访问的那个入口文件决定。</td><td>同上</td><td>已记住，改版要认入口</td></tr>
+<tr><td>K39</td><td>前端与浏览器原理</td><td>旧 HTML + 新 JS 事故</td><td>打开 _bak_index.html 配新 app.js，函数对不上，三个日期框全失效。</td><td>排查日期框失效时</td><td>已定位，备份页别当入口</td></tr>
+<tr><td>K40</td><td>前端与浏览器原理</td><td>原生 input type=date</td><td>浏览器自带的日期控件，内部 UI 由浏览器渲染，CSS 改不了它的文字。</td><td>问日期伪乱码时</td><td>已弃用外观，保留为数据源</td></tr>
+<tr><td>K41</td><td>前端与浏览器原理</td><td>占位模板 yyyy/mm/dd</td><td>不是乱码，是「年/月/日」的格式说明；一填值就成真实日期。</td><td>同上</td><td>已消灭</td></tr>
+<tr><td>K42</td><td>前端与浏览器原理</td><td>语言环境 locale</td><td>浏览器按系统 / 浏览器语言决定日期格式：中文是年月日，英文常是 mm/dd/yyyy。</td><td>同上</td><td>已解释</td></tr>
+<tr><td>K43</td><td>前端与浏览器原理</td><td>navigator.language</td><td>控制台敲它，能直接看出浏览器把你识别成什么语言。</td><td>同上</td><td>自查工具</td></tr>
+<tr><td>K44</td><td>前端与浏览器原理</td><td>真乱码 vs 伪乱码</td><td>真乱码是方块 / 问号 / æ—¥æœŸ 这类编码错；yyyy/mm/dd 是纯英文模板，两回事。</td><td>同上</td><td>已能给用户分辨</td></tr>
+<tr><td>K45</td><td>前端与浏览器原理</td><td>UTF-8 / GBK / BOM</td><td>文件编码不一致会出真乱码；BOM 是文件头三个隐形字节。</td><td>讨论乱码成因时</td><td>写文件时已注意</td></tr>
+<tr><td>K46</td><td>前端与浏览器原理</td><td>opacity:0 + pointer-events:none</td><td>让元素看不见也点不到，但仍留在 DOM 里，值照样能读写。</td><td>做日期控件时</td><td>已用在 .date-picker-native</td></tr>
+<tr><td>K47</td><td>前端与浏览器原理</td><td>position: fixed / absolute</td><td>fixed 相对视口定位，absolute 相对最近的定位祖先。</td><td>做弹层时</td><td>已用 fixed</td></tr>
+<tr><td>K48</td><td>前端与浏览器原理</td><td>z-index</td><td>层叠顺序，弹层要压住页面内容就得给高值。</td><td>做弹层时</td><td>已设 5000</td></tr>
+<tr><td>K49</td><td>前端与浏览器原理</td><td>clamp()</td><td>clamp(最小, 理想, 最大)，一行写出「小屏跟着缩、大屏封顶」。</td><td>被指出不能固定页宽时</td><td>已用在弹层宽度</td></tr>
+<tr><td>K50</td><td>前端与浏览器原理</td><td>vw / 100vw</td><td>视口宽度的 1%，让尺寸随屏宽等比走。</td><td>同上</td><td>已用 88vw</td></tr>
+<tr><td>K51</td><td>前端与浏览器原理</td><td>calc(100vw - 16px)</td><td>在视口宽度基础上减固定边距，留出安全距离。</td><td>同上</td><td>已作硬兜底</td></tr>
+<tr><td>K52</td><td>前端与浏览器原理</td><td>视口与 innerWidth</td><td>浏览器真正能用来排版的那块区域的宽度，和 window 外框不是一回事。</td><td>量弹层尺寸时</td><td>已用于定位计算</td></tr>
+<tr><td>K53</td><td>前端与浏览器原理</td><td>@media</td><td>按屏宽切不同样式，560px 以下退回单列就是它实现的。</td><td>讨论窄屏时</td><td>已有规则在跑</td></tr>
+<tr><td>K54</td><td>前端与浏览器原理</td><td>requestAnimationFrame</td><td>下一帧再执行，用来等首帧布局稳定后重新定位。</td><td>修窄屏定位时</td><td>已用在 open()</td></tr>
+<tr><td>K55</td><td>前端与浏览器原理</td><td>getBoundingClientRect()</td><td>拿元素在屏幕上的精确位置与尺寸，定位弹层靠它。</td><td>做弹层时</td><td>已在用</td></tr>
+<tr><td>K56</td><td>前端与浏览器原理</td><td>事件冒泡 / 捕获</td><td>click 从最外层往下走叫捕获，从目标往上走叫冒泡，顺序相反。</td><td>做「点外部关闭」时</td><td>已用捕获阶段</td></tr>
+<tr><td>K57</td><td>前端与浏览器原理</td><td>dispatchEvent</td><td>用代码假装触发一个事件，让别处的监听器照常跑。</td><td>接回原生 change 时</td><td>已用在 commit()</td></tr>
+<tr><td>K58</td><td>前端与浏览器原理</td><td>原生 setter 劫持</td><td>用 Object.defineProperty 把 .value 改成 getter/setter，赋值顺带刷新标签。</td><td>做日期控件时</td><td>已用在 datepicker.js</td></tr>
+<tr><td>K59</td><td>前端与浏览器原理</td><td>单一数据源</td><td>只让一个地方存真值，其余都是它的投影，避免两处各存一份对不上。</td><td>设计日期控件时</td><td>核心设计原则</td></tr>
+<tr><td>K60</td><td>前端与浏览器原理</td><td>渐进增强</td><td>保留原控件当数据源，只替换外观，业务代码一行不改。</td><td>同上</td><td>已落地，零改动</td></tr>
+<tr><td>K61</td><td>前端与浏览器原理</td><td>本地文件缓存 / ?v=时间戳</td><td>同一地址可能被浏览器缓存，加个时间戳参数强制拿新文件。</td><td>核实线上是否更新时</td><td>已用 ?v=&lt;ts&gt; 验过</td></tr>
+<tr><td>K62</td><td>前端与浏览器原理</td><td>全局错误兜底</td><td>用 window.onerror 和 unhandledrejection 抓住所有没被捕获的报错，汇总到一处提示。</td><td>问「怎么一他们那种绝对不出问题」时</td><td>提过，未动手</td></tr>
+<tr><td>K63</td><td>前端与浏览器原理</td><td>白屏排查</td><td>九个 script 加载顺序错一个就整页白屏，因为后面的函数依赖前面挂在 window 上的。</td><td>讨论拆文件时</td><td>已定为铁律</td></tr>
+<tr><td>K64</td><td>前端与浏览器原理</td><td>rem</td><td>相对根字号的长度单位，改一处根字号整页等比缩放，是老一代自适应的主力。</td><td>DS1 56 次 / DS2 122 次</td><td>本项目用 px + clamp</td></tr>
+<tr><td>K65</td><td>前端与浏览器原理</td><td>Grid</td><td>二维网格布局，一次定义行和列，比 flex 更适合做卡片阵列。</td><td>DS1/DS2 共 52 次</td><td>已有两列布局在用</td></tr>
+<tr><td>K66</td><td>前端与浏览器原理</td><td>Flexbox</td><td>一维弹性布局，管一行或一列的排布与对齐，最常用。</td><td>DS1 共 2 次</td><td>已在用</td></tr>
+<tr><td>K67</td><td>前端与浏览器原理</td><td>viewport meta</td><td>HTML 头里那行声明，告诉手机「按设备宽度排版、不要缩成 980px」。</td><td>DS1/DS2 共 5 次</td><td>必须有</td></tr>
+<tr><td>K68</td><td>数据与存储</td><td>localStorage</td><td>浏览器本地键值存储，约 5MB，同源共享，清缓存就没了。</td><td>讨论数据存哪时</td><td>全部用户数据在这里</td></tr>
+<tr><td>K69</td><td>数据与存储</td><td>存储配额写满</td><td>超出配额再写会抛异常，必须捕获并提示，否则静默丢数据。</td><td>做快照时</td><td>saveData 已改返回布尔</td></tr>
+<tr><td>K70</td><td>数据与存储</td><td>快照 vs 备份</td><td>快照是自动、频繁、短期；备份是手动、稀疏、长期。两者补的不是同一个洞。</td><td>问「快照怎么个逻辑」时</td><td>已做快照，备份仍靠手动导出</td></tr>
+<tr><td>K71</td><td>数据与存储</td><td>滚动保留</td><td>只留最近 N 份，旧的自动淘汰，不让数据无限长。</td><td>同上</td><td>已留 7 天</td></tr>
+<tr><td>K72</td><td>数据与存储</td><td>同日只写首份</td><td>一天一个键，当天第一次打开时的状态最干净，不被后续改动污染。</td><td>同上</td><td>已实现</td></tr>
+<tr><td>K73</td><td>数据与存储</td><td>回滚可逆</td><td>恢复前先把「当前」也存一份，恢复错了还能退回去。</td><td>同上</td><td>已实现</td></tr>
+<tr><td>K74</td><td>数据与存储</td><td>DATA_VERSION</td><td>数据结构的版本号，用来判断要不要迁移。</td><td>讨论存储时</td><td>当前 2.4.11</td></tr>
+<tr><td>K75</td><td>数据与存储</td><td>migrateData 迁移</td><td>旧结构自动补字段 / 改字段，老用户数据不丢。</td><td>讨论导出导入时</td><td>已存在</td></tr>
+<tr><td>K76</td><td>数据与存储</td><td>导出 / 导入 JSON</td><td>唯一不依赖服务器、能跨设备搬家，也是唯一能长期留存的形态。</td><td>同上</td><td>已落地</td></tr>
+<tr><td>K77</td><td>数据与存储</td><td>File System Access API</td><td>网页申请用户授权某个目录后，能直接读写文件，不用每次下载。</td><td>讨论快照落盘时</td><td>未做，需用户每次授权</td></tr>
+<tr><td>K78</td><td>数据与存储</td><td>同源策略</td><td>浏览器阻止一个站点读另一个站点的数据，但挡不住本机 F12 和共用电脑。</td><td>讨论明文存储风险时</td><td>已在台账 T02</td></tr>
+<tr><td>K79</td><td>数据与存储</td><td>明文存储的边界</td><td>个人打卡数据用明文可接受，但要清楚扩展、木马、共用电脑挡不住。</td><td>同上</td><td>已定性</td></tr>
+<tr><td>K80</td><td>数据与存储</td><td>二维码容量</td><td>普通二维码只有几千字节，数据一大就必须切片多扫，是硬限制。</td><td>台账 T27</td><td>未做</td></tr>
+<tr><td>K81</td><td>数据与存储</td><td>IndexedDB</td><td>浏览器里的结构化数据库，容量远大于 localStorage，能存整棵对话树这种大对象。</td><td>DS3 3 次；三份归档就是从这取的</td><td>仅了解；12-03 方案里用它存不可导出的私钥句柄</td></tr>
+<tr><td>K82</td><td>数据与存储</td><td>Supabase</td><td>开源的 BaaS，浏览器能直连数据库；直连意味着密钥在前端，权限配错就是全表可读。</td><td>DS2 共 38 次</td><td>台账 T09 否决</td></tr>
+<tr><td>K83</td><td>数据与存储</td><td>BaaS / 云开发</td><td>把数据库、登录、存储打包成托管服务；省运维，但数据就到了别人机器上。</td><td>DS2 11 次 / DS1 7 次</td><td>违反 Z01，不做</td></tr>
+<tr><td>K84</td><td>数据与存储</td><td>IPFS / Arweave</td><td>去中心化存储，内容寻址、写入永久；Arweave 按字节收费，读也慢。</td><td>DS2 共 9 次</td><td>台账 T10：概念可行、成本不匹配</td></tr>
+<tr><td>K85</td><td>数据与存储</td><td>SQLite</td><td>单文件关系型数据库，零配置；网页端要跑它得靠 WASM，属于重方案。</td><td>DS1/DS2 共 6 次</td><td>未用</td></tr>
+<tr><td>K86</td><td>安全与认证</td><td>盐 salt</td><td>给每个用户加一段随机串再算哈希，让「同一密码」算出不同结果，专治彩虹表。</td><td>DS1 27 次 / DS2 9 次</td><td>台账 T16 已否掉「时间当盐」</td></tr>
+<tr><td>K87</td><td>安全与认证</td><td>撞库</td><td>拿 A 站泄露的账号密码去 B 站批量试，命中率极高；防法是加盐 + 慢哈希。</td><td>DS1/DS2 共 13 次</td><td>已理解</td></tr>
+<tr><td>K88</td><td>安全与认证</td><td>SHA-256（单向哈希）</td><td>只能把内容压成指纹，不能反推原文；用来校验，不能用来加密。</td><td>DS1/DS2 共 6 次</td><td>台账 T03 已封堵误用</td></tr>
+<tr><td>K89</td><td>安全与认证</td><td>AES（对称加密）</td><td>同一把钥匙加密和解密，能还原内容；要「能解开」就必须用它，不能用哈希。</td><td>三份共 5 次</td><td>导出加密的候选</td></tr>
+<tr><td>K90</td><td>安全与认证</td><td>Argon2 / bcrypt</td><td>故意算得慢的哈希，让暴力破解变贵；密码存储的标准选择。</td><td>DS1 14 次 / DS2 6 次</td><td>台账 T20 记为「标准答案」</td></tr>
+<tr><td>K91</td><td>安全与认证</td><td>OTP / TOTP</td><td>每 30 秒变一次的 6 位码，靠时间和共享密钥算出来，标准算法不用自己发明。</td><td>DS1 16/15 次 / DS2 8/8 次</td><td>台账 T22 定为低优先级</td></tr>
+<tr><td>K92</td><td>安全与认证</td><td>Passkey / WebAuthn</td><td>设备安全芯片生成密钥对，私钥不出设备，用指纹或面容代替密码。</td><td>DS1 11 次 / DS2 18 次</td><td>台账 T21：技术成立但与不落库冲突</td></tr>
+<tr><td>K93</td><td>安全与认证</td><td>DID（去中心化身份）</td><td>身份由用户自己的钱包地址代表，不存手机号；门槛高，且钱包本身就是账号。</td><td>DS1 4 次 / DS2 3 次</td><td>台账 T23：概念可行、产品不适用</td></tr>
+<tr><td>K94</td><td>安全与认证</td><td>助记词</td><td>钱包的 12/24 个单词，等于私钥的备份；丢了就永久找不回。</td><td>DS1 共 8 次</td><td>仅了解</td></tr>
+<tr><td>K95</td><td>安全与认证</td><td>零知识证明</td><td>证明「我知道答案」而不泄露答案本身；概念强，但对个人项目是过度设计。</td><td>DS1/DS2 共 5 次</td><td>仅了解</td></tr>
+<tr><td>K96</td><td>安全与认证</td><td>端到端加密</td><td>只有收发两端有钥匙，中转方拿到的全是密文，这是「可以上云又不交数据」的唯一形态。</td><td>DS1/DS2 共 4 次</td><td>台账 T08 / T11</td></tr>
+<tr><td>K97</td><td>安全与认证</td><td>中间人攻击</td><td>攻击者夹在你和服务器中间转发并篡改，HTTPS 就是防它。</td><td>DS2 共 3 次</td><td>仅了解</td></tr>
+<tr><td>K98</td><td>安全与认证</td><td>XSS（跨站脚本）</td><td>把脚本塞进页面让别人的浏览器执行，能偷 localStorage——这是明文存储的真实风险之一。</td><td>三份共 9 次</td><td>写页面时注意转义</td></tr>
+<tr><td>K99</td><td>安全与认证</td><td>CSRF（跨站请求伪造）</td><td>借你已登录的身份替你发请求；无账号体系的项目天然少这一类风险。</td><td>DS1/DS3 共 3 次</td><td>仅了解</td></tr>
+<tr><td>K100</td><td>工程与版本</td><td>Git</td><td>版本控制，每次改动都有记录，可对比、可回退。</td><td>第一次教收口时</td><td>已装 2.56.1</td></tr>
+<tr><td>K101</td><td>工程与版本</td><td>commit</td><td>把改动打包成一条历史记录，附带说明。</td><td>问「不能直接改代码再 commit」时</td><td>发布脚本自动做</td></tr>
+<tr><td>K102</td><td>工程与版本</td><td>push</td><td>把本地提交推到远端仓库，线上才有。</td><td>同上</td><td>脚本里带 3 次重试</td></tr>
+<tr><td>K103</td><td>工程与版本</td><td>工作区干净</td><td>没有未提交改动。脚本据此判断「要不要提交」，干净就只补推。</td><td>解释脚本逻辑时</td><td>已实现</td></tr>
+<tr><td>K104</td><td>工程与版本</td><td>.gitignore</td><td>告诉 Git 哪些文件永不纳入版本管理：归档、备份、临时文件、密钥。</td><td>问「.gitignore 到底是啥」时</td><td>已按新目录写好</td></tr>
+<tr><td>K105</td><td>工程与版本</td><td>远端 / origin</td><td>本地仓库指向的服务器地址，push 就是往这推。</td><td>解释推送时</td><td>github.com/Si00008/Novarise</td></tr>
+<tr><td>K106</td><td>工程与版本</td><td>HEAD</td><td>当前所在的那条提交，`_推送` 现在指到最新一条。</td><td>核对线上版本时</td><td>已核对</td></tr>
+<tr><td>K107</td><td>工程与版本</td><td>GitHub Pages</td><td>纯静态托管，推上去就是发布，没有构建、没有服务端。</td><td>讨论部署时</td><td>线上入口</td></tr>
+<tr><td>K108</td><td>工程与版本</td><td>部署 / 发布</td><td>把本地代码变成线上可访问的一整套动作，不是「上传一下」。</td><td>问发布前准备时</td><td>已收口</td></tr>
+<tr><td>K109</td><td>工程与版本</td><td>deploy.ps1</td><td>最早的发布脚本名，后来按你的要求改名 发布.ps1。</td><td>问 deploy.ps1 是啥时</td><td>已改名</td></tr>
+<tr><td>K110</td><td>工程与版本</td><td>发布脚本四段</td><td>语法校验 → 冒烟测试 → 同步文件 → 提交并推送，任一段挂就停。</td><td>同上</td><td>已落地</td></tr>
+<tr><td>K111</td><td>工程与版本</td><td>目录降级</td><td>把分类目录当版本目录用，回滚时找不到「上一版到底在哪」。</td><td>问「目录降级是啥」时</td><td>已改成按阶段命名</td></tr>
+<tr><td>K112</td><td>工程与版本</td><td>版本对照表</td><td>前端版本 ↔ 后端版本 ↔ 线上状态的对照，发布前必看一页。</td><td>问缺什么时</td><td>已写 版本对照.md</td></tr>
+<tr><td>K113</td><td>工程与版本</td><td>changelog</td><td>更新日志，按日期记改了什么、为什么改，方便回看演化。</td><td>同上</td><td>已持续维护</td></tr>
+<tr><td>K114</td><td>工程与版本</td><td>（已推）标记</td><td>条目后标这个，表示该版本已推到线上，不是只在本地。</td><td>同上</td><td>11.25 条目已标</td></tr>
+<tr><td>K115</td><td>工程与版本</td><td>目录编号</td><td>0.0 用户数据 / 0.1 开发工具 / 0.3 归档 / 2.8 前端 / 1.0 后端，编号决定阅读顺序。</td><td>整理目录时</td><td>已落地</td></tr>
+<tr><td>K116</td><td>工程与版本</td><td>0.3-归档</td><td>历史版本 + 数据快照，不参与发布，被 .gitignore 排除。</td><td>让你改名归档时</td><td>已落地</td></tr>
+<tr><td>K117</td><td>工程与版本</td><td>Find-Root</td><td>脚本从自己所在目录往上找项目根，避免一挪位置就失效。</td><td>修脚本找不到路径时</td><td>两个脚本都在用</td></tr>
+<tr><td>K118</td><td>工程与版本</td><td>不要把路径写死</td><td>写死 E:\leisure\... 的脚本，目录一动就废；用向上找根代替。</td><td>同上</td><td>已改</td></tr>
+<tr><td>K119</td><td>工程与版本</td><td>Node 的 PATH</td><td>命令行能不能用 node，取决于它在不在 PATH；你的 PowerShell 里没有。</td><td>跑脚本时发现跳过校验</td><td>已知限制</td></tr>
+<tr><td>K120</td><td>工程与版本</td><td>注册表探测</td><td>读 HKLM:\SOFTWARE\GitForWindows 的 InstallPath，找 git.exe 装在哪。</td><td>脚本找不到 git 时</td><td>已实现三级探测</td></tr>
+<tr><td>K121</td><td>工程与版本</td><td>重试 + 退避</td><td>网络抖动导致的 push 失败，隔几秒重试，比人工重跑可靠。</td><td>push 报 Connection was reset 时</td><td>已加 3 次 / 隔 6 秒</td></tr>
+<tr><td>K122</td><td>测试与验证</td><td>冒烟测试</td><td>上线前跑一遍核心路径，只回答一个问题：还能用吗。</td><td>问「冒烟测试是啥」时</td><td>已落地 48 条</td></tr>
+<tr><td>K123</td><td>测试与验证</td><td>断言</td><td>一句「我期望 A 等于 B」，不成立就报红，比肉眼点页面可靠。</td><td>同上</td><td>48 条在跑</td></tr>
+<tr><td>K124</td><td>测试与验证</td><td>smoke.html</td><td>断言集合，注入到首页里跑，不影响真实页面。</td><td>同上</td><td>已落地</td></tr>
+<tr><td>K125</td><td>测试与验证</td><td>smoke-expect</td><td>文件头写明「应该有 N 条」，跑出来少于 N 就判失败。</td><td>同上</td><td>当前 48</td></tr>
+<tr><td>K126</td><td>测试与验证</td><td>假绿</td><td>页面显示「全部通过」，其实有断言根本没执行到。</td><td>同上</td><td>已修过一次</td></tr>
+<tr><td>K127</td><td>测试与验证</td><td>缺考当满分</td><td>没跑完的断言被算成通过，是假绿最常见的形态。</td><td>同上</td><td>已加条数校验</td></tr>
+<tr><td>K128</td><td>测试与验证</td><td>无头浏览器 headless</td><td>不开窗口跑浏览器，适合放进脚本做自动检查。</td><td>做截图验证时</td><td>已用</td></tr>
+<tr><td>K129</td><td>测试与验证</td><td>--dump-dom</td><td>把渲染完的 DOM 打出来，只能抓「加载完成那一刻」，异步内容抓不到。</td><td>台账 T61 记过</td><td>已判定不可靠</td></tr>
+<tr><td>K130</td><td>测试与验证</td><td>--virtual-time-budget</td><td>给虚拟时间一个预算，太小会导致页面没跑完就被抓走。</td><td>跑注入脚本时</td><td>已用 12000</td></tr>
+<tr><td>K131</td><td>测试与验证</td><td>截图验证</td><td>断言只能证明逻辑，外观问题必须看图，两者不能互相替代。</td><td>做日期控件时</td><td>每轮都看</td></tr>
+<tr><td>K132</td><td>测试与验证</td><td>跨月格子 bug</td><td>下月开头按「偏移」算，直接传序号会算出 31 号，这是渲染层的真错。</td><td>做日历网格时</td><td>已修</td></tr>
+<tr><td>K133</td><td>测试与验证</td><td>断言要抓真实错</td><td>只断言「元素存在」抓不到内容错，要断言「连续递增」这种性质。</td><td>同上</td><td>已改成性质断言</td></tr>
+<tr><td>K134</td><td>测试与验证</td><td>冒烟的类型</td><td>按范围分：单页冒烟、整站冒烟、发布后线上冒烟；按深度分：只验能打开、验交互、验数据。</td><td>问「冒烟还分几种」时</td><td>现在只做整站交互级</td></tr>
+<tr><td>K135</td><td>工具与环境</td><td>pwsh 7 vs PowerShell 5.1</td><td>两个不同的程序，语法相近但错误处理和可用命令不一样。</td><td>你在 5.1 里连踩三个坑时</td><td>脚本已兼容 5.1</td></tr>
+<tr><td>K136</td><td>工具与环境</td><td>ExecutionPolicy</td><td>PowerShell 默认禁止运行 .ps1，要 Set-ExecutionPolicy RemoteSigned 放行。</td><td>报「禁止运行脚本」时</td><td>已解决</td></tr>
+<tr><td>K137</td><td>工具与环境</td><td>$ErrorActionPreference</td><td>控制「出错是中断还是继续」，用来临时压住外部程序 stderr 的噪音。</td><td>修 Edge / git 的 stderr 报错时</td><td>已用在脚本里</td></tr>
+<tr><td>K138</td><td>工具与环境</td><td>NativeCommandError</td><td>PowerShell 把外部程序的 stderr 当成致命错误，5.1 下会直接打断脚本。</td><td>同上</td><td>已绕过</td></tr>
+<tr><td>K139</td><td>工具与环境</td><td>node --check</td><td>不开浏览器就能查出 JS 语法错，检查成本几乎为零。</td><td>改 datepicker.js 后</td><td>每改必跑</td></tr>
+<tr><td>K140</td><td>工具与环境</td><td>临时文件要清理</td><td>_smoke_run.html、_shot_run.html 这类跑完必须删，否则堆在目录里。</td><td>收口时</td><td>已清理</td></tr>
+<tr><td>K141</td><td>工具与环境</td><td>中文路径要转 URI</td><td>浏览器打开本地文件时，中文目录名要先 URL 编码，否则拿不到。</td><td>无头浏览器截图时</td><td>已在用</td></tr>
+<tr><td>K142</td><td>工具与环境</td><td>无头浏览器最小宽度</td><td>Edge 请求 320 宽会被拉到约 476，极窄屏不能靠截图证明，只能靠公式保证。</td><td>被要求别用固定页宽时</td><td>已知限制</td></tr>
+<tr><td>K143</td><td>工具与环境</td><td>Mermaid</td><td>用文字画流程图/时序图的语法，Markdown 里直接渲染，不用截图。</td><td>DS1/DS2 共 6 次</td><td>写文档可用</td></tr>
+<tr><td>K144</td><td>联盟数据与接口</td><td>LCU</td><td>英雄联盟客户端本地提供的接口，能读对局、战绩、段位这些数据。</td><td>讨论照抄萨拉芬妮时</td><td>未接</td></tr>
+<tr><td>K145</td><td>联盟数据与接口</td><td>lockfile</td><td>客户端启动后写在安装目录里的小文件，含端口和访问 token。</td><td>同上</td><td>未接</td></tr>
+<tr><td>K146</td><td>联盟数据与接口</td><td>浏览器读不了本地文件</td><td>网页没权限读 C:\ 下的 lockfile，这是沙箱硬限制，不是配置问题。</td><td>同上</td><td>关键卡点</td></tr>
+<tr><td>K147</td><td>联盟数据与接口</td><td>自签证书</td><td>LCU 用自己的自签 HTTPS，浏览器默认不信任，要手动绕过才行。</td><td>同上</td><td>未处理</td></tr>
+<tr><td>K148</td><td>联盟数据与接口</td><td>跨域 CORS</td><td>网页直连 LCU 会被同源策略拦，必须有一个中间层代转。</td><td>同上</td><td>需本地代理</td></tr>
+<tr><td>K149</td><td>联盟数据与接口</td><td>Riot 官方 API</td><td>只有 Riot 直营区能用，不含中国大陆，所以查不到国服战绩。</td><td>同上</td><td>不可用</td></tr>
+<tr><td>K150</td><td>联盟数据与接口</td><td>掌盟 / OP.GG</td><td>有国服数据，但都有风控和授权门槛，抓取会踩协议。</td><td>同上</td><td>不碰</td></tr>
+<tr><td>K151</td><td>联盟数据与接口</td><td>WeGame</td><td>腾讯的游戏平台，没有「启动后唤起第三方应用」的标准接口。</td><td>同上</td><td>链式唤起不成立</td></tr>
+<tr><td>K152</td><td>联盟数据与接口</td><td>进程轮询</td><td>定时检查某个进程在不在，是「感知 WeGame 启动了」的土办法。</td><td>同上</td><td>仅思路</td></tr>
+<tr><td>K153</td><td>联盟数据与接口</td><td>协议注册</td><td>注册 novarise:// 让系统能拉起你的 APP，前提是已经有 APP 壳。</td><td>同上</td><td>要 APP 才有</td></tr>
+<tr><td>K154</td><td>联盟数据与接口</td><td>插件（萨拉芬妮）</td><td>第三方客户端插件，本质是读 LCU 数据再自己渲染一套界面。</td><td>同上</td><td>对标对象</td></tr>
+<tr><td>K155</td><td>联盟数据与接口</td><td>协议风险</td><td>读 LCU 数据公开分发甚至收费，可能触碰平台用户协议，风险要自己认。</td><td>同上</td><td>已提示</td></tr>
+<tr><td>K249</td><td>联盟数据与接口</td><td>LCU 接口定义（schema）从哪拿</td><td>LCU 完全不公开文档，字段定义只有两个真源头：客户端自己的 POST /Help，和它的二手转写站。</td><td>问「这个社区叫什么、还有没有更新、上哪儿查 16.23」时</td><td>已定：平时一律以本机 POST /Help 为准（探针已自动采，存 lcu_help_raw.json）。dysolix 16.21 快照存 0.2-杂项\LCU接口文档-16.21.829.8620.json；速查表 LCU接口速查-BP相关-20261203.md。各社区站列为暂缓（见 5-暂缓与不做 S11），等它们跟上当前版本再拿来翻结构。</td></tr>
+<tr><td>K156</td><td>后端与部署</td><td>FastAPI</td><td>Python 的轻量 Web 框架，写接口快，自带文档。</td><td>讨论后端时</td><td>在用。后端全部接口都由它写，接口文档页自动生成在 /docs；12-03 实测根路径 200、/docs 200、/api/hello 200。</td></tr>
+<tr><td>K157</td><td>后端与部署</td><td>路由</td><td>一个 URL 对应一个处理函数，冉星现在只有 4 条。</td><td>同上</td><td>4 条：GET /、/docs、/api/hello、/api/get_game_data（用 game 参数分 maimai / dancecube / lol / hok / valorant）。LOL 未接数据源回 501「该游戏暂未接入真实数据源」；其余两条靠前端透传 token。</td></tr>
+<tr><td>K158</td><td>后端与部署</td><td>透传</td><td>前端把 token 传过来，后端用完即弃，绝不落库。</td><td>同上</td><td>铁律。maimai / dancecube 的 token 由前端走 X-Mx-ReqToken 传来，后端用完即弃、绝不落库；网页 game.js 57-72 与桌面 core/api.py 85 是同一套。不带 token 匿名调用回 500「水鱼 Import-Token 无效或已过期」。</td></tr>
+<tr><td>K159</td><td>后端与部署</td><td>LiteLLM</td><td>把多家大模型统一成一个接口的中间层，换模型不用改前端。</td><td>同上</td><td>在用。统一成 OpenAI 兼容入口，换模型只改后端一处配置，前端不动；不然后端换个模型就得三端一起发版。</td></tr>
+<tr><td>K160</td><td>后端与部署</td><td>模型池 / 故障转移</td><td>主模型挂了自动换下一个，三个模型轮着兜。</td><td>同上</td><td>在用。glm / deepseek / qwen 三个轮着兜，主模型失败自动切下一个；优先级写在配置里，改一处即生效，不用改代码。</td></tr>
+<tr><td>K161</td><td>后端与部署</td><td>Docker</td><td>把运行环境打包成镜像，换机器也能跑，不靠「我这台能跑」。</td><td>同上</td><td>魔搭侧在用，本地和桌面端不用。后端以镜像方式部署在魔搭免费容器，换机器也能跑，不靠「我这台能跑」。</td></tr>
+<tr><td>K162</td><td>后端与部署</td><td>魔搭 ModelScope</td><td>国内的模型社区，也提供免费容器托管，是当前后端所在。</td><td>同上</td><td>在线（魔搭免费容器），是当前后端所在：域名 si00008-novarise-api.ms.show，12-03 实测根路径 200、/docs 200。闲置会休眠，见 K163。</td></tr>
+<tr><td>K163</td><td>后端与部署</td><td>冷启动</td><td>免费容器闲置后休眠，第一次访问要等十几秒。</td><td>同上</td><td>已知代价。免费容器闲置后第一次访问要等十几秒，表现为首屏一直转圈、像卡死；靠定时保活（K164）能缓解，目前未做。</td></tr>
+<tr><td>K164</td><td>后端与部署</td><td>保活</td><td>定时 ping 一下别让它睡，UptimeRobot 这类免费额度够个人用。</td><td>同上</td><td>未做</td></tr>
+<tr><td>K165</td><td>后端与部署</td><td>X-Mx-ReqToken</td><td>魔搭网关白名单里的请求头，用来绕开它对 Authorization 的拦截。</td><td>调后端接口时</td><td>已用</td></tr>
+<tr><td>K166</td><td>后端与部署</td><td>CORS allow_origins</td><td>后端声明「允许哪些站点来调我」，配错就全被浏览器拦。</td><td>同上</td><td>已配</td></tr>
+<tr><td>K167</td><td>后端与部署</td><td>Cloudflare Worker</td><td>边缘代理，能改请求头、绕跨域，但多一层就多一个故障点。</td><td>台账 T37 记过</td><td>已判定不划算</td></tr>
+<tr><td>K168</td><td>后端与部署</td><td>404 DomainNameNotFound</td><td>公开域名失效的典型报错，说明不是代码问题而是域名没了。</td><td>11.23 那条 404 时</td><td>待定性</td></tr>
+<tr><td>K169</td><td>后端与部署</td><td>灰度发布</td><td>先只放给一小部分人用，出问题影响面小；个人项目可以先用「自己先用一周」代替。</td><td>问大厂那种不出问题的感觉时</td><td>未做</td></tr>
+<tr><td>K170</td><td>后端与部署</td><td>Uvicorn</td><td>跑 FastAPI 的那个 ASGI 服务器进程；FastAPI 是框架，Uvicorn 是发动机。</td><td>三份共 47 次</td><td>魔搭侧在用</td></tr>
+<tr><td>K171</td><td>后端与部署</td><td>CI / CD</td><td>持续集成 / 持续交付：提交后自动跑测试、自动发布，人只负责写代码。</td><td>DS1 14 次 / DS2 3 次 / DS3 3 次</td><td>本地脚本是它的简化版</td></tr>
+<tr><td>K172</td><td>后端与部署</td><td>CDN</td><td>把静态文件复制到各地节点，用户就近取；GitHub Pages 本身就是一层 CDN。</td><td>三份共 20 次</td><td>已在用（无感）</td></tr>
+<tr><td>K173</td><td>后端与部署</td><td>DNS</td><td>把域名翻译成 IP 的地址簿；域名失效、解析不到，报错都在这一层。</td><td>三份共 20 次</td><td>11.23 的 404 就是这层</td></tr>
+<tr><td>K174</td><td>后端与部署</td><td>HTTPS / SSL 证书</td><td>加密传输 + 证明「你是你」；证书过期或不被信任，浏览器就直接拦。</td><td>三份共 25 次</td><td>GitHub Pages 自带</td></tr>
+<tr><td>K175</td><td>后端与部署</td><td>Nginx</td><td>反向代理与静态服务器，能转发、能压缓存；个人项目用不上。</td><td>三份共 12 次</td><td>未用</td></tr>
+<tr><td>K176</td><td>后端与部署</td><td>内网穿透（cpolar / frp / ngrok）</td><td>把本机端口临时暴露到公网；免费档地址每次都变，链接一断就死。</td><td>DS1 135+12 次 / DS2 36 次</td><td>台账 T35 已封堵</td></tr>
+<tr><td>K177</td><td>质量体系</td><td>IATF16949</td><td>汽车行业质量管理体系标准，核心是「过程可追溯、变更受控」。</td><td>讨论借大厂制度时</td><td>借取</td></tr>
+<tr><td>K178</td><td>质量体系</td><td>APQP</td><td>产品质量先期策划，分五个阶段，把问题挡在量产之前。</td><td>本业日常</td><td>借取</td></tr>
+<tr><td>K179</td><td>质量体系</td><td>8D</td><td>八步问题解决法，从围堵、根因到防再发，每步都要证据。</td><td>本业日常</td><td>借取</td></tr>
+<tr><td>K180</td><td>质量体系</td><td>5WHY</td><td>连问五个为什么往下挖，挖到「制度 / 设计」层才算根因。</td><td>本业日常</td><td>借取</td></tr>
+<tr><td>K181</td><td>质量体系</td><td>Cpk / Ppk</td><td>过程能力指数，衡量工序稳不稳，是「有没有把握」的量化说法。</td><td>本业日常</td><td>借取</td></tr>
+<tr><td>K182</td><td>质量体系</td><td>QSB 快反</td><td>质量体系快速反应会，日清日结，问题当天必须有人接。</td><td>本业日常</td><td>借取</td></tr>
+<tr><td>K183</td><td>质量体系</td><td>追责制 vs 确定感</td><td>大厂 OA 靠「谁签字谁负责」；个人项目靠「代码里能验证」，不需要追责也能确定。</td><td>说不想搞 OA 制度时</td><td>已明确取舍</td></tr>
+<tr><td>K184</td><td>质量体系</td><td>工单 / 签批</td><td>每个动作都要人签字流转，成本高、责任清；一个人开发时只剩成本。</td><td>同上</td><td>已拒绝</td></tr>
+<tr><td>K185</td><td>质量体系</td><td>首件检验</td><td>批量前先验一件，对应到代码就是「先跑通一条完整路径再复制」。</td><td>同上</td><td>思路已用</td></tr>
+<tr><td>K186</td><td>质量体系</td><td>防错 Poka-yoke</td><td>让错误根本做不出来，而不是事后检查出来。</td><td>同上</td><td>已用在断言</td></tr>
+<tr><td>K187</td><td>产品与表达</td><td>套壳感</td><td>让人一眼看出「这是把某某换了个皮」，是三件事叠加的结果。</td><td>朋友说别像套壳时</td><td>已剖析</td></tr>
+<tr><td>K188</td><td>产品与表达</td><td>视觉套壳</td><td>配色、圆角、字体、动效直接照搬，连间距都一致。</td><td>同上</td><td>需自查</td></tr>
+<tr><td>K189</td><td>产品与表达</td><td>功能套壳</td><td>功能列表和人家一模一样，只是换了名字。</td><td>同上</td><td>需自查</td></tr>
+<tr><td>K190</td><td>产品与表达</td><td>包装套壳</td><td>宣传语、截图、定位都借别人的，自己没有一句原创判断。</td><td>同上</td><td>需自查</td></tr>
+<tr><td>K191</td><td>产品与表达</td><td>判断标准</td><td>把截图发给陌生人，他能不能一眼说出这是哪家产品，能就说明还像套壳。</td><td>同上</td><td>可用自测</td></tr>
+<tr><td>K192</td><td>产品与表达</td><td>签名细节</td><td>2–3 个只属于你、反复出现的小设计（动效、文案、空状态），别人抄不走。</td><td>同上</td><td>待补</td></tr>
+<tr><td>K193</td><td>产品与表达</td><td>空状态</td><td>没数据时显示什么，是最容易被忽略、也最容易做签名的地方。</td><td>同上</td><td>未做</td></tr>
+<tr><td>K194</td><td>产品与表达</td><td>产品主张</td><td>一句话说清「冉星是什么、为谁做、和别人的不同在哪」。</td><td>问缺什么时</td><td>台账「宗旨」10 条已有底稿</td></tr>
+<tr><td>K195</td><td>产品与表达</td><td>多入口触达</td><td>用户从哪些地方能碰到你的产品，是上线之后才真正开始考虑的事。</td><td>讨论多端上线时</td><td>未做</td></tr>
+<tr><td>K196</td><td>产品与表达</td><td>去中心化账号</td><td>不设中心账号库，身份由用户自己持有，换设备靠自己搬。</td><td>台账 T24 / T23</td><td>设想</td></tr>
+<tr><td>K197</td><td>产品与表达</td><td>无标识计数</td><td>只记「某按钮今天点了几次」，不记人、不记 IP，是唯一合规的统计。</td><td>台账 T56 / T57</td><td>未做</td></tr>
+<tr><td>K198</td><td>产品与表达</td><td>关于页 / 版本号</td><td>让用户（和自己）随时知道现在跑的是哪一版，是发布前最容易漏的一项。</td><td>问发布前准备时</td><td>未做</td></tr>
+<tr><td>K199</td><td>产品与表达</td><td>发布清单</td><td>发布前逐项打勾的清单，防止漏步骤，比记性可靠。</td><td>同上</td><td>写了脚本，清单未落文件</td></tr>
+<tr><td>K200</td><td>语言与范式</td><td>标记语言</td><td>用标签给内容标注“这段是什么”，只描述结构、不表达判断和循环，所以不算编程语言。</td><td>2026-11-27 问“HTML 算不算语言、是不是标记语言”</td><td>HTML 就是它</td></tr>
+<tr><td>K201</td><td>语言与范式</td><td>HTML</td><td>网页的骨架，由标签组成，浏览器解析成一棵 DOM 树再画出来。</td><td>同上</td><td>index.html，46KB，冉星全部界面结构</td></tr>
+<tr><td>K202</td><td>语言与范式</td><td>XML</td><td>和 HTML 同源的标签语法，但标签名自己定，多用于配置和数据交换，不用于展示。</td><td>对比 HTML 时</td><td>项目里基本不用</td></tr>
+<tr><td>K203</td><td>语言与范式</td><td>Markdown</td><td>用极简符号写排版的纯文本，产出是文档而不是页面，最终由渲染器转成 HTML。</td><td>写 changelog 时</td><td>changelog、台账说明在用</td></tr>
+<tr><td>K204</td><td>语言与范式</td><td>CSS</td><td>样式表语言，不是编程语言：没有变量判断循环，只声明“长什么样”。</td><td>问“CSS 算语言吗”</td><td>core/style.css，76KB</td></tr>
+<tr><td>K205</td><td>语言与范式</td><td>编程语言</td><td>能表达判断、循环、计算，并交给机器执行的指令集合，是“会做事的”那一类。</td><td>本轮主线问题</td><td>JS 做界面、Python 做后端</td></tr>
+<tr><td>K206</td><td>语言与范式</td><td>机器码（第一代语言）</td><td>CPU 能直接执行的二进制指令，人几乎无法直接书写和阅读。</td><td>讲低级与高级时</td><td>不涉及</td></tr>
+<tr><td>K207</td><td>语言与范式</td><td>汇编语言（第二代）</td><td>机器码的助记符版，一条汇编对一条机器码，仍要懂寄存器与内存地址。</td><td>同上</td><td>不涉及</td></tr>
+<tr><td>K208</td><td>语言与范式</td><td>高级语言（第三代）</td><td>一条语句对应多条机器指令，不用管硬件细节，可移植到不同机器。</td><td>同上</td><td>JS、Python 都属于这一代</td></tr>
+<tr><td>K209</td><td>语言与范式</td><td>低级与高级的判据</td><td>看它离硬件多远：要不要自己管寄存器、内存地址、栈。要管就是低级。</td><td>同上</td><td>—</td></tr>
+<tr><td>K210</td><td>语言与范式</td><td>面向过程</td><td>以“步骤”组织代码：先做什么、再做什么、出错怎么跳。C 是典型。</td><td>问“面向对象还是面向什么”</td><td>—</td></tr>
+<tr><td>K211</td><td>语言与范式</td><td>面向对象（OOP）</td><td>以“对象”组织代码：数据和处理数据的方法绑在一起，一个对象就是一个小模块。</td><td>同上</td><td>Java、C#、Python、JS 都支持</td></tr>
+<tr><td>K212</td><td>语言与范式</td><td>封装 / 继承 / 多态</td><td>OOP 三件套：藏住内部细节、复用已有结构、同一接口给出不同实现。</td><td>同上</td><td>了解即可，冉星目前用得很浅</td></tr>
+<tr><td>K213</td><td>语言与范式</td><td>函数式编程</td><td>以函数为最小单位，不改外部状态、只做输入到输出的映射，适合并行和测试。</td><td>同上</td><td>React 生态常见，冉星未用</td></tr>
+<tr><td>K214</td><td>语言与范式</td><td>多范式语言</td><td>同一门语言同时支持面向过程、面向对象、函数式等多种写法，现代主流语言基本都是。</td><td>同上</td><td>JS 与 Python 都是</td></tr>
+<tr><td>K215</td><td>语言与范式</td><td>编译型语言</td><td>先把整个源码翻译成机器码再运行，运行阶段不碰源码，速度快、改一行要重编译。</td><td>问“编译和解释”</td><td>C、C++、Rust、Go</td></tr>
+<tr><td>K216</td><td>语言与范式</td><td>解释型语言</td><td>一边读源码一边执行，改完立刻能跑，代价是运行慢一点、依赖解释器。</td><td>同上</td><td>Python、JavaScript</td></tr>
+<tr><td>K217</td><td>语言与范式</td><td>混合型（字节码 + JIT）</td><td>先编译成中间码，运行时再把热点代码即时编译成机器码，兼顾启动和速度。</td><td>同上</td><td>Java、C#、浏览器里的 V8</td></tr>
+<tr><td>K218</td><td>语言与范式</td><td>静态类型 / 动态类型</td><td>类型在写代码时就定死（静态），还是运行到那一行才知道（动态）。</td><td>问“类型”</td><td>TypeScript 静态，JS 动态</td></tr>
+<tr><td>K219</td><td>语言与范式</td><td>强类型 / 弱类型</td><td>类型对不上时是直接报错（强），还是偷偷帮你转换（弱）。</td><td>同上</td><td>Python 强，JS 弱</td></tr>
+<tr><td>K220</td><td>语言与范式</td><td>类型标注</td><td>给变量写上类型，让工具提前发现错，编译后擦掉不影响运行。</td><td>问“要不要上 TS”</td><td>冉星未用，纯 JS</td></tr>
+<tr><td>K221</td><td>语言与范式</td><td>垃圾回收（GC）</td><td>程序自动回收不再使用的内存，省心，代价是回收时会有不可预测的停顿。</td><td>问“内存谁管”</td><td>Python、JS、Java 有；C、Rust 没有</td></tr>
+<tr><td>K222</td><td>语言与范式</td><td>运行时（Runtime）</td><td>语言之外还要装的那层环境，负责执行代码、管内存、做 IO，装不上就跑不起来。</td><td>同上</td><td>浏览器、Python 解释器</td></tr>
+<tr><td>K223</td><td>语言与范式</td><td>跨平台 / 可移植性</td><td>同一份代码换个操作系统还能跑，靠的是中间层，而不是到每台机器上重新编译。</td><td>问“为什么网页哪都能开”</td><td>网页天生跨平台</td></tr>
+<tr><td>K224</td><td>语言与范式</td><td>Python</td><td>解释型、动态类型、语法短，生态偏数据与脚本，性能一般但开发最快。</td><td>本轮选型</td><td>后端 FastAPI；桌面版界面准备用它的 Qt 绑定</td></tr>
+<tr><td>K225</td><td>语言与范式</td><td>JavaScript</td><td>浏览器唯一能执行的语言，现在也跑在服务端和桌面壳里，单线程 + 异步回调。</td><td>本轮选型</td><td>冉星全部界面逻辑</td></tr>
+<tr><td>K226</td><td>语言与范式</td><td>TypeScript</td><td>JS 加上类型标注，写完必须先编译成 JS 才能跑，多一道构建步骤。</td><td>问“要不要上 TS”</td><td>未用，保持零构建</td></tr>
+<tr><td>K227</td><td>语言与范式</td><td>Java</td><td>编译成字节码跑在 JVM 上，企业后端和安卓原生开发的主力语言。</td><td>主流语言盘点</td><td>不涉及</td></tr>
+<tr><td>K228</td><td>语言与范式</td><td>C</td><td>贴近硬件的通用语言，操作系统、嵌入式、驱动的地基。</td><td>同上</td><td>不涉及</td></tr>
+<tr><td>K229</td><td>语言与范式</td><td>C++</td><td>在 C 之上加面向对象和模板，性能取向，写法复杂，Qt 本体就是它写的。</td><td>同上</td><td>Qt 原生层，不直接写</td></tr>
+<tr><td>K230</td><td>语言与范式</td><td>C#</td><td>微软系语言，Windows 桌面（WPF/WinForms）与 .NET 后端的主力。</td><td>对比桌面方案时</td><td>考虑过，未选</td></tr>
+<tr><td>K231</td><td>语言与范式</td><td>Go</td><td>编译型、语法极简、自带并发，适合服务和常驻后台进程。</td><td>同上</td><td>不涉及</td></tr>
+<tr><td>K232</td><td>语言与范式</td><td>Rust</td><td>不用垃圾回收也能保证内存安全，编译检查极严，学习曲线陡。</td><td>同上</td><td>Tauri 的内核语言</td></tr>
+<tr><td>K233</td><td>语言与范式</td><td>Kotlin</td><td>跑在 JVM 上，安卓官方首选，能和 Java 混写。</td><td>讲多端时</td><td>未用</td></tr>
+<tr><td>K234</td><td>语言与范式</td><td>Swift</td><td>苹果平台官方语言，iOS、macOS 原生开发必需。</td><td>同上</td><td>未用</td></tr>
+<tr><td>K235</td><td>语言与范式</td><td>Dart / Flutter</td><td>一套代码把界面画到多端，界面是自绘的，不依赖系统原生控件。</td><td>对比跨端方案</td><td>未用</td></tr>
+<tr><td>K236</td><td>语言与范式</td><td>PHP</td><td>专为网页后端而生的脚本语言，上手极快，现代新项目占比在下降。</td><td>主流语言盘点</td><td>不涉及</td></tr>
+<tr><td>K237</td><td>语言与范式</td><td>SQL</td><td>操作数据库的查询语言，只负责取数改数，不算通用编程语言。</td><td>同上</td><td>未用，现在存 localStorage</td></tr>
+<tr><td>K238</td><td>语言与范式</td><td>GUI 框架</td><td>把窗口、按钮、列表画出来的那套库，它决定界面“像系统软件”还是“像网页”。</td><td>本轮做桌面版</td><td>PySide6（Qt）</td></tr>
+<tr><td>K239</td><td>语言与范式</td><td>Qt / PySide6</td><td>C++ 写的 Qt 框架的 Python 绑定，用系统原生控件画界面，可打包成独立 exe。</td><td>本轮选型</td><td>桌面版界面主力</td></tr>
+<tr><td>K240</td><td>语言与范式</td><td>WPF</td><td>微软的 Windows 桌面界面框架，用 XAML 描述界面，只能跑 Windows。</td><td>对比桌面方案</td><td>备选，未选</td></tr>
+<tr><td>K241</td><td>语言与范式</td><td>WebView</td><td>在应用里嵌一个浏览器内核来显示网页，Tauri、Electron、Capacitor 都靠它。</td><td>问“什么算套壳”</td><td>用户明确否掉这条路</td></tr>
+<tr><td>K242</td><td>语言与范式</td><td>Electron</td><td>Chromium + Node 打包成桌面应用，上手最快，装包 80MB 起、内存占用高。</td><td>同上</td><td>未用</td></tr>
+<tr><td>K243</td><td>语言与范式</td><td>Tauri</td><td>Rust 内核 + 系统自带 WebView，装包小，但界面仍是网页，本质还是壳。</td><td>同上</td><td>未用</td></tr>
+<tr><td>K244</td><td>语言与范式</td><td>原生控件 vs 网页渲染</td><td>控件由操作系统画，外观跟随系统；由浏览器画，外观跟随网页。这是“套壳”与“真软件”的分界线。</td><td>本轮核心取舍</td><td>选原生控件</td></tr>
+<tr><td>K245</td><td>语言与范式</td><td>打包成 exe</td><td>把源码和依赖塞进一个可执行文件，用户机器不用装语言环境，双击就能开。</td><td>本轮强约束</td><td>待做</td></tr>
+<tr><td>K246</td><td>语言与范式</td><td>PyInstaller / Nuitka</td><td>两个 Python 打包工具：前者拼接解释器启动快，后者真编译启动更快但构建慢。</td><td>同上</td><td>待用</td></tr>
+<tr><td>K247</td><td>语言与范式</td><td>进程边界</td><td>两个程序之间要通信就得定协议、做序列化，每多一种语言就多一条边界要维护。</td><td>本轮讨论语言数量</td><td>上限 3 种：JS、Python、壳层</td></tr>
+<tr><td>K248</td><td>语言与范式</td><td>语言绑定（binding）</td><td>让一门语言调用另一门语言写好的库，PySide6 就是 Qt（C++）的 Python 绑定。</td><td>问 PySide6 是什么</td><td>Qt 是 C++，PySide6 是它的 Python 入口</td></tr>
+<tr><td>K249</td><td>安全与认证</td><td>Windows DPAPI</td><td>系统自带的按用户加密服务：程序把数据交给它加密，密钥由系统按登录账户托管；同一账户下的程序能解开，换账户或换机解不开。好处是不用自己保管密钥。</td><td>12-03 问 DPAPI 是啥、桌面私钥能不能放这里</td><td>待用：桌面端存签名私钥</td></tr>
+<tr><td>K250</td><td>安全与认证</td><td>non-extractable 密钥（不可导出密钥）</td><td>浏览器加密接口生成密钥时把 extractable 设为 false，密钥只能用（签名、解密），原始字节永远取不出来，开发者工具里也导不走。网页端唯一能“藏住”私钥的办法。</td><td>12-03 问 non-extractable 是什么</td><td>待用：网页端存签名私钥</td></tr>
+<tr><td>K251</td><td>安全与认证</td><td>Device Flow（设备代码流）</td><td>OAuth 2.0 的一种授权方式，给开不了浏览器回调的程序或纯静态页用：页面显示 8 位设备码，用户在另一台设备上输入并确认，程序轮询换取令牌；令牌可长期保存。这是“只登一次、以后不再登”的技术基础。</td><td>12-03 问 GitHub 免登录、Device Flow 是什么</td><td>待用：网页端证明“还是同一个人”</td></tr>
+<tr><td>K252</td><td>安全与认证</td><td>服务端验签与账号体系的区别</td><td>验签服务只存设备公钥表和失败计数，不存用户名、密码、内容，看不到用户数据；账号体系要存人、存数据。两者不绑定，所以不做账号也能做真封禁。</td><td>12-03 问验签是不是要独立用户库、做账号是否伤数据自主权</td><td>方案 S3，待决策</td></tr>
+<tr><td>K253</td><td>多端与应用形态</td><td>设备标识 / 设备指纹</td><td>各端能拿到的机器身份不一样：桌面能拿系统安装 ID、安卓有系统级匿名 ID、iOS 有应用厂商 ID、小程序有平台 openid；网页拿不到稳定标识，浏览器标识会随升级变化。只能当提示，不能当安全边界。</td><td>12-03 问网页不要设备码、其他端能否用</td><td>方案 S4：仅提示与兼容判断</td></tr>
+</tbody></table></div>
+<h2 id="s9变更日志">9-变更日志<span class="stamp">　43 条</span></h2>
+<div class="tbl"><table><thead><tr>
+<th>日期</th>
+<th>版本</th>
+<th>改了什么</th>
+<th>为什么改</th>
+<th>记录人</th>
+</tr></thead><tbody>
+<tr><td>2026-11-26</td><td>v0.1</td><td>建立台账：宗旨 10 条、思路 56 条（已验证 13 / 避坑 19 / 矛盾 3 / 可尝试 10 / 远期 4 / 方法论 7）、避坑速查 19 条。</td><td>把方向想清楚并留下来，同时作为对外宗旨的底稿。</td><td>冉晓 + 豆包</td></tr>
+<tr><td>2026-11-26</td><td>v0.2</td><td>新增「存储方案台账」21 条；思路总表补 6 条（T11 加密导出、T12 WebRTC、X20-X23 四条避坑）。</td><td>用户指出存储讨论被漏掉，回原始归档核对：时间锚点+哈希这一套在 1 号会话被夸、在 2 号被否，用户自己也写了「先搁置」。</td><td>冉晓 + 豆包</td></tr>
+<tr><td>2026-11-26</td><td>v0.3</td><td>补今日三项决策：卖点 C 多副本（V14）、自有空间加密（F05）、人群 A/B 分组判据（P08）、差异化按立场写（P09）。</td><td>立项书今日定稿，决策需与台账对齐；同时确认冉星后端仍存活，11.23 的公开域名 404 待定性。</td><td>冉晓 + 豆包</td></tr>
+<tr><td>2026-11-27</td><td>v0.4</td><td>新增「知识清单」199 条：把历次解释过的名词、技术、概念按 12 类收齐，每条写明是什么、当时问的是什么、现在用在哪 / 状态。其中 49 条来自 DeepSeek 三份归档（1 号 AI工具使用学习 / 2 号 项目初试 / 3 号 v1.0.0），按关键词实测命中后补入。</td><td>用户要求把对话里解释过的名词和技术全部收进台账，避免翻记录才能想起来。</td><td>冉晓 + 豆包</td></tr>
+<tr><td>2026-11-27</td><td>v0.5</td><td>知识清单追加 K200–K248 共 49 条（新分类「语言与范式」）；备份策略改为只留「第一份」基线，不再逐次生成备份文件。</td><td>用户要求把计算机语言与范式（标记语言/编程语言、三代语言、面向对象与函数式、编译解释、类型系统、主流语言、GUI 框架与打包）补进台账；同时明确不喜欢每次改动都堆备份文件。</td><td>冉晓 + 豆包</td></tr>
+<tr><td>2026-12-01</td><td>v0.6</td><td>新增「改动清单」（30 条，桌面 22 / 网页 6 / 两端 2）与「不做清单」（5 条）；使用说明补改动清单用法</td><td>改动项散在聊天记录、网页日志和 README 里，没人能一眼看出先做哪个；合并成一张按重要度×难度排序的表，之后只维护这一张。</td><td>冉晓 + 豆包</td></tr>
+<tr><td>2026-12-01</td><td>v0.7</td><td>「不做清单」改名「暂缓与不做」：加「性质」和「什么条件下重启」两列，联盟手游并入腾讯系不再单列；变更日志记录人统一为「冉晓 + 豆包」，使用说明补署名口径；同时删除「第一份」基线文件，此后只维护这一份、不再备份；S03 重启条件澄清：脑机类技术只改认证、不改寻址。</td><td>原来一页把「现在不做」和「永远不做」混在一起，容易把以后要做的事判死；署名也要统一。</td><td>冉晓 + 豆包</td></tr>
+<tr><td>2026-12-02</td><td>v0.8</td><td>完成 P0 中网页端两条：R01（按类型/日期筛选与批量管理点了没反应）、R03（卡片折叠后批量管理按钮外露）。改动在 modules/life/app.js 与 core/style.css。</td><td>两条都卡日常主流程：筛选不重排等于没有筛选，折叠态留按钮会误点。</td><td>冉晓 + 豆包</td></tr>
+<tr><td>2026-12-02</td><td>v0.9</td><td>R01 补范围修正：批量管理只作用于当前列表——日期与搜索改交集，批量态自动展开分组、不按 3 条高度裁切，批量栏显示「已选 M / 列表 N 条」。</td><td>实测发现筛选后批量范围与看到的条数对不上（选今天却把昨天的也管了）。</td><td>冉晓 + 豆包</td></tr>
+<tr><td>2026-12-02</td><td>v1.0</td><td>完成 P1 中优先级分=5 的全部 9 条：R07 今日概览重做 + 每日一句挪位、R08 日期筛选框重做（新增 ui\widgets.py 的 DateField）、R09 心情页品字形 + 历史卡片、R10 两端心情词表（效价 × 唤醒九组 27 词）、R11 数据保存路径可选（relocate 迁移）、R12 报告 HTML 导出、R13 网页清空已完成确认弹窗、R14 网页「管理习惯」入口、R15 公开域名复核（域名已恢复，查分不可用转为 Token/凭证问题）。桌面 1.0.1004 / 数据版本 2.4.12，已重新打包并覆盖本机安装。</td><td>这 9 条是 P1 里同一档优先级：首页信息噪音、日期框不能输年份、心情靠表情包描述、数据路径写死、网页误删无二次确认、习惯项不可维护，外加 11.23 遗留的域名 404 需要定性。</td><td>冉晓 + 豆包</td></tr>
+<tr><td>2026-12-02</td><td>v1.1</td><td>完成 P1 中优先级分=6 的三条：R04 桌面习惯打卡新增/编辑/删除、R05 自动更新「下载→校验→静默覆盖」真机全流程、R06 两端所有报告合并成一份 HTML；桌面打包 1.0.1006 并上线，本机已覆盖安装。</td><td>这三条同一档：习惯只能在网页侧建、更新覆盖从没在本机跑过、报告散在三个出口；R05 顺带验出更新器 /DIR 传参 bug，装一次就退出码 3 不落地。</td><td>冉晓 + 豆包</td></tr>
+<tr><td>2026-12-02</td><td>v1.2</td><td>完成 R16 模型「!」浮层（心情卡右上角 + 两端导出报告页头，8 行表、模型名跳百度百科）与 R17 心情七选一（一排 7 词带 emoji + 自己写一句 ≤12 字，两端同款）；桌面打包 1.0.1007 已上线并覆盖本机安装，网页 commit 8b608c2。</td><td>27 词九宫格挑起来太慢、表情包本来不能描述状态；模型与图的对应关系原先只在 archive.html 有，心情页和导出的报告看不到。</td><td>冉晓 + 豆包</td></tr>
+<tr><td>2026-12-02</td><td>v1.3</td><td>修用户报的两个桌面端毛病：R33 窗口边缘缩放光标粘在内容区不恢复（ui\frame.py 加 60ms 光标看门狗、EDGE_GRAB 4→6）、R34 心情卡与报告页「!」浮层弹出后反复闪（ui\widgets.py 的 HelpPop 由独立 Popup 窗口改同窗口子控件 + 应用级事件过滤器，离开缓冲 120→320ms）；桌面打包 1.0.1008 已上线并覆盖本机安装，commit 446e750。</td><td>两处都不是功能缺口而是手感缺陷：光标只在 GlassShell.mouseMoveEvent 里设，鼠标一进子控件就再没人清；浮层用独立窗口，一 show 就把原窗口 hover 重置，于是 0.5s 弹、收、再弹。</td><td>冉晓 + 豆包</td></tr>
+<tr><td>2026-12-02</td><td>v1.4</td><td>补 R08 的漏项（记为 R35）：日期框上一版只改了待办页，习惯打卡、坚持历程仍是 QDateEdit，年份只能点箭头翻；两页改为同一个 DateField，双击可整串敲、单击弹日历能点年份跳转；桌面打包 1.0.1009 已上线并覆盖本机安装，commit 2937b49。</td><td>同一件小事分散在三个页面三处代码，改一处就以为改完了——验收只看待办页，没横向扫其他页的同类控件。</td><td>冉晓 + 豆包</td></tr>
+<tr><td>2026-12-02</td><td>v1.5</td><td>日历弹窗重做（R36）：弃用 QCalendarWidget 的原生皮肤，自绘 CalendarPop——浅色圆角卡片 + 轻投影，顶部「‹ 2026年12月 ›」年份在前、两侧 « » 跨年，双击顶部可整串敲年月日，日格按主题色画选中/今天/非本月；桌面 1.0.1010 已上线。</td><td>「能用」的标准一直在被往上推：先是能选日期，再是要能用键盘敲，再是要长得像自己的软件。前两轮只顾着把控件换对，没人管它长什么样，结果每次都被一眼看出「这是别人的软件」。</td><td>冉晓 + 豆包</td></tr>
+<tr><td>2026-12-02</td><td>v1.6</td><td>修 R36 带出来的报错并记为 R37：日历浮层的事件过滤器装在 QApplication 上，顶层 QWindow 的鼠标事件也会进来，一句 isAncestorOf(obj) 默认了 obj 是 QWidget，点标题栏就抛 TypeError。改成 isinstance 短路后三页 57 项全过，桌面 1.0.1011 已上线。</td><td>装到 QApplication 上的过滤器是全局视野，写的时候却按「只会收到自己子控件」来想。凡是在全局钩子里拿参数当具体类型用，都得先问一句「还可能是谁」。</td><td>冉晓 + 豆包</td></tr>
+<tr><td>2026-12-02</td><td>v1.7</td><td>补 R38：待办「清空已完成」原来点一下就删、删完不可恢复。新增 ui/confirm.py 的 ConfirmDialog（无边框 + 透明底 + 白卡圆角 + 投影，取消为默认键、清除走 Danger 红），theme.py 加 danger 色与四段 QSS，todo_page.clear_done 在动数据前先 ask 并写明条数；桌面 1.0.1012 已上线。</td><td>「删了再说」这一层以前没人挑，是因为清空按钮藏在统计行右边、平时不太会点到；一旦点了就是整批没了。网页版早就先问一句，桌面端留着这个缺口，等于同一个功能两个标准。顺手把确认卡片做成通用件，后面单条删除、习惯删除都能用同一套，不再各弹各的系统框。</td><td>冉晓 + 豆包</td></tr>
+<tr><td>2026-12-02</td><td>v1.8</td><td>补 R39：待办单条删除、习惯打卡删除接入同一张 ConfirmDialog，撤掉 habit_page 最后一处 QMessageBox；三处文案统一成「确定删除这条待办 / 这项打卡 / 这批待办吗？」，按钮统一「删除」，单条带条目内容并截到 30 字；桌面 1.0.1013 已上线。</td><td>同一个动作在不同页面长得不一样，用户会以为它们不是一回事：待办那边是白卡圆角，打卡那边弹出来是系统灰框。既然确认卡片已经做出来了，就不该只给一个入口用。另外删除按例没有 undo，默认键必须落在「取消」上。</td><td>冉晓 + 豆包</td></tr>
+<tr><td>2026-12-02</td><td>v1.9</td><td>按冉晓口径补三条线、不开新表：宗旨加 Z11（测试覆盖必测项、不带已知问题上线）、Z12（新功能在原有结构上长大，不开平行入口）；暂缓与不做加 S06–S10（自测代替验收、等投诉再改、能跑别碰、直接往原文件堆、选型甩社区）；避坑速查加 X21（说「本地试了下」就发版）、X22（同一交互每处各写一套）。</td><td>抖音一条「不同时期的程序员」段子把理想和现实并排放：前半句是要做到的，后半句是常见的偷懒。冉晓的要求是照前半句做、把后半句记成反面教材，且这些条目必须落在台账已有表里，不许新开表——表一多就没人看，等于没记。</td><td>冉晓 + 豆包</td></tr>
+<tr><td>2026-12-02</td><td>v1.10</td><td>定版本号口径：桌面版只沿 1.0.10xx 递增，未经明确要求不升 2.0、不擅自进入下一阶段；「变更日志」页接 v1.x 往后排。「使用说明」新增这一条，并把原示例里的 1.0.2003 改成 1.0.1013——那个示例本身就在暗示可以跳位。</td><td>版本号是给用户判断「这版值不值得装」用的，不是成绩单：1.0.2003 这种写法会让人以为跨了一个大阶段，实际只是又修了几个 bug。数字该反映「改了多少轮」，不是「看起来多厉害」。</td><td>冉晓 + 豆包</td></tr>
+<tr><td>2026-12-02</td><td>v1.11</td><td>台账上线公开地址：<a href="https://si00008.github.io/Novarise/apqp/" target="_blank" rel="noopener">https://si00008.github.io/Novarise/apqp/</a> ，同站三个文件（Novarise-ledger.xlsx / Novarise-proposal.md / Novarise-thinking.md）。站点 Pages 无权限控制，等于全网可下载，冉晓知情并选择先公开、后续再考虑收回。</td><td>网吧这类临时设备上要能随时翻台账，公开链接是最省事的办法；比起维护一套鉴权，先把东西放出来更要紧。留这一条是为了日后真要收回去时，知道它曾经公开过、公开了哪些内容。</td><td>冉晓 + 豆包</td></tr>
+<tr><td>2026-12-03</td><td>v1.12</td><td>LOL 双方名单这一批落两条：R40（双方 10 人同卡、我方/对方分段、自己标「我」、窗口 20 场、段位行禁用别人 ranked-stats 的 wins/losses）已完成；R41（结算后阵容残缺 + 组队关系丢失，需本局快照与组队标记）记待做，阻塞在真机验证。</td><td>组排是两队，只列队友等于只看一半；而 losses 对陌生人恒 0，照算会得出「288 胜 0 负」这种假胜率。另一半是时序问题：组队关系和完整名单只在选人那几十秒里存在，错过就只剩残缺的结算数据——与其事后猜，不如当场存一份快照。缺的数据一律画「—」，不补行、不编造。</td><td>冉晓 + 豆包</td></tr>
+<tr><td>2026-12-03</td><td>v1.13</td><td>R40 收口到 1.0.1016 并已推送（commit 40b4b4d）：补 20 场硬截断、本地累积库接线与「已收录 N 场」文案、自己行竖条加宽；R41 的组队标部分已落地（选人阶段生效），快照部分仍记待做。</td><td>这一批的边界要分清：能算准的（20 场、胜率、KDA、补刀）做实，算不准的（别人的 wins/losses）不取，拿不到的（结算阶段完整名单、组队关系）不编——先落能做的一半，另一半挂 T13 等真机。</td><td>冉晓 + 豆包</td></tr>
+<tr><td>2026-12-03</td><td>v1.14</td><td>入账 BP 席位图方案（R42）、召唤师档案与单场评分（R43）、胜负底色统一（R44），思路总表加 T14。三条均待做，等确认后再落码。</td><td>把「一堆名单卡片」拆成两层：先给一张能一眼看清对位的图，再让人点进去看单人的近 10 场。关键判断是左右与上下两条轴要分开定——左右按我方/对方，上下按蓝/红，这样不管自己在哪边都不会看反。</td><td>冉晓 + 豆包</td></tr>
+<tr><td>2026-12-03</td><td>v1.15</td><td>按冉晓给的版式图重写 R42（两列蓝左红右、身份三分、实时 BP 元素），R43 补「只有三个界面」；把这件事拆成 R45-R54 十一条实施步骤紧接其后，另立 R55（台账/报告 HTML 改多页）。T14 同步改写成动态查看器的做法。</td><td>原来的版式判断错了——我以为上下分区、蓝下红上，实际是两列并排、蓝左红右。改对之后关键点也变了：不再是「两条轴怎么摆」，而是「几十秒里怎么把变化画出来」，所以拆出快慢分层轮询这一条。</td><td>冉晓 + 豆包</td></tr>
+<tr><td>2026-12-03</td><td>v1.16</td><td>新增 R56（缺失原因六分型，含取数层改造）与 R57（LCU 探针，只跑一次不进包）；R42 备注指向 R56；思路总表加 T15。</td><td>以前所有失败都折成一句「暂无」，等于把「人家没公开」「客户端没给」「此刻不在这个阶段」「接口真坏了」压成同一个词，用户分不清该等还是该重开。分开之后预期缺失不再算故障，真故障才显眼。</td><td>冉晓 + 豆包</td></tr>
+<tr><td>2026-12-03</td><td>v1.17</td><td>拿到 LCU 官方 schema 快照（16.21.829.8620，1292 条路径）。新增 R58（快照 + BP 字段速查，已完成）；改正 R56 备注（private 用 nameVisibilityType 判，不靠名字空猜）；缩小 R57 探针范围到只补 actions；思路总表加 T16。</td><td>原来打算靠真机四阶段扫一遍去猜字段名，现在文档直接给全，只有一个 actions 是裸 object。更重要的是 nameVisibilityType 让「未公开」从猜测变成读取——这是上一轮说的关键区分落到了实处。</td><td>冉晓 + 豆包</td></tr>
+<tr><td>2026-12-03</td><td>v1.18</td><td>避坑速查加 X23（拿社区 schema 当当前版本依据）；知识清单加 K249（LCU 定义从哪拿，含全部来源与 /Help 方法）。</td><td>这次差点又栽在同一类错上：手里有一份看着挺正式的接口文档，就容易当权威用。实际它停更两个月、字段比当前版本少 7 个，而少的那 7 个正好是席位图要用的。根上的解法不是「找更好的社区」，是不依赖任何社区——客户端自己就带。</td><td>冉晓 + 豆包</td></tr>
+<tr><td>2026-12-03</td><td>v1.19</td><td>纠正 v1.18 的归类：社区 schema 站点从「避坑速查」撤出（X23 已删），改记「暂缓与不做」S11；K249 措辞对齐为暂缓。</td><td>v1.18 把「社区站停更」写成了避坑，等于判它死路。实际它没死，只是落后两个版本——等 dysolix 恢复跟进就能再用，属于有条件的暂缓，不该进「别再试」那一栏。</td><td>冉晓 + 豆包</td></tr>
+<tr><td>2026-12-03</td><td>v1.20</td><td>台账结构重构（本次只动台账，不动代码）：①变更日志口径改为只记台账改动；②5-存储方案台账并入 6-思路总表，按主题重分 10 组（存储与数据归属 / 身份认证与账号 / 跨设备与迁移 / 部署、托管与后端 / 架构与代码组织 / 前端与界面 / 产品、表达与运营 / 工具与环境 / 英雄联盟数据与 BP / 方法论与流程），重编 T01–T80；同一方案的重复条目合并 11 对（V03+S02、X20+S04、X21+S06、T05+S09、T04+S15、X23+S16、T12+S17、T03+S18、T08+S19、X01+S20、F02+S21），原编号留在「原编号」列；③2-改动清单只留已完成的桌面/网页条目（24 条），待做项另立 3-下一步行动清单（32 条，R 编号沿用）；④新开 4-准备事项（探针/抓包/字段实测/版本核对，R57–R63）；⑤表序重排为 0–9 十张表，改写 0-使用说明的「怎么追加」，补「十张表各管什么 / 编号怎么排 / 变更日志怎么写 / 暂缓和避坑怎么分」；⑥知识清单 K249 由「接口与数据来源」归入「联盟数据与接口」，该单条分类随之取消。</td><td>表越加越多、口径越写越散：存储台账和思路总表各记了一份同一批方案，改动清单里做完的和没做的混在一张表上，变更日志又在记代码。不改就会继续出现「同一件事两个号码、同一句话两处写」。</td><td>冉晓 + 豆包</td></tr>
+<tr><td>2026-12-03</td><td>v1.21</td><td>在「3-下一步行动清单」末尾新开分组「网页端欠账」11 条（R64–R74），排名公式范围从 $J$33 扩到 $J$44。R64 导出收敛成一颗按钮（找回冉晓 2026-12-01 原话：把所有报告 novarise-backup、冉星档案 html/json 合并成一份 html，「我导出的数据只有一个文件」；R06 只合了内容、入口没合）；R65 导入同步收敛；R66 全局错误兜底；R67 界面版本号；R68 archive.html 补入口；R69 公开归档页含真实原文；R70 反馈接收端；R71 窄屏实测；R72 上架前合规；R73 发布清单；R74 后端 403 与网页查分不可用。</td><td>盘点时确认一件事实：改结构前原 58 条里「端=网页」只有 6 条，网页端的问题当年就没立项进台账，不是拆分时丢的。本次把对话与每日记忆里能找回来的网页欠账一次收进一个分组，配原话与实测现状，供冉晓逐条取舍。另三条待确认已核实：①网页端已推送，本地发布仓库与远端同为 40b4b4d，线上 index.html 51275 B 且 SHA256 与仓库一致；②后端不再是 404，现为 403 网关拦截（见 R74）；③「网页数据版本跟随桌面」是我写错的条目，两端 DATA_VERSION 均为 2.4.12，已作废。</td><td>冉晓 + 豆包</td></tr>
+<tr><td>2026-12-03</td><td>v1.22</td><td>新开 0-台账清单（冉晓先建的空表、使用说明移到 10）：11 行只写表名、字母、这张表记什么，不写条数；10-使用说明 的「各表用哪个字母」同步改成新表序。</td><td>查台账先看字母：R 是三张表共用的一套，Z/S/T/X/K 各一套，v 是台账自己的版本号。条数会天天变，写进表里就过期，所以这一页只记名字与字母。</td><td>冉晓 + 豆包</td></tr>
+<tr><td>2026-12-03</td><td>v1.23</td><td>3表批次改按分数规则排（P0≥8、P1 6–7、P2 4–5、P3≤3；分数＝重要性×2−难度）：网页端欠账剩 10 条。R72 移入 5表(S12)。R64 备注改成定案的单文件 HTML 自包含方案、并在具体要求里补「勾选放在导出页」；R69 备注按「样本公开、客户本地、免口令」重写。3表新增 P 列「冲突 / 依赖说明」，真冲突 5 条（R64/R65/R68/R69/R74）标鲜红底。新增 T81 记导出格式方向。</td><td>原批次不是冉晓排的，与分数冲突（R72 六分排 P3、R68 五分排 P3）；有分数就按分数走，性质与分数冲突时看性质，所以 R72 进暂缓。冲突要看得见：红底＋单列写与谁冲突、冲突在哪，免得后做的人按老结论动手。</td><td>冉晓 + 豆包</td></tr>
+<tr><td>2026-12-03</td><td>v1.24</td><td>8-知识清单 追加 K249–K253：Windows DPAPI、non-extractable 密钥、Device Flow（设备代码流）、服务端验签与账号体系的区别、设备标识与设备指纹；K81 IndexedDB 的“现在用在哪/状态”补注为“存不可导出的私钥句柄”。其余十张表未动。</td><td>12-03 讨论导出报告的验证手段时连问这几个名词，只记名词本身，方案结论一律不进台账（冉晓要求只做方案探讨）。</td><td>冉晓 + 豆包</td></tr>
+<tr><td>2026-12-03</td><td>v1.25</td><td>6-思路总表 追加 T82「导出报告与设备验证：五手段全做」，状态「待定（未敲定）」；依据列加超链接，单击直接打开 Word 方案 v2。其余表未动。</td><td>结论要进台账，但还没敲定：先落一条待定结论，读全文靠链接，不在台账里复述整份方案。</td><td>冉晓 + 豆包</td></tr>
+<tr><td>12-04</td><td>v1.26</td><td>8-知识清单 K156–K163 的「现在用在哪/状态」改为写实状态：补 4 条路由清单、12-03 实测的 200/501/500 现场、token 透传位置（game.js 57-72、core/api.py 85）、模型轮换配置点、容器部署与休眠代价。</td><td>状态只写「在用」看不出到底怎样，换成能直接判断的写实状态；只动 F 列，不新增条目。</td><td>冉晓 + 豆包</td></tr>
+<tr><td>12-04</td><td>v1.27</td><td>0-台账清单 A2:A12 的表名改为页内跳转链接（点一下到对应表 A1）；10-使用说明 末尾追加「各表在哪儿」11 行目录，表名同样可点，右列一句话说明。只加链接与一张目录，不改原有正文。</td><td>查台账先看目录，再往下翻；能点就不用记表名。链接是页内跳转，不依赖文件位置，挪盘也不会断。</td><td>冉晓 + 豆包</td></tr>
+<tr><td>12-04</td><td>v1.28</td><td>1-宗旨 新增 Z13「凭据不外发」（账号 ID / token / 密码任何平台都不进导出文件，不可勾选、不可关闭）。6-思路总表 T82 改「已定方向」并写明 2026-12-04 修订：取消 S2 GitHub 设备授权（不做任何第三方平台授权登录），其余四个手段全部改为可选开关；新增 T83「导出物不含账号 ID 与凭据」，记字段白名单实现口径。</td><td>冉晓拍板：所有手段都可选，但凭据类是硬约束；不接受第三方平台登录。</td><td>冉晓 + 豆包</td></tr>
+<tr><td>12-04</td><td>v1.29</td><td>6-思路总表 新增 T84「验签服务分两期：现在不建，以后再加」，状态待定；T82 后续动作补一句指到 T84。</td><td>冉晓担心请求量与预算，先把 S3 整条摘下，只保留本地手段；文件里留回执位，以后加服务端不改格式。</td><td>冉晓 + 豆包</td></tr>
+<tr><td>12-04</td><td>v1.30</td><td>10-使用说明 新增「备份放哪儿」一条（第 20 行）：台账备份统一存到 0.3-归档\APQP，0.0-用户数据\APQP 只留现行文件。</td><td>冉晓新建了 0.3-归档 目录，备份与现行台账分开，日后找旧版不用在一堆文件里翻。</td><td>冉晓 + 豆包</td></tr>
+<tr><td>12-04</td><td>v1.31</td><td>立项书 v0.1→v0.2：头部配套改为三份（台账、思路整合档、方案 V6）并逐一给绝对路径；第 4 节卖点 C 增「换机收敛成一份文件」（渲染区/数据段/签名段 + 四条口径）；第 10 节阶段 3 改为一份 HTML（口令加密已否决）；第 7 节避坑加「借第三方平台登录当验证通道」；第 12 节风险加第 9 条（导出文件被改）；术语表加 4 条。</td><td>方案 V6 定稿后，立项书要能直接指过去，避免「阶段 3 还要口令加密」这类旧说法与新方案打架。</td><td>冉晓 + 豆包</td></tr>
+<tr><td>12-04</td><td>v1.32</td><td>立项书头部加在线地址。新增两个工具：0.0-用户数据\发布APQP.ps1（同步四份文件到发布仓库 apqp/、重生成 index.html、提交推送）与 APQP站点生成.py（生成页面、md 转排版版 html、docx 转网页版）。</td><td>冉晓不想每次改完都手动发文件给合伙人；固定网址 <a href="https://si00008.github.io/Novarise/apqp/" target="_blank" rel="noopener">https://si00008.github.io/Novarise/apqp/</a> 一次给出去，以后只跑一条命令。</td><td>冉晓 + 豆包</td></tr>
+<tr><td>12-04</td><td>v1.33</td><td>① 立项书 v0.2→v0.3：第 15 节「融资 / 合作」整节重写——不再写「工程时间 / 数据授权 / 合规审阅」，改成三样具体缺口：能关门办公且不被随意占用的工作室（归属权可不在冉星）、只供冉星用的服务器与局域网及配套设备（先 1 人、留 10 人扩招位）、平台侧或厂商的数据提供与支持（不止 LCU，最好进腾讯白名单），并写明钱排在这三样后面。② 文件站新增台账在线预览 Novarise-ledger.html（11 张表逐表铺开、顶部可跳转、附下载原件）。③ 首页统计扩到四份文件（大小、版本、章数、表数、字数、更新时间），全部由 发布APQP.ps1 每次发布时现算。</td><td>合伙人看文件不该靠我一遍遍发；台账只有下载等于没公开，得能直接读；统计写死就一定会和实际脱节，所以要脚本现算。</td><td>冉晓 + 豆包</td></tr>
+</tbody></table></div>
+<h2 id="s10使用说明">10-使用说明<span class="stamp">　30 条</span></h2>
+<div class="tbl"><table><thead><tr>
+<th>冉星 Novarise · 思路台账</th>
+<th></th>
+</tr></thead><tbody>
+<tr><td>这份文件是什么</td><td>把冉星的方向想清楚并留下来：宗旨对外说，思路对内记，避坑防止重走。以后有新想法、新结论，往对应表里加一行，不改旧行。</td></tr>
+<tr><td>各表用哪个字母</td><td>0 台账清单＝哪张表用哪个字母｜1 宗旨＝不变的主张｜2 改动清单＝已经做完的事｜3 下一步行动清单＝这一阶段要做的事｜4 准备事项＝探针、抓包、schema 这类开工前的备料｜5 暂缓与不做＝现在不做，必须写清什么时候重启｜6 思路总表＝按主题聚类的判断与结论（原「存储方案台账」已并进来）｜7 避坑速查＝别再试的坑｜8 知识清单＝名词解释｜9 变更日志＝只记台账本身怎么改的｜10 使用说明＝这一页。</td></tr>
+<tr><td>怎么追加</td><td>分两种走法。①随时间演化的表——2 改动清单、3 下一步行动清单、4 准备事项、9 变更日志——新条目接着最后一行往下写，不插队、不按日期回插。②按主题聚类的表——6 思路总表、7 避坑速查、8 知识清单——新条目插进对应分组（分类）的末尾，和同类放一起，不另起一段、也不加到全表末尾。两处都要写清来源（轮次、文件名、行号、日期）；旧行只允许改「状态」和「后续动作」两列。</td></tr>
+<tr><td>类型怎么选</td><td>宗旨＝不变的主张；已验证＝已经做出来并能跑的；避坑-技术＝试过但技术上不通；避坑-废弃＝做得到但主动不要；未解矛盾＝两件事同时要、注定冲突；可尝试＝评估有解但没做；远期＝没验证；方法论＝做事的方法。</td></tr>
+<tr><td>状态怎么标</td><td>已落地 / 已封堵 / 已废弃 / 未解 / 待做 / 设想 / 已执行。只改状态列，不改历史描述——历史描述是当时的判断，改了就看不出演化。</td></tr>
+<tr><td>宣传怎么用</td><td>对外只讲「宗旨」这一页的十条，不讲技术细节，不承诺「远期」页里的任何东西。</td></tr>
+<tr><td>配套文档</td><td>冉星思路整合档.md（为什么）、学方法用-清理与目录指南.md（怎么做）、查故障用-部署与排错手册.md（出事查）、写方案用-清理任务模板.txt（开工填表）。</td></tr>
+<tr><td>存储方案的完整讨论在哪</td><td>见 6-思路总表「存储与数据归属」分组：原「存储方案台账」21 条已并进来，和思路里同主题的条目放在一起（本地存储、加密、多副本、云存储、基站与 MEC）。同一方案出现过相反评价的，两边原文都留在同一格里并标明「当时的判断 / 技术判断 / 结论」——这一格是唯一允许自相矛盾的地方，因为评价确实相反过，抹平就看不出判断是怎么变的。</td></tr>
+<tr><td>名词看不懂去哪查</td><td>见「知识清单」：249 条，每条一句话说清是什么、当时为什么问、现在落在哪。查不到就先补一行，别再靠回忆。</td></tr>
+<tr><td>编号怎么排</td><td>R 编号是行动项，2 改动清单、3 下一步行动清单、4 准备事项三张表共用、全局唯一、不重编——所以改动清单里的号码会跳号，缺的那些就在另外两张表里。6 思路总表用 T01–T80，按分组顺序连续编号，分组一调整就整体重排、同时改掉别处的引用；每行「原编号」列记着旧码（如 V03、S02），随时能查回来。9 变更日志里 2026-12-03 以前的引用仍按当时的旧码写，要对照就查这一列。</td></tr>
+<tr><td>改动清单是什么</td><td>2-改动清单只记已经做完的事，只记桌面端、网页端两个端（两边都改的写「两端」）。还没做的不在这张表，在 3-下一步行动清单；探针、抓包、schema 快照这类开工前的备料在 4-准备事项。做完一项就把整行从 3 挪到 2、改状态并写版本号，编号不动。</td></tr>
+<tr><td>优先级怎么算</td><td>优先级分 = 重要性×2 − 难度，两项都按 1–5 打分。重要性 5＝不做就没法用或有数据风险，3＝明显影响体验，1＝可忽略；难度 1＝改一处文案或常量，3＝单个页面重构，5＝新模块或新依赖。分数越高越先做，同分看「排名」列。这套算法用在 3-下一步行动清单上，4-准备事项不打分。</td></tr>
+<tr><td>变更日志怎么写</td><td>只记台账本身改了什么：加表、并表、重编号、改口径。代码、文件、安装包的改动记在「更新日志-桌面版.md」和 2-改动清单，不写在这一页。2026-12-03 之前的条目里带着当时的代码改动叙述，属历史留档，不回改。</td></tr>
+<tr><td>状态怎么标</td><td>只改「状态」列：待做 / 进行中 / 已完成 / 搁置。改成已完成时在备注写版本号（如 1.0.1013）；填搁置必须写原因，否则三个月后没人知道为什么停。</td></tr>
+<tr><td>署名怎么写</td><td>冉星项目里作者署「冉晓」、助手署「豆包」，不用「作者 / 助手」。宗旨、思路里第三人称提到「作者」的句子属于描述，保留原样。</td></tr>
+<tr><td>版本号怎么排</td><td>桌面版只沿 1.0.10xx 一路递增（1.0.1013 → 1.0.1014 → …），未经冉晓明确要求不升 2.0、不擅自进入下一阶段；「变更日志」页同理接 v1.10，不跳 v2.0。网页版 2.x 是另一条线，不受此限。</td></tr>
+<tr><td>暂缓和避坑怎么分</td><td>暂缓＝这件事本身对，只是现阶段有别的事更优先，写清「什么条件下重启」；避坑＝这条路上试过、死了、别再回头。两件事不许混放——2026-12-03 把社区 schema 站点先记成避坑、随即改回暂缓（S11），就是这个界限。</td></tr>
+<tr><td>备份放哪儿</td><td>台账每次改动前的备份统一放 0.3-归档\APQP（E:\leisure\agent\Novarise\0.3-归档\APQP），命名「冉星宗旨与决策台账_备份_日期_这一版改了什么.xlsx」；0.0-用户数据\APQP 里只放现行台账、立项书与思路整合档，不再留备份。2026-12-04 冉晓定。</td></tr>
+<tr><td>各表在哪儿（点表名跳过去）</td><td>一句话说明；表名是链接，点一下就到那一页的顶部</td></tr>
+<tr><td>0-台账清单</td><td>就是这一页：查哪张表、用哪个字母</td></tr>
+<tr><td>1-宗旨</td><td>不变的主张：为谁做、做什么、明确不做什么</td></tr>
+<tr><td>2-改动清单</td><td>已经做完、能跑起来的事，只记桌面端与网页端</td></tr>
+<tr><td>3-下一步行动清单</td><td>这一阶段要做的事，与 2、4 两张表共用 R 号</td></tr>
+<tr><td>4-准备事项</td><td>开工前的备料：探针、抓包、schema 快照、真机核对</td></tr>
+<tr><td>5-暂缓与不做</td><td>现在不做的事，暂缓要写清什么条件下重启</td></tr>
+<tr><td>6-思路总表</td><td>按主题聚类的判断与结论，一行一个方向</td></tr>
+<tr><td>7-避坑速查</td><td>试过、确认走不通、别再回头的事</td></tr>
+<tr><td>8-知识清单</td><td>名词与技术：一句话是什么、当时问什么、现在用在哪</td></tr>
+<tr><td>9-变更日志</td><td>台账自己怎么改的，按版本号往下记</td></tr>
+<tr><td>10-使用说明</td><td>这一页：这本台账怎么用</td></tr>
+</tbody></table></div>
+</div></body></html>
