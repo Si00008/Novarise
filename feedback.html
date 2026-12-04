@@ -53,6 +53,18 @@
   .foot{margin-top:26px;padding-top:14px;border-top:1px solid var(--line);font-size:12px;
         color:var(--dim);display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;}
   .foot a{color:var(--primary);text-decoration:none;}
+
+  /* 联系方式 */
+  .contact{margin-top:16px;}
+  .contact h3{font-size:14px;margin:0 0 4px;font-weight:600;}
+  .contact .ctip{font-size:12px;color:var(--dim);margin:0 0 12px;}
+  .crow{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line);}
+  .crow .ck{font-size:13px;color:var(--dim);width:38px;flex:0 0 auto;}
+  .crow .cv{flex:1;font-size:15px;font-weight:600;letter-spacing:.3px;user-select:all;
+             font-family:ui-monospace,SFMono-Regular,Consolas,monospace;}
+  .mini{flex:0 0 auto;font-size:12px;padding:5px 10px;border-radius:7px;cursor:pointer;
+        border:1px solid var(--line);background:var(--bg);color:var(--dim);font-family:inherit;}
+  .mini:hover{border-color:var(--primary);color:var(--primary);}
 </style>
 </head>
 <body>
@@ -124,6 +136,21 @@
     </div>
   </div>
 
+  <div class="card contact">
+    <h3>冉星联系方式</h3>
+    <p class="ctip">上面「复制内容」拿到的那段，直接发到这里就行。</p>
+    <div class="crow">
+      <span class="ck">QQ</span>
+      <span class="cv" id="qqNum">2446473196</span>
+      <button class="mini" type="button" data-copy="2446473196">复制</button>
+    </div>
+    <div class="crow">
+      <span class="ck">微信</span>
+      <span class="cv" id="wxNum">wivogla</span>
+      <button class="mini" type="button" data-copy="wivogla">复制</button>
+    </div>
+  </div>
+
   <div class="foot">
     <span>冉星 Novarise · 反馈</span>
     <a href="./">返回首页</a>
@@ -191,6 +218,24 @@
             + '?title=' + encodeURIComponent('【反馈】' + head)
             + '&body=' + encodeURIComponent(text);
     window.open(url, '_blank', 'noopener');
+  });
+
+  // 联系方式一键复制（微信内置浏览器里 clipboard 可能不可用，退回 execCommand）
+  Array.prototype.forEach.call(document.querySelectorAll('.mini'), function (b) {
+    b.addEventListener('click', function () {
+      var v = b.getAttribute('data-copy') || '';
+      var old = b.textContent;
+      var done = function () {
+        b.textContent = '已复制';
+        setTimeout(function () { b.textContent = old; }, 1400);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(v).then(done, function () { fallbackCopy(v); done(); });
+      } else {
+        fallbackCopy(v);
+        done();
+      }
+    });
   });
 })();
 </script>
