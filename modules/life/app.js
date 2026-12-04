@@ -2037,177 +2037,157 @@ function saveNote() {
 }
 
 /* ============================================
-   坚持历程（时间机器）
-   - 顶部日期选择器选择任意历史日期
-   - 下方显示该日期的待办/打卡/心情详情，可直接编辑
+   坚持历程（周视图）
+   一周从周一起算；journeyDate 存「要看的这一周里的任意一天」，默认今天。
+   - 三个数：打卡达标天数 / 待办结掉 / 心情记录天数
+   - 打卡七格：这一天只要有任一习惯到量就算达标，断的那天留空洞，未来的格子留浅底
+   - 心情七条：颜色表效价（好/中/差），高度表唤醒（高/中/低）
+   只读。历史某天的增删改仍走待办 / 习惯 / 心情三张主卡，
+   心理学模型的名字不上卡面，统一由「!」浮层承载（台账 R83 待做）。
    ============================================ */
+const WD_CN = ['一','二','三','四','五','六','日'];
+// 效价 → 颜色；唤醒 → 条高百分比（心情条区 42px）
+const JV_VALENCE_COLOR = { '好': '#A8D5BA', '中': '#9FBFD8', '差': '#F2A0A0' };
+const JV_AROUSAL_HEIGHT = { '高': 88, '中': 66, '低': 44 };
+let journeyStats = null;   // 卡片折叠时的概览数字复用，避免再算一遍
+
+function isoOfDate(d) {
+  const p = n => (n < 10 ? '0' + n : '' + n);
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
+function isoAddDays(iso, n) {
+  const d = new Date(iso + 'T00:00:00');
+  d.setDate(d.getDate() + n);
+  return isoOfDate(d);
+}
+function weekStartOf(iso) {           // 回到那一周的周一
+  const d = new Date(iso + 'T00:00:00');
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return isoOfDate(d);
+}
+function mdOf(iso) { const p = iso.split('-'); return p[1] + '-' + p[2]; }
+// 某个习惯在某天的次数：当天就是实时值，历史读打卡日志
+function habitCountOn(c, day) {
+  if (c.countDate === day) return c.count;
+  const log = data.checkinLog && data.checkinLog[day];
+  if (log && typeof log[c.id] === 'number') return log[c.id];
+  return 0;
+}
+function moodEntryOf(day) {
+  const m = data.mood && data.mood[day];
+  return (m && (m.word || m.emoji)) ? m : null;
+}
+
 function renderJourney() {
   if (!journeyDate) journeyDate = todayStr();
   const dateInput = document.getElementById('journeyDate');
-  if (dateInput.value !== journeyDate) dateInput.value = journeyDate;
+  if (dateInput && dateInput.value !== journeyDate) dateInput.value = journeyDate;
 
-  const date = journeyDate;
-  const isToday = date === todayStr();
-  const label = isToday ? '今天' : formatDateCN(date);
+  const today = todayStr();
+  const thisWeek = weekStartOf(today);
+  const weekStart = weekStartOf(journeyDate);
+  const weekEnd = isoAddDays(weekStart, 6);
 
-  // --- 汇总标签 ---
-  const todos = data.todos.filter(t => t.date === date);
-  const td = todos.filter(t => t.done).length;
-  // 打卡：当天 countDate === date 的项
-  const dayCheckins = data.checkins.filter(c => c.countDate === date);
-  const totalCups = dayCheckins.reduce((s,c) => s + c.count, 0);
-  const doneCheckins = dayCheckins.filter(c => c.count >= c.target).length;
-  const mood = data.mood[date];
-
-  const summaryEl = document.getElementById('journeySummary');
-  const stats = [];
-  if (todos.length > 0) stats.push(`<span class="journey-stat ${td===todos.length?'highlight':''}">📋 待办 ${td}/${todos.length}</span>`);
-  if (dayCheckins.length > 0) stats.push(`<span class="journey-stat">✅ 达标 ${doneCheckins}/${dayCheckins.length} 项</span>`);
-  if (totalCups > 0) stats.push(`<span class="journey-stat">💧 累计 ${totalCups} 次</span>`);
-  if (mood) stats.push(`<span class="journey-stat highlight">${moodWordOf(mood) || mood.emoji}</span>`);
-  summaryEl.innerHTML = stats.length > 0
-    ? `<span style="font-size:12px;color:var(--text-secondary);margin-right:6px">${label}：</span>` + stats.join('')
-    : `<span class="journey-detail-empty">${label} 还没有任何记录</span>`;
-
-  // --- 详情编辑区 ---
-  const detailEl = document.getElementById('journeyDetail');
-  let html = '';
-
-  // 1) 待办
-  html += `<div class="journey-detail-section">
-    <div class="journey-detail-title">📋 待办（${todos.length}）</div>`;
-  if (todos.length === 0) {
-    html += `<div class="journey-detail-empty">这一天没有待办</div>`;
-  } else {
-    html += todos.map(t => `
-      <div class="journey-detail-item">
-        <div class="todo-checkbox ${t.done?'checked':''}" data-journey-todo="${t.id}"></div>
-        <span class="todo-text ${t.done?'done':''}">${escapeHtml(t.text)}</span>
-        <span style="font-size:10px;color:var(--text-secondary)">${escapeHtml(t.type)}</span>
-      </div>`).join('');
+  // 右上角：本周写「今天」，别的周写截止日
+  const rangeEl = document.getElementById('journeyRange');
+  if (rangeEl) {
+    rangeEl.textContent = (weekStart === thisWeek)
+      ? '本周 · ' + mdOf(weekStart) + ' → 今天'
+      : mdOf(weekStart) + ' → ' + mdOf(weekEnd);
   }
-  html += `</div>`;
+  // 本周 / 上周 高亮：看的是更早的周就两个都不亮
+  document.querySelectorAll('#journeyWeekTabs .jv-tab').forEach(el => {
+    el.classList.toggle('on', weekStart === isoAddDays(thisWeek, -7 * Number(el.dataset.journeyWeek)));
+  });
 
-  // 2) 打卡
-  html += `<div class="journey-detail-section">
-    <div class="journey-detail-title">✅ 打卡（${data.checkins.length}）</div>`;
-  if (data.checkins.length === 0) {
-    html += `<div class="journey-detail-empty">没有打卡项</div>`;
-  } else {
-    html += data.checkins.map(c => {
-      // 历史日期的 count：如果 countDate === date 用真实值，否则显示 0
-      const cnt = (c.countDate === date) ? c.count : 0;
-      return `<div class="journey-detail-item">
-        <span>${c.emoji}</span>
-        <span style="flex:1">${escapeHtml(c.name)}</span>
-        <span style="font-size:12px;color:var(--text-secondary)">${cnt}/${c.target}</span>
-        <span class="checkin-mini-controls">
-          <button class="btn btn-ghost" data-journey-check-minus="${c.id}" data-date="${date}">-</button>
-          <button class="btn" data-journey-check-add="${c.id}" data-date="${date}">+</button>
-        </span>
-      </div>`;
+  const rows = [];
+  for (let i = 0; i < 7; i++) {
+    const d = isoAddDays(weekStart, i);
+    const future = d > today;
+    const ts = (data.todos || []).filter(t => t.date === d);
+    const hit = future ? 0 : (data.checkins || []).filter(c => habitCountOn(c, d) >= c.target).length;
+    rows.push({
+      date: d, future, wd: i, hit,
+      ok: hit > 0,
+      mood: future ? null : moodEntryOf(d),
+      todoT: ts.length, todoD: ts.filter(t => t.done).length,
+    });
+  }
+  const passed = rows.filter(r => !r.future);            // 已过的日子才进分母
+  const okDays = passed.filter(r => r.ok).length;
+  const moodDays = passed.filter(r => r.mood).length;
+  const todoT = rows.reduce((s, r) => s + r.todoT, 0);
+  const todoD = rows.reduce((s, r) => s + r.todoD, 0);
+  journeyStats = { okDays, passed: passed.length };
+
+  const kpi = document.getElementById('journeyKpis');
+  if (kpi) {
+    const dash = '—';
+    kpi.innerHTML =
+      '<div><b>' + (passed.length ? okDays + '/' + passed.length : dash) + '</b><span>打卡达标</span></div>' +
+      '<div><b>' + (todoT ? todoD + '/' + todoT : dash) + '</b><span>待办结掉</span></div>' +
+      '<div><b>' + (passed.length ? moodDays + '/' + passed.length : dash) + '</b><span>心情记录</span></div>';
+  }
+
+  // 打卡七格：达标填色 / 断了留虚线空洞 / 未来留浅底
+  const cells = document.getElementById('journeyCells');
+  if (cells) {
+    cells.innerHTML = rows.map(r => {
+      if (r.future) return '<i></i>';
+      const cls = (r.ok ? 'ok' : 'gap') + (r.date === today ? ' today' : '');
+      return '<i class="' + cls + '"></i>';
     }).join('');
   }
-  html += `</div>`;
 
-  // 3) 心情
-  const m = data.mood[date] || { emoji:'', note:'' };
-  html += `<div class="journey-detail-section">
-    <div class="journey-detail-title">💭 心情</div>
-    <div class="journey-mood-editor">`;
-  ['😄','🙂','😐','😔','😢'].forEach(e => {
-    html += `<span class="mood-emoji ${m.emoji===e?'selected':''}" data-journey-mood="${e}" data-date="${date}">${e}</span>`;
-  });
-  html += `<textarea data-journey-mood-note="${date}" rows="2" placeholder="写点什么...">${escapeHtml(m.note||'')}</textarea>`;
-  html += `</div></div>`;
-
-  detailEl.innerHTML = html;
-}
-
-// 在"时间机器"里修改待办完成状态
-function journeyToggleTodo(id) {
-  const t = data.todos.find(x => String(x.id) === String(id));
-  if (!t) return;
-  t.done = !t.done;
-  saveData();
-  renderTodos();        // 同步主待办列表
-  renderCheckins();     // 【修改点】实时刷新打卡卡片
-  renderMoodCalendar(); // 【修改点】实时刷新日历圆点
-  renderJourney();      // 同步历程自身
-}
-
-// 在"时间机器"里给某天的打卡项 +1/-1
-// 注意：历史日期的 count 存在 checkin.count，但 countDate 记录是哪天
-function journeyCheckAdd(id, date) {
-  const item = data.checkins.find(x => String(x.id) === String(id));
-  if (!item) return;
-  // 如果当前 countDate 不是目标日期，先把 count 重置为该日期的值
-  if (item.countDate !== date) {
-    item.count = 0;
-    item.countDate = date;
+  // 星期标注：只有正在看本周时，才把今天那一列加粗
+  const daysEl = document.getElementById('journeyDays');
+  if (daysEl) {
+    const todayWd = (weekStart === thisWeek)
+      ? (new Date(today + 'T00:00:00').getDay() + 6) % 7 : -1;
+    daysEl.innerHTML = WD_CN.map((w, i) =>
+      '<span class="' + (i === todayWd ? 'on' : '') + '">' + w + '</span>').join('');
   }
-  item.count++;
-  // 如果达到目标且 lastDate 不是今天，更新 streak（仅限目标日期=今天时）
-  if (date === todayStr()) {
-    const oldCount = item.count - 1;
-    checkStreakOnCount(item, oldCount, item.count);
-  }
-  // 【11.24 新增】时间机器里的编辑也记进打卡日志，与主面板历史回看保持一致
-  recordCheckinLog(item.id, date, item.count);
-  saveData();
-  // 【修改点】实时刷新：同步日历圆点
-  renderTodos(); renderCheckins(); renderMoodCalendar(); renderJourney();
-}
-function journeyCheckMinus(id, date) {
-  const item = data.checkins.find(x => String(x.id) === String(id));
-  if (!item) return;
-  if (item.countDate !== date) {
-    item.count = 0; item.countDate = date;
-  }
-  if (item.count <= 0) return;
-  item.count--;
-  if (date === todayStr()) {
-    const oldCount = item.count + 1;
-    checkStreakOnCount(item, oldCount, item.count);
-  }
-  // 【11.24 新增】时间机器里的编辑也记进打卡日志
-  recordCheckinLog(item.id, date, item.count);
-  saveData();
-  // 【修改点】实时刷新
-  renderTodos(); renderCheckins(); renderMoodCalendar(); renderJourney();
-}
 
-// 在"时间机器"里选心情
-// 【2026.12.02 改】这里选的是表情，得把 word 清掉：否则心情页仍显示上一次的词，
-// 同一天出现「词是旧的、表情是新的」两套说法
-function journeySelectMood(emoji, date) {
-  const entry = data.mood[date] || { emoji, note:'' };
-  entry.emoji = emoji;
-  entry.word = '';
-  entry.valence = '';
-  entry.arousal = '';
-  entry.intensity = 0;
-  data.mood[date] = entry;
-  saveData();
-  renderMoodCalendar();
-  renderTodos(); // 【修改点】实时刷新待办
-  renderCheckins(); // 【修改点】实时刷新打卡卡片
-  renderJourney();
-}
-function journeySaveMoodNote(date, note) {
-  if (!data.mood[date]) {
-    if (!note.trim()) return;
-    data.mood[date] = { emoji:'🙂', note };
-  } else {
-    data.mood[date].note = note;
+  // 心情七条：颜色看效价，高度看唤醒；没记的那天留短条
+  const moodEl = document.getElementById('journeyMoodBars');
+  if (moodEl) {
+    moodEl.innerHTML = rows.map(r => {
+      if (r.future || !r.mood) return '<i></i>';
+      const word = moodWordOf(r.mood);
+      const info = moodInfoOfWord(word);
+      const color = JV_VALENCE_COLOR[info ? info.valence : '中'] || JV_VALENCE_COLOR['中'];
+      const h = JV_AROUSAL_HEIGHT[info ? info.arousal : '中'] || JV_AROUSAL_HEIGHT['中'];
+      const tip = word || r.mood.emoji || '';
+      return '<i style="height:' + h + '%;background:' + color + '" title="' + escapeHtml(tip) + '"></i>';
+    }).join('');
   }
-  saveData();
-  renderMoodCalendar();
-  renderTodos(); // 【修改点】实时刷新待办
-  renderCheckins(); // 【修改点】实时刷新打卡卡片
-  renderJourney();
-}
 
+  // 本周结论：先看有没有断，再看断在哪天、后面接回几天
+  const sayEl = document.getElementById('journeyLine');
+  if (sayEl) {
+    let say = '', muted = false;
+    if (!passed.length) {
+      say = '这一周还没开始'; muted = true;
+    } else if (!okDays && moodDays === 0) {
+      say = '这一周还没有记录'; muted = true;
+    } else {
+      const gaps = passed.filter(r => !r.ok);
+      if (!gaps.length) {
+        say = '这 ' + passed.length + ' 天每天都达标了';
+      } else {
+        const g = gaps[0];
+        let run = 0;
+        for (const r of passed.filter(x => x.date > g.date)) { if (!r.ok) break; run++; }
+        say = run > 0
+          ? '打卡断在周' + WD_CN[g.wd] + '，后面 ' + run + ' 天接上了'
+          : '打卡断在周' + WD_CN[g.wd];
+        if (moodDays === 0) say += '，这周还没记心情';
+      }
+    }
+    sayEl.textContent = say;
+    sayEl.classList.toggle('muted', muted);
+  }
+}
 /* ============================================
    模块显隐
    ============================================ */
@@ -2241,6 +2221,10 @@ function getCardOverviewData(card) {
   if (card.id === 'card-mood') {
     const m = data.mood[todayStr()];
     return m ? (moodWordOf(m) || m.emoji || '—') : '—';
+  }
+  // 【2026.12.05 新增】坚持历程折叠后显示本周打卡达标天数
+  if (card.id === 'card-journey' && journeyStats) {
+    return journeyStats.passed ? `${journeyStats.okDays}/${journeyStats.passed}` : '—';
   }
   return null;
 }
@@ -2682,29 +2666,21 @@ function bindEvents() {
   document.getElementById('importFile').addEventListener('change', importData);
   document.getElementById('resetBtn').addEventListener('click', resetData);
 
-  // 坚持历程日期选择
+  // 坚持历程日期选择：选哪一天，就看那一天所在的那一周
   document.getElementById('journeyDate').addEventListener('change', e => {
     journeyDate = e.target.value || todayStr();
     renderJourney();
   });
 
-  // 坚持历程详情区的事件委托
-  document.getElementById('journeyDetail').addEventListener('click', e => {
-    const todoCk = e.target.closest('[data-journey-todo]');
-    if (todoCk) { journeyToggleTodo(todoCk.dataset.journeyTodo); return; }
-    const addBtn = e.target.closest('[data-journey-check-add]');
-    if (addBtn) { journeyCheckAdd(addBtn.dataset.journeyCheckAdd, addBtn.dataset.date); return; }
-    const minusBtn = e.target.closest('[data-journey-check-minus]');
-    if (minusBtn) { journeyCheckMinus(minusBtn.dataset.journeyCheckMinus, minusBtn.dataset.date); return; }
-    const moodBtn = e.target.closest('[data-journey-mood]');
-    if (moodBtn) { journeySelectMood(moodBtn.dataset.journeyMood, moodBtn.dataset.date); return; }
+  // 【2026.12.05 改】坚持历程改成周视图，卡内不再有可编辑明细，
+  // 原 journeyDetail 的点击/输入委托整块删除；这里只留本周/上周切换。
+  const weekTabs = document.getElementById('journeyWeekTabs');
+  if (weekTabs) weekTabs.addEventListener('click', e => {
+    const btn = e.target.closest('[data-journey-week]');
+    if (!btn) return;
+    journeyDate = isoAddDays(weekStartOf(todayStr()), -7 * Number(btn.dataset.journeyWeek));
+    renderJourney();
   });
-  // 心情笔记输入
-  document.getElementById('journeyDetail').addEventListener('input', debounce(e => {
-    if (e.target.matches('[data-journey-mood-note]')) {
-      journeySaveMoodNote(e.target.dataset.journeyMoodNote, e.target.value);
-    }
-  }, 500));
 
   // 【修改点】AI 输入框高度自适应
   // 说明：现在 index.html 里的 #aiChatInput 还是单行 <input type="text">，

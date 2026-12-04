@@ -511,7 +511,7 @@ body {
 [data-theme="dark"] #card-todo .note-area { background: rgba(var(--primary-rgb), 0.12); }
 [data-theme="dark"] #card-todo .note-area:focus { background: rgba(var(--primary-rgb), 0.17); }
 
-/* ========== 坚持历程（时间机器） ========== */
+/* ========== 坚持历程（周视图） ========== */
 .journey-date-row {
   display: flex; align-items: center; gap: 8px; margin-bottom: 14px; flex-wrap: wrap;
 }
@@ -521,41 +521,59 @@ body {
   font-size: 13px; background: var(--bg); color: var(--text); outline: none; color-scheme: light;
 }
 [data-theme="dark"] .journey-date-row input[type="date"] { color-scheme: dark; }
-.journey-summary {
-  display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px;
+
+/* 卡右上角的本周日期范围 */
+.jv-range { font-size: 11px; color: var(--text-secondary); white-space: nowrap; }
+
+/* 本周 / 上周切换 */
+.jv-tabs {
+  margin-left: auto; display: flex; background: var(--primary-light);
+  border-radius: 9px; padding: 2px;
 }
-.journey-summary .journey-stat { font-size: 12px; padding: 4px 10px; }
-.journey-detail-section {
-  border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-bottom: 12px;
+.jv-tab {
+  font-size: 12px; padding: 5px 12px; border-radius: 7px; border: none;
+  background: transparent; color: var(--text-secondary); cursor: pointer;
+  font-family: inherit; transition: all 0.18s;
 }
-.journey-detail-title {
-  font-size: 13px; font-weight: 600; margin-bottom: 8px;
-  display: flex; align-items: center; gap: 6px;
+.jv-tab.on {
+  background: var(--card-bg); color: var(--text); font-weight: 600;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.08);
 }
-.journey-detail-empty { font-size: 12px; color: var(--text-secondary); padding: 8px 0; }
-.journey-detail-item {
-  display: flex; align-items: center; gap: 8px; padding: 6px 0;
-  font-size: 13px; border-bottom: 1px solid var(--border);
+
+/* 三个数：打卡达标天数 / 待办结掉 / 心情记录天数 */
+.jv-kpi { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+.jv-kpi > div { background: var(--bg); border-radius: 11px; padding: 12px 6px; text-align: center; }
+.jv-kpi b { display: block; font-size: 19px; line-height: 1.25; color: var(--text); font-weight: 600; }
+.jv-kpi span { font-size: 11px; color: var(--text-secondary); }
+
+/* 打卡七格：一格一天，达标填色、断了留空洞、没到的留浅底 */
+.jv-cells { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.jv-cells i {
+  height: 32px; border-radius: 8px; background: #EEF2F7; display: block; position: relative;
 }
-.journey-detail-item:last-child { border-bottom: none; }
-.journey-detail-item .todo-checkbox { width: 20px; height: 20px; }
-.journey-detail-item .checkin-mini-controls {
-  margin-left: auto; display: flex; gap: 4px; align-items: center;
+.jv-cells i.ok { background: var(--primary); opacity: 0.85; }
+.jv-cells i.today { outline: 2px solid var(--primary); outline-offset: 1px; }
+.jv-cells i.gap::after {
+  content: ""; position: absolute; inset: 11px 0; border-bottom: 1px dashed var(--border);
 }
-.journey-detail-item .checkin-mini-controls .btn {
-  min-height: 28px; padding: 2px 10px; font-size: 12px;
-}
-.journey-mood-editor {
-  display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 6px;
-}
-.journey-mood-editor .mood-emoji {
-  font-size: 22px; min-width: 36px; min-height: 36px; padding: 4px;
-}
-.journey-mood-editor textarea {
-  flex: 1; min-width: 150px; border: 1px solid var(--border); border-radius: 8px;
-  padding: 8px; font-size: 12px; background: var(--bg); color: var(--text);
-  outline: none; resize: vertical; font-family: inherit;
-}
+
+/* 星期标注：夹在两排图中间，同时给上下两排定列 */
+.jv-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin: 6px 0 9px; }
+.jv-days span { font-size: 10px; color: var(--text-secondary); text-align: center; }
+.jv-days span.on { color: var(--text); font-weight: 600; }
+
+/* 心情七条：颜色=效价（好绿/中蓝/差红），高度=唤醒（高/中/低） */
+.jv-mood { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; align-items: end; height: 48px; }
+.jv-mood i { display: block; border-radius: 7px 7px 3px 3px; background: #EEF2F7; height: 8px; }
+
+/* 本周结论一句话 */
+.jv-say { font-size: 13px; color: var(--text); line-height: 1.5; margin-top: 14px; }
+.jv-say.muted { color: var(--text-secondary); }
+
+/* 深色主题：格子与心情条的浅底换成主题色低透明度 */
+[data-theme="dark"] .jv-cells i,
+[data-theme="dark"] .jv-mood i { background: rgba(var(--primary-rgb), 0.14); }
+[data-theme="dark"] .jv-kpi > div { background: rgba(var(--primary-rgb), 0.10); }
 
 /* 空状态 */
 .empty-state { text-align: center; padding: 24px 0; color: var(--text-secondary); font-size: 13px; }

@@ -322,30 +322,39 @@
       </div>
     </section>
 
-    <!-- 坚持历程（时间机器）
-         【本轮重构】从整行(col-full)上移到待办/心情/习惯之后的第 4 格，去掉 col-full，
-         让桌面 2 列布局变成 todo|mood / checkin|journey 上下对齐，不再留右下空缺 -->
+    <!-- 坚持历程（周视图）
+         【2026.12.05 重构】原来是「选一天 → 当天待办/打卡/心情三张可编辑明细」，
+         现在改成一周的复盘条：顶部日期条 + 本周/上周切换，中间三个数，
+         下面打卡七格（断一天留空洞）与心情七条（颜色=效价、高度=唤醒），
+         最后一句本周结论。只读，历史某天的改动仍走上面三张主卡。
+         心理学模型的名字一律不上卡面，统一由「!」浮层承载（台账待办 R83）。 -->
     <section class="card" id="card-journey">
       <div class="card-title">
         <span class="card-title-left"><span class="icon">🌟</span>坚持历程</span>
-        <span class="card-title-right" style="font-size:11px;color:var(--text-secondary)">时间机器</span>
+        <span class="card-title-right"><span class="jv-range" id="journeyRange">本周</span></span>
       </div>
       <div class="card-body">
-        <!-- 日期选择器 -->
         <div class="journey-date-row">
-          <label style="font-size:13px;color:var(--text-secondary)">选择日期：</label>
           <!-- 【2026.11.27 改】与待办同一套自定义日期控件，原生框只做数据源（core/datepicker.js） -->
           <div class="date-picker">
-            <input type="date" id="journeyDate" class="date-picker-native" title="切换坚持历程查看的日期">
+            <input type="date" id="journeyDate" class="date-picker-native" title="切换坚持历程查看的周">
             <button type="button" class="date-picker-display" id="journeyDateDisplay" aria-haspopup="dialog">
               <span id="journeyDateText">选择日期</span><span class="date-picker-icon">▾</span>
             </button>
           </div>
+          <div class="jv-tabs" id="journeyWeekTabs">
+            <button type="button" class="jv-tab on" data-journey-week="0">本周</button>
+            <button type="button" class="jv-tab" data-journey-week="1">上周</button>
+          </div>
         </div>
-        <!-- 当日汇总标签 -->
-        <div class="journey-summary" id="journeySummary"></div>
-        <!-- 当日详情（可编辑） -->
-        <div id="journeyDetail"></div>
+
+        <div class="jv-kpi" id="journeyKpis"></div>
+
+        <div class="jv-cells" id="journeyCells"></div>
+        <div class="jv-days" id="journeyDays"></div>
+        <div class="jv-mood" id="journeyMoodBars"></div>
+
+        <div class="jv-say" id="journeyLine"></div>
       </div>
     </section>
 
