@@ -1,121 +1,13 @@
 <!DOCTYPE html>
-<html lang="zh-CN"><head><meta charset="UTF-8">
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
 <title>冉星 Novarise · 思路整合档</title>
-<style>
-  :root{--primary:#6CB4EE;--bg:#F5F7FA;--card:#FFFFFF;--text:#2D3436;--dim:#6B7280;--line:#E3E8EF;}
-  @media (prefers-color-scheme: dark){:root{--primary:#5A9FD4;--bg:#1A1D23;--card:#232830;--text:#E4E7EB;--dim:#9BA3AE;--line:#2F3640;}}
-  *{box-sizing:border-box;}
-  body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75;}
-  .wrap{max-width:900px;margin:0 auto;padding:40px 20px 64px;}
-  .bar{font-size:12px;color:var(--dim);margin-bottom:26px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;}
-  .bar a{color:var(--primary);text-decoration:none;}
-  h1{font-size:22px;margin:0 0 18px;} h2{font-size:17px;margin:34px 0 12px;} h3{font-size:15px;margin:26px 0 10px;}
-  p{margin:0 0 14px;font-size:14.5px;}
-  ul,ol{margin:0 0 16px;padding-left:22px;font-size:14.5px;} li{margin:6px 0;}
-  hr{border:0;border-top:1px solid var(--line);margin:28px 0;}
-  .quote{background:var(--card);border-left:3px solid var(--primary);border-radius:8px;padding:12px 16px;margin:0 0 18px;font-size:13px;color:var(--dim);}
-  .quote p{margin:0 0 6px;font-size:13px;} .q-item{margin:4px 0;}
-  .tbl{overflow-x:auto;margin:0 0 20px;}
-  table{width:100%;border-collapse:collapse;font-size:13px;background:var(--card);}
-  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top;}
-  th{font-size:12px;color:var(--dim);font-weight:600;white-space:nowrap;}
-  code{font-size:12px;background:var(--bg);padding:1px 5px;border-radius:4px;}
-  .nav{position:sticky;top:0;background:var(--bg);padding:8px 0 10px;border-bottom:1px solid var(--line);margin-bottom:18px;
-       display:flex;flex-wrap:wrap;gap:6px;z-index:5;}
-  .nav a{font-size:12px;text-decoration:none;color:var(--dim);border:1px solid var(--line);border-radius:999px;padding:3px 10px;background:var(--card);}
-  .nav a:hover{color:var(--primary);border-color:var(--primary);}
-  .stamp{font-size:12px;color:var(--dim);margin:0 0 18px;}
-</style></head><body><div class="wrap">
-<div class="bar"><span>冉星 Novarise · 2026-12-04 22:09</span><a href="../">← 返回文件列表</a></div>
-<h1>冉星 Novarise · 思路整合档</h1>
-<div class="quote"><p>三天、三段对话、一个项目。 来源：<code>DeepSeek\2. Novarise项目初试</code>（209 轮）、<code>DeepSeek\3. Novarise项目v1.0.0</code>（74 轮）、豆包本轮清理对话。 标注方式：<code>初试#93</code> 指初试会话第 93 轮，<code>v1#70</code> 指 v1.0.0 会话第 70 轮。 1 号会话「AI工具使用学习」（274 轮）主题是工具与提示词工程，本次只取其中进入项目实践的部分，未逐轮提取。</p></div>
-<hr>
-<h2>0. 一句话</h2>
-<p>这个项目的全部争论，最后都收敛到同一个点：<strong>数据归谁</strong>。功能、部署、拆分、活动、插件，都是这个点在不同场景下的投影。</p>
-<hr>
-<h2>1. 三条从来没变过的线</h2>
-<p><strong>① 数据主权</strong>红线在 <code>v1#1</code> 就说死了：坚持不做用户数据库，Token 只存本地 localStorage，走后端透传，后端绝对无状态、绝不落库。这句话在 209 + 74 轮里被反复重申，一次没有松动。</p>
-<p><strong>② 一个人维护</strong><code>初试#182</code> 自己骂过"index 是屎山，现在 js 也近两千行，不也是屎山？"。拆分的冲动从三文件（<code>初试#55</code>）到 game/ai 分离（<code>v1#35</code>），再到今天整合成公共层 + 模块，方向换过，动机没换：<strong>改 A 不能碰坏 B</strong>。</p>
-<p><strong>③ 零成本可持续</strong>Netlify 额度耗尽 → GitHub Pages（<code>初试#203</code>）→ Cloudflare Worker 绕跨域（<code>初试#206</code>）→ 四轮判断后废弃 CW（<code>v1#70</code>）→ 直连魔搭。每一次迁移都不是技术偏好，是"哪个还免费、哪个还活着"。</p>
-<hr>
-<h2>2. 时间线：四段</h2>
-<div class="tbl"><table><thead><tr>
-<th>阶段</th>
-<th>时段</th>
-<th>主旋律</th>
-<th>关键动作</th>
-</tr></thead><tbody>
-<tr><td><strong>初试</strong></td><td>11.06–11.13</td><td>从"有东西能跑"到"数据是真的"</td><td>废 NoneBot/QQbot 转自渲染（<code>初试#2</code>）；假数据换真数据（<code>初试#20</code>）；拆三文件（<code>初试#55</code>）；魔搭部署；水鱼 token 透传</td></tr>
-<tr><td><strong>v1.0.0</strong></td><td>11.13–11.24</td><td>从"能跑"到"敢发布"</td><td>删掉所有兜底假数据，崩了就写原因（<code>v1#11</code>）；BLG 夺冠活动（<code>v1#62</code>）；LOL 荣誉殿堂浮窗（<code>v1#68</code>）；封板 v1.0.0</td></tr>
-<tr><td><strong>清理</strong></td><td>11.25</td><td>从"能发布"到"能维护"</td><td>11 文件 → 9 文件；公共层 + 模块层；三阶段体检与函数哈希比对</td></tr>
-<tr><td><strong>设想</strong></td><td>未来</td><td>从"网页"到"多端"</td><td>小程序 / App / 统一账户 / 跨设备</td></tr>
-</tbody></table></div>
-<hr>
-<h2>3. 已经验过的决策（不是设想，是做过并留下理由的）</h2>
-<div class="tbl"><table><thead><tr>
-<th>决策</th>
-<th>触发</th>
-<th>理由</th>
-<th>代价</th>
-</tr></thead><tbody>
-<tr><td>废 NoneBot + QQbot</td><td><code>初试#2</code></td><td>太重，且查分结果还得自己渲染</td><td>失去现成的指令入口</td></tr>
-<tr><td>删掉全部假数据兜底</td><td><code>v1#11</code>、<code>初试#31</code></td><td>"宁可报错，不让用户吃假数据"</td><td>后端挂时页面直接空，观感变差</td></tr>
-<tr><td>三文件拆分</td><td><code>初试#55</code></td><td>单文件改不动</td><td>从此有加载顺序问题</td></tr>
-<tr><td>game / ai 再拆</td><td><code>v1#35</code></td><td>app.js 检查不了</td><td>又多了两个文件</td></tr>
-<tr><td>废弃 Cloudflare Worker</td><td><code>v1#70</code></td><td>四次判断连续得出，非一时放弃</td><td>失去一层代理缓冲</td></tr>
-<tr><td>数据只存 localStorage + 导出导入</td><td><code>初试#227</code>、<code>v1#123</code></td><td>数据主权，且导出/导入已实现</td><td>换设备要手动搬一次</td></tr>
-<tr><td>崩溃时写明原因而不是兜底</td><td><code>v1#11</code></td><td>假数据让人误判系统状态</td><td>首屏会有空态</td></tr>
-</tbody></table></div>
-<hr>
-<h2>4. 三个解不开的矛盾</h2>
-<p>这三件事在三个会话里各出现过一次，每次都被绕过去，没有一次真正解决。</p>
-<p><strong>矛盾一：统一账户 vs 不注册</strong>（<code>初试#156</code>–<code>#158</code>、<code>v1#133</code>）想"打通各大平台的账号壁垒，代跑也在厂商信任下统一账户"；同时又说"我连账号密码都不想注册，还要授权"。这两句落在一处时必然冲突：<strong>统一身份就是中心化账号体系</strong>，OAuth/SSO 全部如此。绕不过去。</p>
-<p>现状的解法是"本地凭证聚合"——用户把各平台的 token 自己填进来，冉星在本地做统一视图。这就是现在水鱼 token、舞立方凭证的做法。代价是每个平台手动绑一次，平台一改规则就失效。</p>
-<p><strong>矛盾二：跨设备同步 vs 不上云</strong>（<code>初试#167</code>–<code>#169</code>、<code>v1#123</code>）问过"没有云服务器，只靠 localStorage，真的没办法跨设备同步了吗？就靠一个二维码？"。答案是：<strong>自动同步必须经过一台服务器存数据，这与第 1 条红线直接冲突。</strong> 二维码只能搬小数据，且要两台设备在场。</p>
-<p>能同时满足的只有一条：数据存<strong>用户自己的</strong>空间（用户网盘、自己的局域网共享盘 <code>v1#128</code>），不经过你的服务器。这条已经想出过，但没落地。</p>
-<p><strong>矛盾三：想看用户习惯 vs 不收集数据</strong>（<code>v1#132</code>）"如果我做纯本地用户数据，那我怎么做统计？怎么知道哪些人是为英雄联盟来的，哪些人是为了纯打卡？"唯一安全的交集是<strong>无标识计数</strong>：只记"这个按钮一天被点了多少次"，不记谁点的、不记 IP、不记设备。一旦能关联到具体的人，它就是个人信息，受审时是负债不是资产。</p>
-<p>这个统计现在<strong>一行都还没有</strong>。</p>
-<hr>
-<h2>5. 设想评估：从"基站存数据"到"不用登录"</h2>
-<p>这一轮最远的一个设想是：数据存在基站，换设备后请求找基站就能找回，不用登录、不用云。</p>
-<div class="tbl"><table><thead><tr>
-<th>设想</th>
-<th>判断</th>
-<th>卡在哪</th>
-</tr></thead><tbody>
-<tr><td>数据存基站</td><td><strong>不可行</strong></td><td>基站是接入设备，只做转发不做持久化；且"不用登录"不成立——SIM 卡的 IMSI 就是账号，你一直在向运营商认证</td></tr>
-<tr><td>传到"基站旁边的云"（MEC）</td><td>技术可行，但"归我所有"极难</td><td>机房是运营商或第三方的；想做到"运营商无权读取"，靠合同不行，只能靠端到端加密（密钥不在服务器）</td></tr>
-<tr><td>不用密码/指纹/身份证，也要能认证</td><td><strong>有解，但是有代价</strong></td><td>Passkey/WebAuthn：设备本地生成密钥对，公钥当地址。代价是<strong>私钥丢了就永久找不回</strong>，因为"找回"必须有中心</td></tr>
-<tr><td>二维码搬数据</td><td>可行，但只适合小数据 + 两台设备在场</td><td>数据量一大二维码就失效</td></tr>
-<tr><td>蓝牙 / AirDrop 式近场传输</td><td>可行</td><td>只解决"面对面"，解决不了"人在外地"</td></tr>
-<tr><td>用户自己的网盘做远场备份</td><td><strong>最现实的第三条路</strong></td><td>数据在用户自己的云，不在你的服务器</td></tr>
-</tbody></table></div>
-<p>一句话结论：<strong>没有中心就没有寻址，而统一寻址本身就是中心。</strong> 所有"去中心化"方案最终都要么回到中心，要么接受"丢了找不回"。</p>
-<hr>
-<h2>6. 沉淀下来的方法论</h2>
-<p>这几条是三天里反复验证有效的，比代码更值钱。</p>
-<p><strong>① 提示词要分文件、要带理由</strong>（<code>v1#6</code>）"以后给豆包写提示词都要附上一句：告诉我改了哪儿、怎么改的、为什么这么改。" 一条提示词改一个文件，不打包。</p>
-<p><strong>② 排期按阶段，不按天</strong>（<code>v1#93</code>）"不要按天，按阶段，我都不知道下次摸电脑是什么时候。" 阶段以"能验证的一个完整动作"为单位。</p>
-<p><strong>③ 交接要有回忆录</strong>（<code>v1#1</code>、<code>初试#51</code>）新会话开头先给"开发者画像 + 当前进度 + 已废弃路线 + 燃眉之急"。理由是"背景定下来一次，除非有改动"，避免每轮重讲。</p>
-<p><strong>④ 宁可报错，不造假</strong>（<code>初试#31</code>、<code>v1#11</code>）这条已经写进架构了：删兜底、删假数据、崩了就告诉用户原因。</p>
-<p><strong>⑤ 精度要么算准，要么别标</strong>出现 <code>≈</code>、"位置未定位"就等于埋雷。轮次、行号、文件大小，都给精确值。</p>
-<p><strong>⑥ 每一步都要能回滚</strong>清理五步、每一步一次验证、改之前先备份。今天的函数哈希三阶段体检就是这条的落地形态。</p>
-<hr>
-<h2>7. 现在站在哪</h2>
-<div class="tbl"><table><thead><tr>
-<th>维度</th>
-<th>位置</th>
-</tr></thead><tbody>
-<tr><td>前端</td><td>9 个文件，公共层 + 四个模块，190 个函数，与 11.24 原版比对<strong>丢失 0</strong></td></tr>
-<tr><td>数据</td><td>全在 localStorage，导出/导入已实现，清缓存即丢</td></tr>
-<tr><td>后端</td><td>魔搭无状态透传，冷启动慢，靠保活</td></tr>
-<tr><td>部署</td><td>GitHub Pages + 魔搭直连</td></tr>
-<tr><td>已验证</td><td>首页、LOL 双页签、搜索联动、宽屏两列</td></tr>
-<tr><td>没验过</td><td>真机、小程序、App 壳、多设备迁移</td></tr>
-</tbody></table></div>
-<p><strong>下一个真正的岔路口不是"要不要做 App"，而是"数据要不要离开浏览器"。</strong> 一旦离开，第 5、6 节的三个矛盾会同时到期。</p>
-<hr>
-<h2>8. 一句话收尾</h2>
-<div class="quote"><p>功能可以再加，页面可以再拆再合，部署可以再迁。 只有一条不能动：用户的数据不经过任何一台不属于他的机器。 这条守住了，剩下的都是工程量；这条破了，前面所有设计都要重写。</p></div>
-</div></body></html>
+</head>
+<body>
+<script src="gate.js"></script>
+<script>NRGate({ src: "Novarise-thinking.html.enc", kind: 'html', title: "冉星 Novarise · 思路整合档" });</script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>下载文件</title>
+</head>
+<body>
+<script src="gate.js"></script>
+<script>
+var M = {"Novarise-ledger.xlsx":{"mime":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","size":149044},"Novarise-plan.docx":{"mime":"application/vnd.openxmlformats-officedocument.wordprocessingml.document","size":231902},"Novarise-proposal.md":{"mime":"text/markdown; charset=utf-8","size":32875},"Novarise-thinking.md":{"mime":"text/markdown; charset=utf-8","size":8902}};
+var f = new URLSearchParams(location.search).get('f') || '';
+var m = M[f];
+if (!m) {
+  document.body.innerHTML = '<p style="font-family:sans-serif;padding:40px;color:#6B7280">没有指定文件，或文件名不在清单里。回文件列表点下载。</p>';
+} else {
+  NRGate({ src: f + '.enc', kind: 'bin', file: f, mime: m.mime, title: '下载 ' + f });
+}
+</script>
+</body>
+</html>
