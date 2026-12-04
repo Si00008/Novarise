@@ -731,10 +731,10 @@
       catch (e) { console.warn(e); toast('导出失败'); }
     });
 
-    var impBtn = document.getElementById('archiveImportBtn');
     var impFile = document.getElementById('archiveImportFile');
-    if (impBtn && impFile) {
-      impBtn.addEventListener('click', function () { impFile.click(); });
+    // 【2026.12.04 改】按钮已改成 <label for="archiveImportFile">，不再用 JS 触发 .click()：
+    // 微信内置浏览器会拦对隐藏 input 的 .click()，点了没反应。
+    if (impFile) {
       impFile.addEventListener('change', function (e) {
         var f = e.target.files && e.target.files[0];
         if (!f) return;
@@ -745,9 +745,10 @@
             toast(n ? '档案已导入，更新 ' + n + ' 个板块' : '档案版本比当前旧，未覆盖');
           } catch (err) {
             console.warn('[archive] 导入失败', err);
-            toast('导入失败：不是冉星档案文件');
+            toast('导入失败：' + ((err && err.message) || '不是冉星档案文件'));
           }
         };
+        r.onerror = function () { toast('导入失败：文件读不出来，换一个再试'); };
         r.readAsText(f);
         e.target.value = '';
       });

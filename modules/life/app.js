@@ -2626,10 +2626,7 @@ function bindEvents() {
     }
   });
 
-  // 上传本地图片
-  document.getElementById('uploadAvatarBtn').addEventListener('click', () => {
-    document.getElementById('avatarFileInput').click();
-  });
+  // 上传本地图片（【2026.12.04 改】按钮已是 <label for="avatarFileInput">，不再 JS 触发 click）
   document.getElementById('avatarFileInput').addEventListener('change', e => {
     const file = e.target.files[0]; if (!file) return;
     if (file.size > 2 * 1024 * 1024) { showToast('图片不能超过 2MB'); e.target.value=''; return; }
@@ -2680,7 +2677,8 @@ function bindEvents() {
     restoreSnapshot(day);
     renderSnapOptions();
   });
-  document.getElementById('importBtn').addEventListener('click', () => document.getElementById('importFile').click());
+  // 【2026.12.04 改】导入按钮改为 <label for="importFile">，不再用 JS 触发 input.click()：
+  // 微信内置浏览器会把对 display:none 的 input 的 .click() 拦住，表现就是「点了没反应」。
   document.getElementById('importFile').addEventListener('change', importData);
   document.getElementById('resetBtn').addEventListener('click', resetData);
 
@@ -2821,10 +2819,13 @@ function importData(e) {
       refreshAll();
       showToast('数据已导入');
     } catch (err) {
+      // 【2026.12.04 改】把真实原因露出来一点，手机上看不到控制台，只能靠这句提示判断
       console.warn('导入失败', err);
-      showToast('导入失败：文件格式不正确');
+      const why = (err && err.name === 'SyntaxError') ? '这个文件不是冉星导出的 JSON' : ((err && err.message) || '文件读不出来');
+      showToast('导入失败：' + why);
     }
   };
+  reader.onerror = () => showToast('导入失败：文件读不出来，换一个再试');
   reader.readAsText(file);
   e.target.value = '';
 }

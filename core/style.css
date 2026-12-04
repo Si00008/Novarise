@@ -637,6 +637,17 @@ body {
 }
 .settings-actions { display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
 .settings-actions .btn { flex: 1; min-width: 120px; }
+/* 【2026.12.04 新增】导入按钮改成 label 后要保证它长得跟按钮一样、手指点得到 */
+.settings-actions .file-pick-label {
+  display: inline-flex; align-items: center; justify-content: center;
+  text-align: center; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent;
+}
+/* 选文件的 input 不能 display:none（微信会拦），改成缩到 1px、透明、不占位，仍在文档流里 */
+.file-pick {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; opacity: 0;
+}
+.set-hint { font-size: 11px; color: var(--text-dim, #8b8b8b); margin: 10px 0 0; line-height: 1.6; }
 .toast {
   position: fixed; bottom: 40px; left: 50%; transform: translateX(-50%) translateY(100px);
   background: var(--text); color: var(--card-bg); padding: 12px 22px; border-radius: 20px;

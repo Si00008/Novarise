@@ -446,8 +446,9 @@
           <span class="emoji-option" data-emoji="🌙">🌙</span>
         </div>
         <!-- 上传本地图片 -->
-        <button class="upload-btn" id="uploadAvatarBtn">📷 上传本地图片</button>
-        <input type="file" id="avatarFileInput" accept="image/*" style="display:none">
+        <!-- 上传本地图片：同样是 label for，微信里点得开（JS 触发隐藏 input 会被拦） -->
+        <label class="upload-btn" for="avatarFileInput">📷 上传本地图片</label>
+        <input type="file" id="avatarFileInput" class="file-pick" accept="image/*">
         <!-- 网络图片 URL -->
         <input type="text" class="text-input avatar-url-input" id="avatarUrlInput" placeholder="粘贴图片链接（https://...）">
       </div>
@@ -523,16 +524,19 @@
     </div>
     <div class="settings-actions">
       <button class="btn btn-ghost" id="exportBtn">📤 导出数据</button>
-      <button class="btn btn-ghost" id="importBtn">📥 导入数据</button>
+      <!-- 【2026.12.04 改】导入按钮由 <button> 换成 <label for>，直接由浏览器唤起选文件，
+           不再靠 JS 对 display:none 的 input 调 .click()——微信内置浏览器会拦这种写法，点了没反应 -->
+      <label class="btn btn-ghost file-pick-label" for="importFile">📥 导入数据</label>
       <button class="btn btn-danger" id="resetBtn">🔄 恢复默认</button>
     </div>
     <div class="settings-actions">
       <button class="btn btn-ghost" id="archiveHtmlBtn">📄 导出档案 HTML</button>
       <button class="btn btn-ghost" id="archiveJsonBtn">🧾 导出档案 JSON</button>
-      <button class="btn btn-ghost" id="archiveImportBtn">📥 导入档案</button>
+      <label class="btn btn-ghost file-pick-label" for="archiveImportFile">📥 导入档案</label>
     </div>
-    <input type="file" id="importFile" accept=".json" style="display:none">
-    <input type="file" id="archiveImportFile" accept=".json" style="display:none">
+    <p class="set-hint">导入没反应？微信里点右上角「···」→「在浏览器打开」再试。</p>
+    <input type="file" id="importFile" class="file-pick" accept=".json,application/json,text/plain">
+    <input type="file" id="archiveImportFile" class="file-pick" accept=".json,application/json,text/plain">
   </div>
 </div>
 <div class="toast" id="toast"></div>
