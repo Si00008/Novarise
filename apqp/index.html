@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>冉星 Novarise · 设计与决策台账</title>
-<meta name="description" content="冉星的立项书、思路档与决策台账：为什么做、做到哪一步、哪些路试过不走。">
+<title>冉星 Novarise · 立项与决策文件</title>
+<meta name="description" content="冉星的项目文件：立项书、导出与换机验证方案、思路档、决策台账。链接固定，内容随时更新。">
 <meta name="robots" content="index,follow">
 <style>
   :root{
@@ -59,6 +59,7 @@
   .btn.ghost{background:transparent; color:var(--text); border-color:var(--line);}
   .btn.ghost:hover{border-color:var(--primary); color:var(--primary);}
   .note{font-size:11px; color:var(--dim); text-align:center; margin-top:8px;}
+  .note a{color:var(--primary); text-decoration:none;}
   h3{font-size:15px; margin:34px 0 10px;}
   table{width:100%; border-collapse:collapse; font-size:13px;}
   th,td{text-align:left; padding:8px 10px; border-bottom:1px solid var(--line);}
@@ -75,52 +76,51 @@
 
   <div class="brand">
     <div class="mark">冉</div>
-    <h1>设计与决策台账<span>冉星 Novarise · 为什么这么做</span></h1>
+    <h1>立项与决策文件<span>冉星 Novarise · 这个网址不用换，文件更新就刷新</span></h1>
   </div>
 
-  <p class="lead">这里放三份东西：立项书、思路档、决策台账。记录这个项目怎么想的、试过哪些路、哪些路明确不走。</p>
-  <p class="warn">写给自己的底稿，随时会改，不当承诺看。台账里的判断都是当时的结论，过时了会留在原处不删——改了就看不出一件事是怎么演化的。</p>
+  <p class="lead">四份东西：立项书、导出与换机验证方案、思路档、决策台账。记录这个项目怎么想的、要做到什么程度、哪些路明确不走。</p>
+  <p class="warn">底稿性质，随时会改，不当承诺看。旧的判断留在原处不删——删了就看不出一件事是怎么演化的。要引用就以这里的版本和日期为准。</p>
 
   <div class="cards">
     <div class="card">
       <h2>决策台账</h2>
-      <div class="meta">Excel · 85.8 KB · 9 张表</div>
-      <p>改动清单、宗旨、暂缓与不做、避坑速查、思路总表、存储方案、知识清单、变更日志。所有改动都在这里更新状态，不散在聊天记录里。</p>
+      <div class="meta">Excel · 139.4 KB · 11 张表 · v1.31</div>
+      <p>宗旨、改动清单、下一步行动、准备事项、暂缓与不做、思路总表、避坑速查、知识清单、变更日志、使用说明。改一项就改这里的状态，结论不散在聊天记录里。</p>
       <a class="btn" href="Novarise-ledger.xlsx" download>下载台账</a>
-      <div class="note">需要 Excel 或 WPS 打开</div>
+      <div class="note">2026-12-04 21:41 更新</div>
     </div>
-
+    <div class="card">
+      <h2>导出与换机验证方案</h2>
+      <div class="meta">Word（另有网页版）· 224.7 KB · 14 张表 1 张图 · 2026-12-04 20:32</div>
+      <p>一份 HTML 既是报表也是搬运包：设备验证只由冉星自己做，凭据不外发，现在不建服务端、文件里留位。<b>细节以这份为准。</b></p>
+      <a class="btn" href="Novarise-plan.html">在线看网页版</a>
+      <div class="note"><a href="Novarise-plan.docx" download>下载 Word 原件（224.7 KB）</a></div>
+    </div>
     <div class="card">
       <h2>立项书</h2>
-      <div class="meta">Markdown · 26.1 KB</div>
-      <p>要解决什么问题、给谁用、做到什么程度算成。写于动手之前，留着以后对照「当初想的」和「现在做的」差多少。</p>
-      <a class="btn ghost" href="Novarise-proposal.md">查看原文</a>
-      <div class="note">浏览器直接显示纯文本</div>
+      <div class="meta">Markdown · 29.9 KB · 版本 v0.2（2026-12-04）· 18 章</div>
+      <p>要解决什么问题、给谁用、凭什么、往哪走、什么算做成。公开版，谁拿到都能读完。</p>
+      <a class="btn ghost" href="Novarise-proposal.html">在线阅读</a>
+      <div class="note"><a href="Novarise-proposal.md" download>下载原文 .md</a> · 2026-12-04 21:40 更新</div>
     </div>
-
     <div class="card wide">
       <h2>思路整合档</h2>
-      <div class="meta">Markdown · 8.3 KB</div>
-      <p>把散在各处的想法收成一条线：为什么是这个形态、为什么不用那些方案、下一步按什么顺序走。</p>
-      <a class="btn ghost" href="Novarise-thinking.md">查看原文</a>
+      <div class="meta">Markdown · 8.3 KB · 2026-12-04 22:09</div>
+      <p>把散在各处的想法收成一条线：为什么是这个形态、为什么不走那些路、下一步按什么顺序走。</p>
+      <a class="btn ghost" href="Novarise-thinking.html">在线阅读</a>
+      <div class="note"><a href="Novarise-thinking.md" download>下载原文 .md</a> · 2026-12-04 22:09 更新</div>
     </div>
   </div>
 
-  <h3>台账里有什么</h3>
+  <h3>台账里各张表有多少行</h3>
   <table>
-    <tr><th>表</th><th>条数（截至 2026-12-02）</th><th>记什么</th></tr>
-    <tr><td>宗旨</td><td class="num">12</td><td>不变的主张，对外只讲这一页</td></tr>
-    <tr><td>改动清单</td><td class="num">39</td><td>待改项与完成状态，含优先级评分</td></tr>
-    <tr><td>暂缓与不做</td><td class="num">10</td><td>主动不要的路线，以及什么条件下重启</td></tr>
-    <tr><td>避坑速查</td><td class="num">21</td><td>试过不通的坑与替代方案</td></tr>
-    <tr><td>思路总表</td><td class="num">66</td><td>想法、依据、状态</td></tr>
-    <tr><td>存储方案台账</td><td class="num">21</td><td>从 localStorage 到 WebRTC 的逐条评估</td></tr>
-    <tr><td>知识清单</td><td class="num">248</td><td>名词一句话解释，查不到就先补一行</td></tr>
-    <tr><td>变更日志</td><td class="num">21</td><td>台账本身改了什么、为什么改</td></tr>
+    <tr><th>表</th><th>条数</th></tr><tr><td>0-台账清单</td><td class="num">12</td></tr><tr><td>1-宗旨</td><td class="num">13</td></tr><tr><td>2-改动清单</td><td class="num">24</td></tr><tr><td>3-下一步行动清单</td><td class="num">42</td></tr><tr><td>4-准备事项</td><td class="num">7</td></tr><tr><td>5-暂缓与不做</td><td class="num">12</td></tr><tr><td>6-思路总表</td><td class="num">84</td></tr><tr><td>7-避坑速查</td><td class="num">21</td></tr><tr><td>8-知识清单</td><td class="num">254</td></tr><tr><td>9-变更日志</td><td class="num">41</td></tr><tr><td>10-使用说明</td><td class="num">30</td></tr>
   </table>
+  <p class="note">台账当前版本 v1.31（变更日志 2026-12-04），条数由发布脚本自动统计。</p>
 
   <div class="foot">
-    <span>冉晓 · 豆包整理 · 2026-12-02 同步</span>
+    <span>冉晓 · 豆包整理 · 2026-12-04 22:14 同步</span>
     <a href="../">返回冉星 →</a>
   </div>
 

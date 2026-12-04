@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>冉星 · 导出报告与设备验证方案</title>
+<style>
+  :root{--primary:#6CB4EE;--bg:#F5F7FA;--card:#FFFFFF;--text:#2D3436;--dim:#6B7280;--line:#E3E8EF;}
+  @media (prefers-color-scheme: dark){:root{--primary:#5A9FD4;--bg:#1A1D23;--card:#232830;--text:#E4E7EB;--dim:#9BA3AE;--line:#2F3640;}}
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.75;}
+  .wrap{max-width:760px;margin:0 auto;padding:40px 20px 64px;}
+  .bar{font-size:12px;color:var(--dim);margin-bottom:26px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;}
+  .bar a{color:var(--primary);text-decoration:none;}
+  h1{font-size:22px;margin:0 0 18px;} h2{font-size:17px;margin:34px 0 12px;} h3{font-size:15px;margin:26px 0 10px;}
+  p{margin:0 0 14px;font-size:14.5px;}
+  ul,ol{margin:0 0 16px;padding-left:22px;font-size:14.5px;} li{margin:6px 0;}
+  hr{border:0;border-top:1px solid var(--line);margin:28px 0;}
+  .quote{background:var(--card);border-left:3px solid var(--primary);border-radius:8px;padding:12px 16px;margin:0 0 18px;font-size:13px;color:var(--dim);}
+  .quote p{margin:0 0 6px;font-size:13px;} .q-item{margin:4px 0;}
+  .tbl{overflow-x:auto;margin:0 0 20px;}
+  table{width:100%;border-collapse:collapse;font-size:13px;background:var(--card);}
+  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top;}
+  th{font-size:12px;color:var(--dim);font-weight:600;white-space:nowrap;}
+  code{font-size:12px;background:var(--bg);padding:1px 5px;border-radius:4px;}
+</style></head><body><div class="wrap">
+<div class="bar"><span>V6 · 网页版（原文排版见 Word）</span><a href="../">← 返回文件列表</a></div>
+<style>.cap{font-size:13px;color:#6B7280;text-align:center;margin:16px 0 6px;}table{width:100%;border-collapse:collapse;font-size:12.5px;margin:0 0 18px;}th,td{border:1px solid #E3E8EF;padding:6px 8px;vertical-align:top;text-align:left;}th{background:#F5F7FA;font-weight:600;}</style><p>冉星 · 导出报告与设备验证方案</p>
+<p>版本 V6</p>
+<p>现阶段不建服务器：本地签名 + 设备码 + 合并比对，零请求、零成本；服务端整条留位置，以后再加。</p>
+<p>冉晓 / 豆包</p>
+<p>目　录</p>
+<p>一、 结论与边界	1</p>
+<p>一、1 一句话结论	1</p>
+<p>一、2 硬约束	1</p>
+<p>一、3 现阶段做什么	2</p>
+<p>一、4 码制	2</p>
+<p>二、 手段分层	2</p>
+<p>三、 导入判定：六道闸	3</p>
+<p>四、 各手段怎么运作	3</p>
+<p>四、1 S1 本机密钥签名	3</p>
+<p>四、2 V5 设备码与恢复码	3</p>
+<p>四、3 S4 设备标识	4</p>
+<p>四、4 恢复码丢了分三种情况	4</p>
+<p>五、 导出物构成与两个版本	4</p>
+<p>六、 导入端怎么写才不丢数据	5</p>
+<p>七、 各端能用什么	5</p>
+<p>八、 比“对数据段签名”更强的四种做法	5</p>
+<p>九、 自建流程与准备	6</p>
+<p>九、1 现在做到什么程度	6</p>
+<p>九、2 导出与导入各几步	6</p>
+<p>九、3 要准备哪些文件	6</p>
+<p>九、4 要参考什么	7</p>
+<p>九、5 以后有服务器怎么加	8</p>
+<p>九、6 成本与请求量	8</p>
+<p>十、 落地顺序	8</p>
+<p>十一、 明确不做	9</p>
+<p>十二、 未拍板	9</p>
+<p>附录 A　附件清单	10</p>
+<h2>结论与边界</h2>
+<h3>一句话结论</h3>
+<p>一份 HTML 既是给人看的报告，也是给冉星读的搬运包。现阶段只用本地三件判定：本机密钥签名、设备码与恢复码、合并比对；零网络请求、零成本。服务端验签整条先不做，但文件里留好位置，以后有机器再加，格式不再改。凭据类字段不可选、不可关，一律不进文件。</p>
+<h3>硬约束</h3>
+<p>以下十一条是本轮边界，后续不得越过，详见表 1。</p>
+<div class="cap">表 1　硬约束清单</div>
+<div class="tbl"><table><thead><tr><th>#</th><th>约束</th><th>含义</th></tr></thead><tbody><tr><td>1</td><td>一份文件</td><td>导出物只有一个 .html，不拆 JSON、不拆备份包</td></tr><tr><td>2</td><td>打开即读</td><td>没网、没装冉星也能双击看，渲染区自带样式</td></tr><tr><td>3</td><td>数据可回灌</td><td>新格式起导入只需这一份；旧 HTML 只归档、不回灌</td></tr><tr><td>4</td><td>任意端通用</td><td>桌面、网页、小程序、APP 都能导同一份</td></tr><tr><td>5</td><td>可见范围可选</td><td>导出页勾选，生成外发版或搬运版</td></tr><tr><td>6</td><td>验证自己来做</td><td>不借任何平台的登录或授权当验证通道</td></tr><tr><td>7</td><td>不用口令</td><td>口令等于密码，已否决</td></tr><tr><td>8</td><td>不做账号</td><td>不注册、不登录、不存人</td></tr><tr><td>9</td><td>凭据不外发</td><td>账号 ID、token、密码，不论属于哪个平台，一律不进导出文件</td></tr><tr><td>10</td><td>不接第三方授权</td><td>GitHub 设备授权这类方案不做，只做冉星自己的验证</td></tr><tr><td>11</td><td>本地优先</td><td>能离线判的就不联网；服务端只做增强，可关</td></tr></tbody></table></div>
+<h3>现阶段做什么</h3>
+<p>现阶段只上本地三件，第四件（服务端）先留位置，对照见表 2。</p>
+<div class="cap">表 2　现阶段的三件与预留的一件</div>
+<div class="tbl"><table><thead><tr><th>代号</th><th>手段</th><th>现阶段</th><th>代价</th></tr></thead><tbody><tr><td>S1</td><td>本机密钥签名</td><td>做，导出默认开</td><td>纯本地，零成本</td></tr><tr><td>V5</td><td>设备码与恢复码</td><td>做，导出页手抄</td><td>纯本地，零成本</td></tr><tr><td>S4</td><td>设备标识提示</td><td>做，只提示不放行</td><td>纯本地，零成本</td></tr><tr><td>S3</td><td>服务端验签与回执</td><td>不做，文件里留空回执位</td><td>以后有机器再加</td></tr></tbody></table></div>
+<h3>码制</h3>
+<p>三种码分工不同，见表 3。</p>
+<div class="cap">表 3　三种码的分工</div>
+<div class="tbl"><table><thead><tr><th>码</th><th>长度与形态</th><th>用在哪</th><th>是否限次</th></tr></thead><tbody><tr><td>长码（恢复码）</td><td>128 位随机，转 24 字符，带分组连字符</td><td>换机、清缓存、换浏览器时证明身份</td><td>不限次，本身猜不中</td></tr><tr><td>设备码</td><td>8 位，写在导出页上</td><td>V5 取货凭证，用户手输一次</td><td>一次性，用过即废</td></tr><tr><td>校验短码</td><td>6 位数字或字母</td><td>仅当以后打开服务端校验时用</td><td>限 3 次，靠服务端计数</td></tr></tbody></table></div>
+<h2>手段分层</h2>
+<p>一份可导入的报告从根到叶分四层，同层手段可同时生效；关掉哪一层，就少一道校验。结构见图 1。</p>
+<h2>导入判定：六道闸</h2>
+<p>导入端拿到文件不急着写数据，按顺序过闸；任何一道不过就停下并说清原因，见表 4。服务端那一道没开时直接跳过，其余照跑。</p>
+<div class="cap">图 1　报告内四层手段的树状结构</div>
+<div class="cap">表 4　六道闸的检查内容与处置</div>
+<div class="tbl"><table><thead><tr><th>闸</th><th>查什么</th><th>不过怎么办</th></tr></thead><tbody><tr><td>① 结构自检</td><td>数据段在不在、字段齐不齐、版本认不认、哈希清单逐段对不对</td><td>拒绝，提示文件损坏或被改过，并指出哪一段对不上</td></tr><tr><td>② 身份验签</td><td>签名能否用本机密钥或公钥表验过</td><td>引导用恢复码重签；仍不过走设备码；再不过按失败计次</td></tr><tr><td>③ 授权</td><td>回执位是否有效（仅当服务端校验打开）</td><td>没开或离线：跳过此闸，按离线档继续</td></tr><tr><td>④ 解密</td><td>AEAD 能否解开，密钥来自本机身份</td><td>解不开则拒绝，并提示这可能是外发版，不含私密数据</td></tr><tr><td>⑤ 逐项比对</td><td>同一天两边内容是否不同、条目有无增删</td><td>弹窗列出冲突项，逐条让用户选保本机、用导入或都留</td></tr><tr><td>⑥ 落地</td><td>先快照，再写入，再回读校验条数</td><td>写入失败自动回滚到快照，并给出备份路径</td></tr></tbody></table></div>
+<h2>各手段怎么运作</h2>
+<h3>S1 本机密钥签名</h3>
+<p>首次启动生成一对密钥。私钥在桌面存进系统账户级加密存储，在网页存成只能使用、不能导出的密钥对象，任何界面都不显示。导出时对规范化后的数据段与条目清单签名，私钥不出本机。导入时用本机公钥验签：同机往返直接过，跨机看公钥表里有没有这台设备。失败分三种提示——签名不在、内容被改、公钥不认识，不混成一句“验证失败”。</p>
+<h3>V5 设备码与恢复码</h3>
+<p>设备码是导出时生成的 8 位一次性码，写在导出页上；导入端要求手输一次，对上才放行，用过即废。恢复码是 24 字符长码，不写进数据段，文件里只存它的哈希；用户自己另存一份。两者都是取货凭证，不是密码：丢了不影响本地数据，重新导出一次就有新的。</p>
+<h3>S4 设备标识</h3>
+<p>桌面读系统安装 ID，安卓读系统级匿名 ID，iOS 读厂商 ID，小程序读平台 openid；网页端拿不到稳定标识，不做。标识只判断这台设备是否第一次见，换机时提示一次“请用恢复码确认”，不参与放行判定。</p>
+<h3>恢复码丢了分三种情况</h3>
+<p>恢复码随文件走、不随账号走，所以不需要任何找回服务；丢失按情况处理，见表 5。</p>
+<div class="cap">表 5　恢复码丢失的三种情况与处置</div>
+<div class="tbl"><table><thead><tr><th>情况</th><th>能不能救</th><th>怎么处置</th></tr></thead><tbody><tr><td>换了设备，原文件与恢复码都在</td><td>能</td><td>用原恢复码导入；导入后在新设备重新导出，旧码作废</td></tr><tr><td>恢复码丢了，原设备还在</td><td>能</td><td>在原设备重新生成新码与文件，旧文件标记作废</td></tr><tr><td>恢复码丢了，原设备也没了</td><td>不能</td><td>数据只留在原机；冉星没有服务器可查，也不该有</td></tr></tbody></table></div>
+<h2>导出物构成与两个版本</h2>
+<p>报告里装什么、两个版本各裁什么，见表 6。凭据类字段在两个版本里都不出现。</p>
+<div class="cap">表 6　报告区段与两个版本的取舍</div>
+<div class="tbl"><table><thead><tr><th>区段</th><th>装的内容</th><th>外发版</th><th>搬运版</th></tr></thead><tbody><tr><td>渲染区</td><td>概览、待办、习惯打卡、心情逐日、便签、各游戏最新战绩面板</td><td>保留</td><td>保留</td></tr><tr><td>数据段</td><td>白名单内字段的完整数据</td><td>再剔除便签原文、心情备注</td><td>白名单全量</td></tr><tr><td>签名段</td><td>数据段与条目清单的签名、导出端、导出时间、格式版本</td><td>保留，空签名只标来源</td><td>保留</td></tr><tr><td>加密段</td><td>搬运版整段 AEAD 加密，密钥来自设备身份</td><td>无</td><td>有</td></tr><tr><td>回执位</td><td>预留给服务端验签，现在写 null</td><td>null</td><td>null</td></tr><tr><td>设备码位</td><td>一次性码的哈希，不存明文</td><td>无</td><td>有</td></tr><tr><td>凭据</td><td>账号 ID、token、密码</td><td>无</td><td>无（白名单外，硬剔除）</td></tr></tbody></table></div>
+<h2>导入端怎么写才不丢数据</h2>
+<p>现在两端都是整份替换；改造后按字段类型定规则，见表 7。</p>
+<div class="cap">表 7　各类数据的合并规则</div>
+<div class="tbl"><table><thead><tr><th>数据</th><th>规则</th><th>冲突时</th></tr></thead><tbody><tr><td>心情、便签、日记</td><td>按日期取并集</td><td>同一天两边都有内容，弹窗逐条选</td></tr><tr><td>待办</td><td>按编号取并集，完成的优先</td><td>文本不同则弹窗，列出两边原文</td></tr><tr><td>习惯打卡</td><td>次数取大，连续天数取较新</td><td>不弹窗，记一行日志</td></tr><tr><td>战绩档案</td><td>按更新时间取较新的一份</td><td>不弹窗，现有规则已够</td></tr><tr><td>设置、主题、头像</td><td>以本端为准，不跟随导入</td><td>不弹窗，提示设置未变</td></tr></tbody></table></div>
+<h2>各端能用什么</h2>
+<p>各端能拿到的标识不同，放行方式也不同，见表 8。</p>
+<div class="cap">表 8　各端可用标识与失败退路</div>
+<div class="tbl"><table><thead><tr><th>端</th><th>可拿到的标识</th><th>能否放行</th><th>失败后怎么退</th></tr></thead><tbody><tr><td>Windows 桌面</td><td>系统安装 ID、TPM 背书</td><td>可以，签名加标识</td><td>恢复码重签</td></tr><tr><td>网页</td><td>无稳定标识，不用浏览器标识</td><td>只认签名</td><td>恢复码，或重新导出</td></tr><tr><td>微信小程序</td><td>平台 openid</td><td>可以，签名加 openid 绑定</td><td>重新导出，再走恢复码</td></tr><tr><td>安卓、iOS APP</td><td>系统级匿名 ID、厂商 ID</td><td>可以，签名加标识</td><td>恢复码重签</td></tr></tbody></table></div>
+<h2>比“对数据段签名”更强的四种做法</h2>
+<p>四条按成本递增，前两条建议进第一版，见表 9。</p>
+<div class="cap">表 9　四种加强手段</div>
+<div class="tbl"><table><thead><tr><th>做法</th><th>怎么干</th><th>挡住什么</th><th>成本</th></tr></thead><tbody><tr><td>① 规范化哈希加条目清单签名</td><td>按固定顺序与字段序列化，保证同一份数据每次哈希一致；再签条目清单</td><td>换内容留旧签名、删几条再签、空条目塞满</td><td>低</td></tr><tr><td>② 分块签名加 Merkle 根</td><td>按模块分别签名，再把各块哈希拼成一个根签一次</td><td>指出哪一块被动过，便于增量同步</td><td>中</td></tr><tr><td>③ 签名与加密分离（AEAD）</td><td>签名管真伪，加密管私密；搬运版整段加密，签名仍明文可见</td><td>文件被外人拿到直读内容；篡改密文会被校验标签抓到</td><td>中</td></tr><tr><td>④ 可信时间戳与服务端回执</td><td>把哈希报给服务端换一张带时间的回执塞回文件</td><td>事后改口、跨设备重放</td><td>较高</td></tr></tbody></table></div>
+<h2>自建流程与准备</h2>
+<h3>现在做到什么程度</h3>
+<p>做到四件事就够用，且全部离线：①一份 HTML 装下渲染区、数据段、签名段、设备码位；②导出时算规范化哈希并签名；③导入时过六道闸、逐项合并、写前快照；④凭据字段在白名单外，任何版本都不写进去。这一套不联网，所以没有请求量，也没有服务器账单；风险只剩“文件被转发给别人导”，由一次性设备码挡住。</p>
+<h3>导出与导入各几步</h3>
+<p>导出：读数据 → 过白名单筛字段 → 规范化序列化 → 算各段哈希并签名 → 生成设备码 → 渲染区落盘</p>
+<p>→ 写数据段 → 写签名段 → 写回执位（null）→ 组装成单个 .html → 提示路径与备份</p>
+<p>导入：读文件 → ①结构自检（含哈希清单）→ ②验签 → ③回执（未开则跳过）→ ④解密</p>
+<p>→ ⑤逐项比对（弹窗）→ ⑥快照 → 写入 → 回读校验条数 → 报“新增几条、冲突几条”</p>
+<h3>要准备哪些文件</h3>
+<p>分两批：一批现在就要写，一批等有服务器再说。逐条见表 10。</p>
+<div class="cap">表 10　自建要准备的文件（现有可复用 / 需新建）</div>
+<div class="tbl"><table><thead><tr><th>阶段</th><th>文件</th><th>干什么</th><th>现状</th></tr></thead><tbody><tr><td>现在</td><td>core/container.js</td><td>把渲染区、数据段、签名段拼成一份 html，并负责拆回来</td><td>新建</td></tr><tr><td>现在</td><td>core/canonical.js</td><td>固定顺序与字段的序列化，保证同一份数据哈希一致</td><td>新建</td></tr><tr><td>现在</td><td>core/sign.js</td><td>浏览器内生成不可导出密钥、签名与验签</td><td>新建</td></tr><tr><td>现在</td><td>core/keyring.js</td><td>把密钥句柄存进浏览器数据库，取用不导出</td><td>新建</td></tr><tr><td>现在</td><td>core/codes.js</td><td>生成设备码与 24 字符恢复码，只存哈希</td><td>新建</td></tr><tr><td>现在</td><td>core/merge.js</td><td>按字段类型逐项合并、生成冲突清单</td><td>新建</td></tr><tr><td>现在</td><td>core/archive.js</td><td>现有构建与导出逻辑，改成调 container</td><td>可复用，需改</td></tr><tr><td>现在</td><td>modules/life/app.js</td><td>现有导出/导入入口（2799 / 2813 行），接新流程</td><td>可复用，需改</td></tr><tr><td>现在</td><td>core/crypto_dpapi.py</td><td>桌面用系统账户级加密存取私钥</td><td>新建</td></tr><tr><td>现在</td><td>core/sign.py、core/merge.py</td><td>桌面签名验签与逐项合并</td><td>新建</td></tr><tr><td>现在</td><td>core/storage.py</td><td>现有导出/导入与快照（216 / 224 行），接新流程</td><td>可复用，需改</td></tr><tr><td>现在</td><td>ui/pages/settings_page.py</td><td>导出页三个勾选（外发 / 搬运 / 验签开关）</td><td>可复用，需改</td></tr><tr><td>以后</td><td>server/verify.py</td><td>一条 /verify 路由：收哈希、回签名回执</td><td>新建</td></tr><tr><td>以后</td><td>server/schema.sql</td><td>两张表：设备公钥与状态、已用 nonce</td><td>新建</td></tr><tr><td>以后</td><td>server/Dockerfile、requirements.txt</td><td>部署用，镜像化后换机器也能跑</td><td>新建</td></tr></tbody></table></div>
+<h3>要参考什么</h3>
+<p>不用从零发明格式，照这几份现成规范做即可，见表 11。</p>
+<div class="cap">表 11　参考资料与规范</div>
+<div class="tbl"><table><thead><tr><th>要解决的事</th><th>参考</th><th>用来定什么</th></tr></thead><tbody><tr><td>哈希一致</td><td>RFC 8785（JSON 规范化）</td><td>同一份数据序列化成同一串字节，哈希才可比</td></tr><tr><td>签名算法</td><td>RFC 8032（Ed25519）</td><td>密钥短、签名短、验签快，适合塞进 html</td></tr><tr><td>加密</td><td>NIST AES-GCM</td><td>搬运版整段加密，同时校验篡改</td></tr><tr><td>浏览器密钥</td><td>W3C WebCrypto</td><td>不可导出密钥对象怎么生成、怎么用</td></tr><tr><td>单文件自包含</td><td>TiddlyWiki 的文件结构</td><td>整个应用与数据在一个 html 里怎么组织</td></tr><tr><td>文件自带校验</td><td>KeePass 的 kdbx 格式</td><td>头部与数据段分别校验的做法</td></tr><tr><td>签名与加密分离</td><td>age 的格式规范</td><td>两把钥匙各管一件事怎么写清楚</td></tr><tr><td>以后的服务端</td><td>FastAPI 文档、SQLite 文档</td><td>一条路由两张表，半天能写完</td></tr></tbody></table></div>
+<h3>以后有服务器怎么加</h3>
+<p>关键是现在就把位置留好：回执位写 null、格式版本固定为 1，以后只填值不改结构。兼容点见表 12。</p>
+<div class="cap">表 12　以后加服务端时的兼容要点</div>
+<div class="tbl"><table><thead><tr><th>做法</th><th>为什么这样定</th></tr></thead><tbody><tr><td>回执位现在就写 null，不删字段</td><td>以后填值即可，老文件与解析代码都不用改</td></tr><tr><td>格式版本固定 version=1，加字段不改版本号</td><td>导入端按字段名取，取不到就当没有，不报错</td></tr><tr><td>开关默认关，用户自己要才开</td><td>关掉时完全离线，等于没这东西；开着才联网</td></tr><tr><td>没有回执的文件按离线档继续导</td><td>服务端挂了也不耽误本机换设备</td></tr><tr><td>服务端只收哈希、不收内容</td><td>它认不出一份文件里写了什么，数据仍在本地</td></tr><tr><td>服务地址做成常量，换机器只改一处</td><td>从魔搭换到自有服务器，前端不动</td></tr></tbody></table></div>
+<h3>成本与请求量</h3>
+<p>现阶段 0 元。以后若上服务端：个人量级每天几次导出、几次导入，一天十几个请求，1 核 1 G 的机器跑不满；真正让人担心“路由炸”的不是并发，而是免费容器的限流和冷启动——所以宁可先不上，等有稳定机器再加。</p>
+<h2>落地顺序</h2>
+<p>三个批次不并行，完成标准见表 13。</p>
+<div class="cap">表 13　三个批次的完成标准</div>
+<div class="tbl"><table><thead><tr><th>批次</th><th>做什么</th><th>完成标准</th><th>预估</th></tr></thead><tbody><tr><td>第一批</td><td>导出收敛成一份 HTML（渲染区、数据段、签名段、设备码位）；导入先自检再写、写前快照；选项放导出页</td><td>换设备导一次，待办、心情、战绩都在；改一个字符能被指出哪段对不上</td><td>3 至 5 天</td></tr><tr><td>第二批</td><td>S1 签名与 V5 两种码；逐项比对与冲突弹窗；字段白名单</td><td>同机往返直接过；换机输恢复码能过；凭据字段在文件里搜不到</td><td>5 至 8 天</td></tr><tr><td>第三批</td><td>S4 提示；把回执位与开关留好（不接服务端）</td><td>换机有提示；文件里回执位是 null；离线导入一切正常</td><td>2 至 3 天</td></tr></tbody></table></div>
+<h2>明确不做</h2>
+<p>一，口令加密；二，账号体系与注册登录；三，任何第三方平台的授权登录（含 GitHub 设备授权）；四，网页端设备指纹当安全边界；五，纯前端三次封禁；六，旧 HTML 回灌；七，给客户做可公网浏览的归档页；八，恢复码的找回服务；九，现阶段不自建服务器。</p>
+<h2>未拍板</h2>
+<p>只剩一件：外发版除凭据之外还要剔除哪几项（便签原文、心情备注已定，其余待定）。服务端那条按 T84 记作待定，等你哪天有机器再开。</p>
+<h2>附录 A　附件清单</h2>
+<p>以下为本方案引用与产出的材料。现存的只写标题，不做点击；尚无的标“现无”，等做出来再补。</p>
+<div class="cap">表 14　附件清单</div>
+<div class="tbl"><table><thead><tr><th>编号</th><th>附件</th><th>状态</th></tr></thead><tbody><tr><td>A1</td><td>冉星宗旨与决策台账.xlsx</td><td>现存，0.0-用户数据 / APQP</td></tr><tr><td>A2</td><td>冉星改动项.txt（导出需求原话）</td><td>现存，0.2-杂项</td></tr><tr><td>A3</td><td>冉星-导出报告与设备验证方案（旧版 PDF）</td><td>已删（12-04 清理，未留存）</td></tr><tr><td>A4</td><td>BP 席位图-版式-1180</td><td>现存，0.2-杂项</td></tr><tr><td>A5</td><td>BP 席位图-状态样张-1180</td><td>现存，0.2-杂项</td></tr><tr><td>A6</td><td>LCU 接口速查-BP 相关</td><td>现存，0.2-杂项</td></tr><tr><td>A7</td><td>LCU 接口文档 16.21.829.8620（schema 快照）</td><td>现存，0.2-杂项</td></tr><tr><td>A8</td><td>更新日志-桌面版.md、更新日志-网页版.md</td><td>现存，0.0-用户数据</td></tr><tr><td>A9</td><td>导出物结构样例（一份 export.html 与字段清单）</td><td>现无</td></tr><tr><td>A10</td><td>字段白名单（allowlist.json）</td><td>现无</td></tr><tr><td>A11</td><td>外发版剔除项清单</td><td>现无</td></tr><tr><td>A12</td><td>恢复码与设备码交互稿</td><td>现无</td></tr><tr><td>A13</td><td>验签服务接口草案（/verify 入参与回执）</td><td>现无</td></tr></tbody></table></div>
+<p>用法说明</p>
+<p>一、目录是「目录域」（TOC），不是手打的行。章节名、章节号、页码变了，右键目录 →“更新域”→“更新整个目录”，整份重排；目录条目按住 Ctrl 点一下跳到那一节。</p>
+<p>二、表、图是「题注」：编号由 SEQ 域生成，中间插一张表，后面的表号自动后移，不用手改。</p>
+<p>三、正文里「见表 1」「如图 1」引用的是表图上的书签域，按 F9 一起更新。要新插一处：引用 → 交叉引用 → 引用类型选「表」或「图」（没有这两项时选「书签」，名字以 _Tbl / _Fig 开头）。</p>
+</div></body></html>
