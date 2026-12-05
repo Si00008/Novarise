@@ -268,6 +268,10 @@ const STORAGE_KEY = 'Novarise_data';
 // 【11.24】升为 2.4.11：本批新增 分类列表 / 按日便签 / 收藏分类 / 打卡日志 四个字段，
 // 升级后旧存档会整体回写一次（migratedFrom 与新版本不等即触发），之后不再重复写存储
 const DATA_VERSION = '2.4.12';
+// 【2026.12.06 新增（R67）】网页端自己的版本号，只写这一处：
+// 设置面板「关于」与报告页脚（R88）都从这里取，不许在模板里再手写一遍。
+// 目录 2.8-多端上架 不变，本轮改动在 2.8 内 +1；将来复制出 2.9 目录时同步改成 2.9.0。
+const APP_VERSION = '2.8.2';
 const TODO_TYPES = ['工作', '生活', '学习', '效率', '项目', '其他'];
 
 /* ============================================
@@ -419,6 +423,8 @@ const QUOTES = [
   '好好爱自己，是终身浪漫的开始。','做一个温暖的人，像星星一样。','把日子过成诗，把生活过成画。',
   '心若向阳，无畏悲伤。','你笑起来真好看，像春天的花一样。',
 ];
+// 报告模块（core/report.js）要按 currentIdx 取同一句，const 挂不到 window，单独导出一次
+window.QUOTES = QUOTES;
 
 // ---------- 数据兼容迁移 ----------
 function migrateData(raw) {
@@ -2651,7 +2657,9 @@ function bindEvents() {
     });
   });
   document.getElementById('clearCheckinsBtn').addEventListener('click', clearAllCheckins);
-  document.getElementById('exportBtn').addEventListener('click', exportData);
+  // 【2026.12.06 改（R64/R65）】导出与导入各只剩一颗按钮，逻辑搬到 core/report.js：
+  // 导出弹窗要切版本、勾类别，导入要按文件内容分流，都放不进这一处 bindEvents 里。
+  document.getElementById('resetBtn').addEventListener('click', resetData);
   // 【新增】快照恢复
   const snapBtn = document.getElementById('snapRestoreBtn');
   if (snapBtn) snapBtn.addEventListener('click', function () {
@@ -2661,10 +2669,6 @@ function bindEvents() {
     restoreSnapshot(day);
     renderSnapOptions();
   });
-  // 【2026.12.04 改】导入按钮改为 <label for="importFile">，不再用 JS 触发 input.click()：
-  // 微信内置浏览器会把对 display:none 的 input 的 .click() 拦住，表现就是「点了没反应」。
-  document.getElementById('importFile').addEventListener('change', importData);
-  document.getElementById('resetBtn').addEventListener('click', resetData);
 
   // 坚持历程日期选择：选哪一天，就看那一天所在的那一周
   document.getElementById('journeyDate').addEventListener('change', e => {
@@ -2769,42 +2773,9 @@ function applyAvatar(value, source) {
   showToast('头像已更新');
 }
 
-// 导出备份：生成 JSON 文件直接下载
-function exportData() {
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = 'novarise-backup-' + todayStr() + '.json';
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-  showToast('已导出数据备份');
-}
-
-// 导入备份：文件内容经过 migrateData 兼容迁移后再落盘
-function importData(e) {
-  const file = e.target.files && e.target.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = ev => {
-    try {
-      data = migrateData(JSON.parse(ev.target.result));
-      saveData();
-      refreshAll();
-      showToast('数据已导入');
-    } catch (err) {
-      // 【2026.12.04 改】把真实原因露出来一点，手机上看不到控制台，只能靠这句提示判断
-      console.warn('导入失败', err);
-      const why = (err && err.name === 'SyntaxError') ? '这个文件不是冉星导出的 JSON' : ((err && err.message) || '文件读不出来');
-      showToast('导入失败：' + why);
-    }
-  };
-  reader.onerror = () => showToast('导入失败：文件读不出来，换一个再试');
-  reader.readAsText(file);
-  e.target.value = '';
-}
+/* 【2026.12.06 改（R64/R65）】原来的 exportData / importData 两个函数已删除：
+   导出只剩「导出报告」一份 HTML（core/report.js），导入也从同一份文件取数，
+   旧 JSON 仍能读，但入口与格式都归到 report.js 一处，免得再出现三套格式。 */
 
 function resetData() {
   if (!confirm('确定恢复默认数据吗？当前所有待办、打卡、心情记录都会被清空。')) return;
@@ -2926,3 +2897,30 @@ document.addEventListener('DOMContentLoaded', () => {
     closeAiChat();
   });
 });
+
+/* ============================================
+   【2026.12.06 新增（R64）】给 core/report.js 的取数口
+   为什么要有它：data 是脚本作用域的 let，别的文件拿不到；导出必须用内存里这份
+   （可能还没落盘），所以开三个口子：读当前数据、写回导入结果、立刻存快照。
+   只开这三个，别的函数不往外透。
+   ============================================ */
+window.NvLife = {
+  appVersion: APP_VERSION,
+  dataVersion: DATA_VERSION,
+  getData: function () { return data; },
+  // 导入回填：只覆盖文件里带来的字段，没带来的保持原样（外发版缺类不能把现有数据冲掉）
+  applyImported: function (obj, mergeKeys) {
+    if (!obj || typeof obj !== 'object') return false;
+    const next = migrateData(obj);
+    const keys = Array.isArray(mergeKeys) && mergeKeys.length ? mergeKeys : Object.keys(next);
+    keys.forEach(function (k) {
+      if (next[k] !== undefined) data[k] = next[k];
+    });
+    data.version = DATA_VERSION;
+    saveData();
+    refreshAll();
+    return true;
+  },
+  snapshotNow: function (force) { return writeSnapshot(!!force); },
+  listSnapshots: listSnapshots
+};

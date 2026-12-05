@@ -481,6 +481,19 @@
       <div class="setting-control"><div class="toggle" id="darkModeToggle"></div></div>
     </div>
 
+    <!-- 【2026.12.06 新增（R67）】关于：现在跑的是哪一版，取值只认 app.js 的 APP_VERSION -->
+    <div class="setting-row">
+      <div>
+        <div class="setting-label">关于</div>
+        <div class="setting-desc" id="aboutVersion">冉星 Novarise</div>
+        <div class="setting-desc" id="aboutIntro" style="display:none;margin-top:6px;line-height:1.7;">
+          冉星 Novarise 是本地的记录与看板：待办、习惯打卡、心情、便签、坚持历程与游戏面板，数据只存这台设备。
+          报错先说版本号，就是这一行。
+        </div>
+      </div>
+      <div class="setting-control"><button class="btn btn-ghost btn-sm" id="aboutMoreBtn" type="button">简介</button></div>
+    </div>
+
     <div class="setting-row">
       <div><div class="setting-label">显示模块</div><div class="setting-desc">关闭后将隐藏对应卡片</div></div>
     </div>
@@ -531,21 +544,43 @@
     <div class="settings-actions">
       <button class="btn btn-ghost" id="clearCheckinsBtn">清空所有打卡项</button>
     </div>
+    <!-- 【2026.12.06 改（R64/R65）】导出收敛成一颗「导出报告」，导入一颗「导入报告」；
+         原来五颗（导出数据 / 导入数据 / 导出档案 HTML / 导出档案 JSON / 导入档案）全撤。
+         点击导出弹窗里切搬运版 / 外发版，见 core/report.js。 -->
     <div class="settings-actions">
-      <button class="btn btn-ghost" id="exportBtn">📤 导出数据</button>
-      <!-- 【2026.12.04 改】导入按钮由 <button> 换成 <label for>，直接由浏览器唤起选文件，
-           不再靠 JS 对 display:none 的 input 调 .click()——微信内置浏览器会拦这种写法，点了没反应 -->
-      <label class="btn btn-ghost file-pick-label" for="importFile">📥 导入数据</label>
+      <button class="btn btn-primary" id="exportReportBtn" type="button">📤 导出报告</button>
+      <!-- 导入仍然用 label for 唤起选取：微信内置浏览器会拦隐藏 input 的 .click() -->
+      <label class="btn btn-ghost file-pick-label" for="importReportFile">📥 导入报告</label>
+    </div>
+    <p class="set-hint">导出只有一份 HTML：搬运版装全部内容，外发版按类勾选。导入认这份报告，也认旧版 JSON 与档案。</p>
+    <div class="settings-actions">
       <button class="btn btn-danger" id="resetBtn">🔄 恢复默认</button>
     </div>
-    <div class="settings-actions">
-      <button class="btn btn-ghost" id="archiveHtmlBtn">📄 导出档案 HTML</button>
-      <button class="btn btn-ghost" id="archiveJsonBtn">🧾 导出档案 JSON</button>
-      <label class="btn btn-ghost file-pick-label" for="archiveImportFile">📥 导入档案</label>
-    </div>
     <p class="set-hint">导入没反应？微信里点右上角「···」→「在浏览器打开」再试。</p>
-    <input type="file" id="importFile" class="file-pick" accept=".json,application/json,text/plain">
-    <input type="file" id="archiveImportFile" class="file-pick" accept=".json,application/json,text/plain">
+    <input type="file" id="importReportFile" class="file-pick" accept=".html,.json,text/html,application/json,text/plain">
+  </div>
+</div>
+
+<!-- 导出报告弹窗（R64）：右上角切版本；外发版逐类开关；搬运版选用途 -->
+<div class="rpt-overlay" id="rptOverlay">
+  <div class="rpt-card" role="dialog" aria-modal="true" aria-labelledby="rptTitle">
+    <div class="rpt-hd">
+      <h3 id="rptTitle">导出报告</h3>
+      <div class="rpt-seg" id="rptSeg">
+        <button type="button" data-mode="move" class="on">搬运版</button>
+        <button type="button" data-mode="out">外发版</button>
+      </div>
+      <button class="settings-close" id="rptClose" type="button">✕</button>
+    </div>
+    <div class="rpt-body">
+      <p class="rpt-note" id="rptNote"></p>
+      <div id="rptMoveBox"></div>
+      <div id="rptOutBox" style="display:none"></div>
+    </div>
+    <div class="rpt-ft">
+      <button class="btn btn-ghost" id="rptCancel" type="button">取消</button>
+      <button class="btn btn-primary" id="rptDo" type="button">导出这一份</button>
+    </div>
   </div>
 </div>
 <div class="toast" id="toast"></div>
@@ -750,5 +785,6 @@
 <script src="core/datepicker.js"></script>
 <script src="modules/ai/ai.js"></script>
 <script src="modules/life/app.js"></script>
+<script src="core/report.js"></script>
 </body>
 </html>
