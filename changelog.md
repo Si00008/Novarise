@@ -180,3 +180,10 @@
 - **导入侧**：`doImportFile()` 仍按 `Object.keys(parsed.data)` 回填，四项天然进 `applyImported()` → `refreshAll()` 里已有 `applyTheme()` / `applyModuleVisibility()` / `renderAvatar()`，不用再补调用；提示里加一句「设置 N 项（主题/头像/模块）」
 - **两端口径一致**：桌面 `core\report_html.py::payload()` 同样只在搬运版带这四项，`core\storage.py::_import_report_html()` 逐项校验后写回，并把 `theme_color/dark` 记进 `imported_settings` 供设置页写回 config；桌面导出前把 config 现状盖进副本（原来导出的一直是出厂默认灰）
 - **验证**：node 侧两版制实测——搬运版数据段 12 个键含四项、外发版 8 个键不含；桌面 Store 三条实测（搬运版写回 4 项 + `imported_settings`、外发版设置不动、`themeColor="red"`/`darkMode="yes"` 坏值一律不写）
+
+
+## [2026.12.07] - 网页端 · 12-03 起这批小结 · v2.8.0→2.8.9（已推）
+- 报告两版制，导出导入各一颗按钮
+- 报告改成视图矩阵，游戏单开一页
+- 版式自适应，两列封顶 1480
+- 设置随搬运版走，归档页改示意
