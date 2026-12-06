@@ -26,7 +26,7 @@
   var ARC_KEY = 'novarise_archive_v1';
   var WD_CN = ['一', '二', '三', '四', '五', '六', '日'];
   var WEEKS = 6;                       // 心情热力 / 打卡链条统一看最近 6 周（42 天，够覆盖一个月又不会拉长）
-  var APP_V = '2.8.6';
+  var APP_V = '2.8.9';
 
   /* 可勾选的类。默认全开 = 与搬运版同内容，只是路径不同。 */
   var CATS = [
@@ -199,8 +199,16 @@
 
   /* ---------------- 数据段（导入靠它回填） ---------------- */
 
-  function pickLife(life, cats) {
+  function pickLife(life, cats, mode) {
     var out = { nickname: (life && life.nickname) || '', version: (life && life.version) || '' };
+    // 【2026.12.06 增（设置随报告同步）】搬运版带四项设置，导入端回写并立刻刷界面；
+    // 外发版一律不带——头像/主题色/深色/模块开关是个人配置，报告要能给外人看。
+    if (mode !== 'out' && life) {
+      if (typeof life.avatar === 'string') out.avatar = life.avatar;
+      if (typeof life.themeColor === 'string') out.themeColor = life.themeColor;
+      if (typeof life.darkMode === 'boolean') out.darkMode = life.darkMode;
+      if (life.modules && typeof life.modules === 'object') out.modules = life.modules;
+    }
     if (hasCat(cats, 'todo')) out.todos = (life && life.todos) || [];
     if (hasCat(cats, 'checkin')) {
       out.checkins = (life && life.checkins) || [];
@@ -234,7 +242,7 @@
       dataVersion: rep.meta.dataVersion,
       exportedAt: rep.meta.exportedAt,
       source: rep.meta.source,
-      data: pickLife(rep.life, rep.cats),
+      data: pickLife(rep.life, rep.cats, rep.mode),
       archive: pickArchive(rep.archive, rep.cats)
     };
   }
@@ -1321,6 +1329,12 @@
       }
       var msg = [];
       if (lifeKeys.length) msg.push('生活数据 ' + lifeKeys.length + ' 项');
+      // 【2026.12.06 增（设置随报告同步）】搬运版会带设置四项，导入后标题栏、
+      // 主题色与模块显隐会跟着变，得在提示里说清楚，不然用户以为只是换了数据。
+      var setN = parsed.data ? ['avatar', 'themeColor', 'darkMode', 'modules'].filter(function (k) {
+        return Object.prototype.hasOwnProperty.call(parsed.data, k);
+      }).length : 0;
+      if (setN) msg.push('设置 ' + setN + ' 项（主题/头像/模块）');
       if (parsed.archive) msg.push('游戏档案 ' + (updated ? updated + ' 个板块' : '无更新'));
       toast('已导入：' + (msg.join('，') || '没有可写的内容'));
     };

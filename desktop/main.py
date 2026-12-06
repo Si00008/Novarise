@@ -185,7 +185,32 @@ def selftest() -> int:
             "可用" if okscore else "不符预期", c_full["score"], c_full["grade"],
             c_zero["score"], c_zero["grade"], c_norm["score"], c_norm["grade"],
             c_notime["score"]))
-        okall = (n == len(PAGE_REGISTRY) and not bad and okjs and okpay and okscore)
+        # 2026.12.06（本轮设置随报告同步加）：四项设置只准在搬运版里出现。
+        # 搬错方向就是隐私事故（外发版把头像/主题色带出去），所以写死三个断言：
+        # 搬运版必须带、外发版必须没有、导入回读能拿到同一份值。
+        oksettings = False
+        try:
+            s_sample = {"version": "2.4.12", "themeColor": "#F06292",
+                        "darkMode": True, "avatar": "🐰",
+                        "modules": {"todo": True, "habit": False}}
+            mv = R.read_payload(R.build_html(s_sample, "自检", mode="move", cats=["todo"])) or {}
+            out = R.read_payload(R.build_html(s_sample, "自检", mode="out", cats=["todo"])) or {}
+            mv_life = (mv.get("data") or {})
+            out_life = (out.get("data") or {})
+            oksettings = (mv_life.get("themeColor") == "#F06292"
+                          and mv_life.get("darkMode") is True
+                          and (mv_life.get("modules") or {}).get("habit") is False
+                          and "themeColor" not in out_life
+                          and "darkMode" not in out_life
+                          and "modules" not in out_life
+                          and "avatar" not in out_life)
+            lines.append("设置随报告 %s（搬运版带 %d 项，外发版 %d 项）" % (
+                "可用" if oksettings else "不符预期",
+                len([k for k in ("avatar", "themeColor", "darkMode", "modules") if k in mv_life]),
+                len([k for k in ("avatar", "themeColor", "darkMode", "modules") if k in out_life])))
+        except Exception as e:
+            lines.append("设置随报告 异常: %r" % e)
+        okall = (n == len(PAGE_REGISTRY) and not bad and okjs and okpay and okscore and oksettings)
         lines.append("结论: " + ("通过" if okall else "不通过"))
         code = 0 if okall else 1
         win.close()

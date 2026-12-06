@@ -162,6 +162,9 @@ class Store(QObject):
         self.snap_dir = os.path.join(self.dir, "snapshots")
         os.makedirs(self.snap_dir, exist_ok=True)
         self.data = self._load()
+        # 2026.12.06 增（设置随报告同步）：最近一次「导入报告」带回的设置项，
+        # 只剩 theme_color / dark 两个键；设置页读它写回 config，别处不用。
+        self.imported_settings = {}
 
         self._timer = QTimer(self)
         self._timer.setSingleShot(True)
@@ -278,7 +281,8 @@ class Store(QObject):
                 if k in life]
         arc = pay.get("archive") if isinstance(pay.get("archive"), dict) else None
         panels = (arc or {}).get("panels") if isinstance((arc or {}).get("panels"), dict) else {}
-        if not keys and not panels:
+        sfields = [k for k in ("avatar", "themeColor", "darkMode", "modules") if k in life]
+        if not keys and not panels and not sfields:
             return False, "这份报告里没有可写入的数据"
 
         mode = pay.get("mode") or "move"
@@ -300,6 +304,42 @@ class Store(QObject):
         if not str(next_data.get("nickname") or "").strip() and life.get("nickname"):
             next_data["nickname"] = life["nickname"]
 
+        # 2026.12.06 增（设置随报告同步，与网页端 doImportFile 同语义）：
+        # 搬运版报告里带 avatar/themeColor/darkMode/modules 四项，逐项校验后写回 data。
+        # 桌面界面目前只有「主题色 / 深色」两项真设置（存在 config 里），所以这两项
+        # 另记进 imported_settings，由设置页写回 config 并立刻 apply_theme；
+        # 头像 / 模块开关桌面没有对应 UI，只落 data 供下次导出原样带回，不误导用户。
+        # 外发版导出时四项已剔除，这里拿不到字段，本机设置保持不动；坏值一律不写。
+        got_settings = []
+        self.imported_settings = {}
+        if mode != "out":
+            th = life.get("themeColor")
+            if (isinstance(th, str) and len(th) == 7 and th[0] == "#"
+                    and all(c in "0123456789abcdefABCDEF" for c in th[1:])):
+                next_data["themeColor"] = th
+                self.imported_settings["theme_color"] = th
+                got_settings.append("主题色")
+            if isinstance(life.get("darkMode"), bool):
+                next_data["darkMode"] = bool(life["darkMode"])
+                self.imported_settings["dark"] = bool(life["darkMode"])
+                got_settings.append("深色")
+            av = life.get("avatar")
+            if isinstance(av, str) and av.strip():
+                next_data["avatar"] = av
+                got_settings.append("头像")
+            mods = life.get("modules")
+            if isinstance(mods, dict) and mods:
+                cur = next_data.get("modules")
+                cur = dict(cur) if isinstance(cur, dict) else {}
+                n_mod = 0
+                for mk, mv in mods.items():
+                    if isinstance(mv, bool):
+                        cur[str(mk)] = mv
+                        n_mod += 1
+                if n_mod:
+                    next_data["modules"] = cur
+                    got_settings.append("模块开关 %d 项" % n_mod)
+
         self.data = next_data
         self.save_now()
         self.changed.emit()
@@ -307,6 +347,8 @@ class Store(QObject):
         parts = []
         if keys:
             parts.append("生活数据 %d 项（%s）" % (len(keys), "、".join(keys)))
+        if got_settings:
+            parts.append("设置 %d 项（%s）" % (len(got_settings), "、".join(got_settings)))
         if merged_games:
             parts.append("游戏档案 %d 个板块" % merged_games)
         msg = "导入成功：" + "，".join(parts)

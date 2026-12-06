@@ -108,13 +108,17 @@ def payload(data, nickname="", mode="move", purpose="backup", cats=None,
     life = {
         "nickname": nickname or d.get("nickname") or "",
         "version": d.get("version") or DATA_VERSION,
-        # 设置快照要用的展示字段：不进六类开关，但报告里「设置快照」那张卡要它
-        # （网页端是把整份 life 交给 buildHTML，桌面只交数据段，所以这里补上）
-        "avatar": d.get("avatar") or "",
-        "themeColor": d.get("themeColor") or "",
-        "darkMode": bool(d.get("darkMode")),
-        "modules": d.get("modules") if isinstance(d.get("modules"), dict) else {},
     }
+    # 2026.12.06 改（本轮设置随报告同步）：四项设置只在「搬运版」里带，
+    # 外发版剔干净——报告是给外人看的，头像/主题色/深色/模块开关属于个人配置，
+    # 不外发。搬回自己另一台机器时才有意义，导入端据此回写并立刻刷界面。
+    if mode != "out":
+        life.update({
+            "avatar": d.get("avatar") or "",
+            "themeColor": d.get("themeColor") or "",
+            "darkMode": bool(d.get("darkMode")),
+            "modules": d.get("modules") if isinstance(d.get("modules"), dict) else {},
+        })
     if "todo" in on:
         life["todos"] = d.get("todos") or []
     if "checkin" in on:

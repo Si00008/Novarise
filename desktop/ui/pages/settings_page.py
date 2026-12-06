@@ -219,7 +219,13 @@ class SettingsPage(BasePage):
         path, _ = QFileDialog.getSaveFileName(self, "导出报告", default, "HTML (*.html)")
         if not path:
             return
-        ok, msg = report_html.write(path, self.ctx.data,
+        # 2026.12.06 增（设置随报告同步）：桌面真正的设置存在 config 里
+        # （theme_color / dark），data 里那两个字段只是默认值。导出前把 config 的
+        # 现状盖进副本，报告带的才是用户当前的设置，不是出厂灰。
+        data = dict(self.ctx.data)
+        data["themeColor"] = str(self.ctx.config.get("theme_color") or "#6CB4EE")
+        data["darkMode"] = bool(self.ctx.config.get("dark"))
+        ok, msg = report_html.write(path, data,
                                     str(self.ctx.data.get("nickname") or ""),
                                     mode=mode, purpose=purpose, cats=cats)
         self.data_state.setText(msg)
@@ -247,6 +253,16 @@ class SettingsPage(BasePage):
             reload_all = getattr(self.ctx, "reload_all_fn", None)
             if reload_all:
                 reload_all()
+            # 2026.12.06 增（设置随报告同步）：报告里带了主题色 / 深色时，写回 config
+            # 再重刷样式——桌面真设置存在 config 里，只改 data 界面不会变。
+            imp = getattr(self.ctx.store, "imported_settings", None) or {}
+            if imp.get("theme_color"):
+                self.ctx.config.set("theme_color", imp["theme_color"])
+            if "dark" in imp:
+                self.ctx.config.set("dark", bool(imp["dark"]))
+            apply_theme = getattr(self.ctx, "apply_theme_fn", None)
+            if apply_theme:
+                apply_theme()
             self.refresh()
         QMessageBox.information(self, "导入", msg)
 
