@@ -163,8 +163,11 @@ class LolPanel(QWidget):
         dark = bool(self.ctx.config.get("dark"))
         self._pal = DARK if dark else LIGHT
         self._primary = primary
-        self._win_color = "#3DBE8B" if dark else "#1F9D6B"
-        self._lose_color = "#E06C75" if dark else "#C0453E"
+        # 【2026.12.06 A44】胜负配色统一取 theme.py，页面里不再散写色值
+        self._win_color = self._pal["win"]
+        self._lose_color = self._pal["lose"]
+        self._win_bg = self._pal["win_bg"]
+        self._lose_bg = self._pal["lose_bg"]
 
         # ---- 连接状态 ----
         _, top = self._card(self.lay, "客户端连接")
@@ -536,8 +539,11 @@ class LolPanel(QWidget):
                 if c == 0:
                     it.setData(Qt.UserRole, m.get("game_id"))
                 t.setItem(i, c, it)
-            # 胜负用前景色标出来，不额外加控件
+            # 【2026.12.06 A44】胜负整行铺底 + 胜/负两字加深，一眼分出胜场负场
             color = self._win_color if win else self._lose_color
+            bg = QColor(self._win_bg if win else self._lose_bg)
+            for c in range(len(cells)):
+                t.item(i, c).setBackground(bg)
             t.item(i, 1).setForeground(QColor(color))
 
         for i in range(t.rowCount()):
@@ -793,10 +799,12 @@ class LolPanel(QWidget):
                 _fmt_int(p.get("gold")),
                 _fmt_int(p.get("damage")),
             ]
+            bg = QColor(self._win_bg if win else self._lose_bg)
             for c, text in enumerate(cells):
                 it = QTableWidgetItem(str(text))
                 if c in (0, 3, 4, 5):
                     it.setTextAlignment(Qt.AlignCenter)
+                it.setBackground(bg)      # 【2026.12.06 A44】单场 5v5 与战绩表同一套底色
                 t.setItem(i, c, it)
             t.setRowHeight(i, 26)
         t.setVisible(True)

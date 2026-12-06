@@ -161,9 +161,33 @@ def selftest() -> int:
                     "可回读" if okpay else "回读失败", len(page), len(got.get("omitted") or [])))
             except Exception as e:
                 lines.append("报告数据段 异常: %r" % e)
-        lines.append("结论: " + ("通过" if (n == len(PAGE_REGISTRY) and not bad
-                                        and okjs and okpay) else "不通过"))
-        code = 0 if (n == len(PAGE_REGISTRY) and not bad and okjs and okpay) else 1
+        # 2026.12.06（A53 加）：单场评分纯函数。分数只影响「看趋势」，算错了界面不会报错，
+        # 所以把边界场次写死在这里：满分局必须 10.0/S，空场必须 0.0/C，
+        # 没有时长的一场不能被 0 除拖成 C，脏数据（字符串/None）不能抛异常。
+        from core import lcu_score as SC
+        c_full = SC.score_match({"kills": 10, "deaths": 0, "assists": 20, "cs": 240,
+                                 "damage": 30000, "duration_min": 30, "win": True})
+        c_zero = SC.score_match({"kills": 0, "deaths": 0, "assists": 0, "cs": 0,
+                                 "damage": 0, "duration_min": 0, "win": False})
+        c_notime = SC.score_match({"kills": 3, "deaths": 1, "assists": 0, "cs": 200,
+                                   "damage": 20000, "duration_min": 0, "win": True})
+        c_norm = SC.score_match({"kills": 5, "deaths": 5, "assists": 5, "cs": 180,
+                                 "damage": 18000, "duration_min": 30, "win": True})
+        c_dirty = SC.score_match({"kills": "7", "deaths": None, "assists": 3, "cs": "150",
+                                  "damage": None, "duration_min": 25, "win": 1})
+        okscore = (c_full["score"] == 10.0 and c_full["grade"] == "S"
+                   and c_zero["score"] == 0.0 and c_zero["grade"] == "C"
+                   and c_notime["parts"]["has_time"] is False and c_notime["score"] == 3.5
+                   and c_norm["grade"] == "B" and c_norm["score"] == 5.4
+                   and c_dirty["score"] == 7.5 and c_dirty["grade"] == "A"
+                   and c_full["note"] == SC.NOTE)
+        lines.append("单场评分 %s（满分 %.1f/%s，空场 %.1f/%s，一般局 %.1f/%s，无时长 %.1f）" % (
+            "可用" if okscore else "不符预期", c_full["score"], c_full["grade"],
+            c_zero["score"], c_zero["grade"], c_norm["score"], c_norm["grade"],
+            c_notime["score"]))
+        okall = (n == len(PAGE_REGISTRY) and not bad and okjs and okpay and okscore)
+        lines.append("结论: " + ("通过" if okall else "不通过"))
+        code = 0 if okall else 1
         win.close()
     except Exception as e:
         import traceback

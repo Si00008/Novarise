@@ -32,6 +32,11 @@ LIGHT = {
     "hover": "#EAF2FB",
     "input": "#FFFFFF",
     "danger": "#C0453E",
+    # 【2026.12.06 A44】胜负配色：前景色与整行底色，两个主题各一套，页面只从这里取
+    "win": "#1F9D6B",
+    "lose": "#C0453E",
+    "win_bg": "#E9F7F0",
+    "lose_bg": "#FDECEA",
 }
 
 DARK = {
@@ -44,6 +49,10 @@ DARK = {
     "hover": "#26303F",
     "input": "#232B38",
     "danger": "#E06C75",
+    "win": "#3DBE8B",
+    "lose": "#E06C75",
+    "win_bg": "#1D332C",
+    "lose_bg": "#3A2629",
 }
 
 _TEMPLATE = """
