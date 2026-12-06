@@ -1,0 +1,188 @@
+# -*- coding: utf-8 -*-
+"""冉星 · 桌面版入口。
+
+启动顺序：单实例锁 → Qt 应用 → 主窗口。
+单实例是必要的：两个实例同时写 data.json 会互相覆盖。
+"""
+import os
+import subprocess
+import sys
+import tempfile
+
+# 保证从任意目录双击都能 import 到同目录的 core / ui
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from PySide6.QtCore import QLockFile, Qt, QTimer
+from PySide6.QtWidgets import QApplication, QMessageBox
+
+from core.appinfo import APP_NAME, APP_EN, APP_TITLE
+
+
+def _arg(name: str):
+    """读命令行参数：--goto=lol 或 --goto lol 都认。"""
+    for a in sys.argv[1:]:
+        if a == "--" + name:
+            return ""
+        if a.startswith("--%s=" % name):
+            return a.split("=", 1)[1]
+    return None
+
+
+def _launch_main(goto: str = "") -> None:
+    """另起一个冉星主进程（守望模式用）。"""
+    if getattr(sys, "frozen", False):
+        cmd = [sys.executable]
+    else:
+        cmd = [sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "main.py")]
+    if goto:
+        cmd.append("--goto=" + goto)
+    subprocess.Popen(cmd, close_fds=True)
+
+
+def _main_running() -> bool:
+    """主程序是否已经在跑：靠它自己那把单实例锁判断。"""
+    lock = QLockFile(os.path.join(tempfile.gettempdir(), "novarise_desktop.lock"))
+    if lock.tryLock(0):
+        lock.unlock()
+        return False
+    return True
+
+
+def watch() -> int:
+    """后台守望：不占窗口，每 3 秒看一眼英雄联盟客户端，出现就把主程序拉起来。
+
+    这是「打开 LOL，冉星自己起来并跳到游戏数据 › 英雄联盟」的实现。
+    只读进程列表，不注入、不改客户端。
+    """
+    app = QApplication(sys.argv)
+    app.setApplicationName(APP_EN)
+    app.setOrganizationName("Si00008")
+
+    lock = QLockFile(os.path.join(tempfile.gettempdir(), "novarise_watch.lock"))
+    lock.setStaleLockTime(0)
+    if not lock.tryLock(200):
+        return 0                      # 已经有一个守望在跑
+
+    from core import lcu
+
+    timer = QTimer()
+    timer.setInterval(3000)
+
+    def tick():
+        try:
+            if lcu.is_running() and not _main_running():
+                _launch_main("lol")
+        except Exception:
+            pass
+
+    timer.timeout.connect(tick)
+    timer.start()
+    try:
+        return app.exec()
+    finally:
+        lock.unlock()
+
+
+def main() -> int:
+    app = QApplication(sys.argv)
+    app.setApplicationName(APP_EN)
+    # 故意不设 setApplicationDisplayName：Windows 会把它拼在窗口标题后面，
+    # 变成「冉星 Novarise  1.0.0 - 冉星 Novarise」这种重复。
+    app.setOrganizationName("Si00008")
+
+    # 单实例：同一台电脑只允许开一个冉星
+    lock_path = os.path.join(tempfile.gettempdir(), "novarise_desktop.lock")
+    lock = QLockFile(lock_path)
+    lock.setStaleLockTime(0)
+    if not lock.tryLock(200):
+        QMessageBox.information(None, APP_NAME, "冉星已经在运行了，切到那个窗口就行。")
+        return 0
+
+    try:
+        from ui.main_window import MainWindow
+        win = MainWindow()
+        target = _arg("goto") or ""
+        if target and not win.goto(target):
+            win.toast("没有叫 %s 的页面" % target)
+        win.show()
+        return app.exec()
+    except Exception as e:
+        import traceback
+        QMessageBox.critical(None, APP_NAME + " 启动失败",
+                             "启动时出错：\n%s\n\n详情已写入日志。\n%s" % (e, traceback.format_exc(limit=3)))
+        return 1
+    finally:
+        lock.unlock()
+
+
+def selftest() -> int:
+    """打包后自证：八个页面是否都装上了，有没有一页变成「加载失败」。
+
+    为什么需要这个：页面是按字符串动态导入的，打包工具容易漏包；
+    漏了程序照样能起，只是悄悄少几页——不主动检查是看不出来的。
+    用法： Novarise.exe --selftest
+    结果同时打印到标准输出并写入 %TEMP%\novarise_selftest.txt
+    """
+    os.environ["QT_QPA_PLATFORM"] = "offscreen"
+    lines = []
+    code = 1
+    try:
+        app = QApplication.instance() or QApplication([])
+        from core.appinfo import VERSION, BUILD_DATE   # 2026.12.02 加（R05）：自检要能读出当前版本
+        from ui.main_window import MainWindow, PAGE_REGISTRY, PlaceholderPage
+        win = MainWindow()
+        n = win.stack.count()
+        bad = [getattr(win.stack.widget(i), "title", "?")
+               for i in range(n) if isinstance(win.stack.widget(i), PlaceholderPage)]
+        lines.append("版本 %s（构建 %s）" % (VERSION, BUILD_DATE))
+        lines.append("页面数 %d / 注册表 %d" % (n, len(PAGE_REGISTRY)))
+        lines.append("加载失败的页面: %s" % (bad if bad else "无"))
+        # 2026.12.06（1.0.1019 加）：报告模板有没有打进包、数据段能不能回读
+        # 报告改成「只出数据 + 内嵌网页版模板」，模板漏包时程序照跑、导出才炸，
+        # 所以这里主动查一遍：模板在不在、导出 → 读回 → 数据对不对。
+        from core import report_html as R
+        js = R.web_js()
+        okjs = len(js) > 20000 and "NvReport" in js
+        lines.append("报告模板 %d B %s" % (len(js), "可用" if okjs else "缺失/过短"))
+        okpay = False
+        if okjs:
+            sample = {"version": "2.4.12",
+                      "todos": [{"id": "t1", "text": "自检", "done": False,
+                                 "date": "2026-01-01", "type": "工作"}],
+                      "quote": {"currentIdx": 0, "favorites": [{"text": "自检句"}]}}
+            try:
+                page = R.build_html(sample, "自检", mode="out", cats=["todo"])
+                got = R.read_payload(page) or {}
+                okpay = (got.get("schema") == R.RPT_SCHEMA
+                         and isinstance(got.get("data"), dict)
+                         and len(got["data"].get("todos") or []) == 1
+                         and got.get("omitted"))
+                lines.append("报告数据段 %s（%d B，省略 %d 类）" % (
+                    "可回读" if okpay else "回读失败", len(page), len(got.get("omitted") or [])))
+            except Exception as e:
+                lines.append("报告数据段 异常: %r" % e)
+        lines.append("结论: " + ("通过" if (n == len(PAGE_REGISTRY) and not bad
+                                        and okjs and okpay) else "不通过"))
+        code = 0 if (n == len(PAGE_REGISTRY) and not bad and okjs and okpay) else 1
+        win.close()
+    except Exception as e:
+        import traceback
+        lines.append("异常: %r" % e)
+        lines.append(traceback.format_exc())
+    text = "\n".join(lines)
+    path = os.path.join(tempfile.gettempdir(), "novarise_selftest.txt")
+    try:
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+    except Exception:
+        pass
+    print(text)
+    return code
+
+
+if __name__ == "__main__":
+    if "--selftest" in sys.argv:
+        sys.exit(selftest())
+    if "--watch" in sys.argv:
+        sys.exit(watch())
+    sys.exit(main())

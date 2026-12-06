@@ -1,0 +1,283 @@
+# -*- coding: utf-8 -*-
+"""主题：一套 QSS，浅色 / 深色可切，主题色可改。
+
+为什么用 QSS 而不是手搓样式：Qt 的样式表接近 CSS，改外观不用碰布局，
+和你网页那套 .css 的心智是一致的。
+"""
+import os
+import sys
+
+
+def _asset(rel: str) -> str:
+    """取 assets 下的资源绝对路径。源码跑取源码目录，打包后取解包目录。"""
+    for base in (getattr(sys, "_MEIPASS", ""),
+                 os.path.dirname(os.path.dirname(os.path.abspath(__file__)))):
+        if not base:
+            continue
+        p = os.path.join(base, "assets", rel)
+        if os.path.isfile(p):
+            return p.replace("\\", "/")
+    return ""
+
+
+CHECK_ICON = _asset("勾选.png")
+
+LIGHT = {
+    "bg": "#F4F6FA",
+    "card": "#FFFFFF",
+    "border": "#E3E8EF",
+    "text": "#1F2937",
+    "text2": "#6B7280",
+    "text3": "#9CA3AF",
+    "hover": "#EAF2FB",
+    "input": "#FFFFFF",
+    "danger": "#C0453E",
+}
+
+DARK = {
+    "bg": "#161A22",
+    "card": "#1F2530",
+    "border": "#2E3746",
+    "text": "#E8EDF5",
+    "text2": "#9BA6B8",
+    "text3": "#6B7789",
+    "hover": "#26303F",
+    "input": "#232B38",
+    "danger": "#E06C75",
+}
+
+_TEMPLATE = """
+QWidget {{
+    background: {bg};
+    color: {text};
+    font-family: "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+    font-size: 13px;
+}}
+QLabel {{ background: transparent; }}
+QLabel#H1 {{ font-size: 20px; font-weight: 600; }}
+QLabel#H2 {{ font-size: 15px; font-weight: 600; }}
+QLabel#Muted {{ color: {text2}; }}
+QLabel#Dim {{ color: {text3}; font-size: 12px; }}
+
+QFrame#Card {{
+    background: {card};
+    border: 1px solid {border};
+    border-radius: 12px;
+}}
+QFrame#Side {{
+    background: {card};
+    border: none;
+    border-right: 1px solid {border};
+    border-radius: 0;
+}}
+QFrame#Sep {{ background: {border}; max-height: 1px; min-height: 1px; border: none; }}
+
+QPushButton {{
+    background: {card};
+    border: 1px solid {border};
+    border-radius: 8px;
+    padding: 6px 14px;
+    color: {text};
+}}
+QPushButton:hover {{ background: {hover}; border-color: {primary}; }}
+QPushButton:pressed {{ background: {border}; }}
+QPushButton:disabled {{ color: {text3}; border-color: {border}; }}
+QPushButton#Primary {{
+    background: {primary}; border: 1px solid {primary}; color: #FFFFFF; font-weight: 600;
+}}
+QPushButton#Primary:hover {{ background: {primary_dark}; border-color: {primary_dark}; }}
+QPushButton#Ghost {{ background: transparent; border: 1px solid transparent; color: {text2}; padding: 4px 8px; }}
+QPushButton#Ghost:hover {{ color: {primary}; border-color: transparent; }}
+
+QLineEdit, QTextEdit, QComboBox, QSpinBox, QDateEdit {{
+    background: {input};
+    border: 1px solid {border};
+    border-radius: 8px;
+    padding: 6px 10px;
+    color: {text};
+    selection-background-color: {primary};
+}}
+QLineEdit:focus, QTextEdit:focus, QComboBox:focus {{ border-color: {primary}; }}
+QComboBox::drop-down {{ border: none; width: 18px; }}
+
+QListWidget {{
+    background: transparent;
+    border: none;
+    outline: none;
+    padding: 6px;
+}}
+QListWidget::item {{
+    padding: 9px 12px;
+    border-radius: 8px;
+    color: {text2};
+    margin-bottom: 2px;
+}}
+QListWidget::item:selected {{ background: {hover}; color: {primary}; font-weight: 600; }}
+QListWidget::item:hover {{ background: {hover}; }}
+
+QScrollArea {{ border: none; background: transparent; }}
+QScrollBar:vertical {{ background: transparent; width: 10px; margin: 2px; }}
+QScrollBar::handle:vertical {{ background: {border}; border-radius: 5px; min-height: 30px; }}
+QScrollBar::handle:vertical:hover {{ background: {text3}; }}
+QScrollBar::add-line, QScrollBar::sub-line {{ height: 0; }}
+QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent; }}
+QScrollBar:horizontal {{ height: 0; }}
+
+QTableWidget {{
+    background: {card};
+    border: 1px solid {border};
+    border-radius: 8px;
+    gridline-color: {border};
+}}
+QHeaderView::section {{
+    background: {bg};
+    color: {text2};
+    border: none;
+    border-bottom: 1px solid {border};
+    padding: 6px;
+}}
+QTableWidget::item {{ padding: 4px; }}
+QTableWidget::item:selected {{ background: {hover}; color: {primary}; }}
+
+QCheckBox {{ color: {text}; spacing: 6px; background: transparent; }}
+QRadioButton {{ background: transparent; }}
+QCheckBox::indicator {{ width: 15px; height: 15px; border: 1px solid {border}; border-radius: 4px; background: {input}; }}
+QCheckBox::indicator:checked {{ background: {primary}; border-color: {primary}; {check_rule} }}
+QCheckBox::indicator:hover {{ border-color: {primary}; }}
+
+/* 2026.12.02 新增：心情词表、历史小卡、日期框（R08/R09/R10） */
+QFrame#MoodGroup {{ background: {bg}; border: 1px solid {border}; border-radius: 10px; }}
+QFrame#MiniCard {{ background: {input}; border: 1px solid {border}; border-radius: 10px; }}
+QFrame#MoodBlank {{ background: transparent; border: none; }}
+QPushButton#MoodWord {{
+    background: {input}; border: 1px solid {border}; border-radius: 12px;
+    padding: 3px 10px; font-size: 13px; color: {text};
+}}
+QPushButton#MoodWord:hover {{ border-color: {primary}; color: {primary}; }}
+QPushButton#MoodWord:checked {{
+    background: {primary}; border-color: {primary}; color: #FFFFFF; font-weight: 600;
+}}
+QPushButton#DateField {{
+    background: {input}; border: 1px solid {border}; border-radius: 8px;
+    padding: 6px 12px; color: {text}; text-align: left;
+}}
+QPushButton#DateField:hover {{ border-color: {primary}; }}
+
+/* 2026.12.06 新增：今日页合并版（R85）/ 待办卡片（R19）/ 打卡 ±1（R20）
+   数值、分段按钮、条目卡片这三样在今日、待办、打卡三页都要用，统一放这里 */
+QLabel#Num {{ font-size: 19px; font-weight: 600; color: {text}; }}
+QPushButton#Seg {{
+    background: {input}; border: 1px solid {border}; border-radius: 7px;
+    padding: 4px 12px; color: {text2};
+}}
+QPushButton#Seg:hover {{ border-color: {primary}; color: {primary}; }}
+QPushButton#Seg:checked {{
+    background: {primary}; border-color: {primary}; color: #FFFFFF; font-weight: 600;
+}}
+QFrame#TodoCard {{ background: {input}; border: 1px solid {border}; border-radius: 10px; }}
+QFrame#TodoCard:hover {{ border-color: {primary}; }}
+QFrame#TodoCard[done="true"] {{ background: {bg}; }}
+QProgressBar {{
+    background: {border}; border: none; border-radius: 5px;
+}}
+QProgressBar::chunk {{ background: {primary}; border-radius: 5px; }}
+QPushButton#Plus {{
+    background: {input}; border: 1px solid {border}; border-radius: 7px;
+    padding: 0px; color: {text2}; font-size: 14px; font-weight: 600;
+}}
+QPushButton#Plus:hover {{ border-color: {primary}; color: {primary}; }}
+QTextEdit#Note {{ border: 1px dashed {border}; border-radius: 10px; background: {input}; }}
+
+QToolTip {{ background: {card}; color: {text}; border: 1px solid {border}; padding: 4px; }}
+QStatusBar {{ background: {card}; color: {text2}; border-top: 1px solid {border}; }}
+
+/* 2026.12.02 新增：右上角「!」与模型对照浮层（心情页 / 报告同一口径） */
+QPushButton#HelpQ {{
+    background: {input}; border: 1px solid {border}; border-radius: 13px;
+    color: {primary}; font-size: 14px; font-weight: 700; padding: 0px;
+}}
+QPushButton#HelpQ:hover {{ border-color: {primary}; }}
+QFrame#HelpPop {{
+    background: {card}; border: 1px solid {border}; border-radius: 12px;
+}}
+
+/* 2026.12.02 新增：日历浮层（R36），替代 QCalendarWidget 的原生 Windows 皮肤 */
+QFrame#DatePop {{
+    background: {card}; border: 1px solid {border}; border-radius: 14px;
+}}
+QPushButton#CalTitle {{
+    background: transparent; border: 1px solid transparent; border-radius: 6px;
+    color: {text}; font-size: 15px; font-weight: 600; padding: 3px 10px;
+}}
+QPushButton#CalTitle:hover {{ background: {hover}; color: {primary}; }}
+QLineEdit#CalTitleEdit {{
+    background: {input}; border: 1px solid {primary}; border-radius: 6px;
+    padding: 2px 8px; font-size: 13px; color: {text};
+}}
+QPushButton#CalNav {{
+    background: transparent; border: none; border-radius: 6px;
+    color: {text2}; font-size: 16px; padding: 0px;
+}}
+QPushButton#CalNav:hover {{ background: {hover}; color: {primary}; }}
+QLabel#CalHead {{ color: {text3}; font-size: 11px; background: transparent; }}
+QPushButton#CalDay {{
+    background: transparent; border: 1px solid transparent; border-radius: 10px;
+    color: {text}; font-size: 13px; padding: 0px;
+}}
+QPushButton#CalDay:hover {{ background: {hover}; color: {primary}; border-color: transparent; }}
+QPushButton#CalDay[out="true"] {{ color: {text3}; }}
+QPushButton#CalDay[wday="true"] {{ color: {text2}; }}
+QPushButton#CalDay[today="true"] {{
+    border: 1px solid {primary}; color: {primary}; font-weight: 600;
+}}
+QPushButton#CalDay[sel="true"] {{
+    background: {primary}; border: 1px solid {primary}; color: #FFFFFF; font-weight: 600;
+}}
+
+/* 2026.12.02 新增：确认弹窗（R38），替代 QMessageBox 的系统皮肤 */
+QFrame#ConfirmCard {{
+    background: {card}; border: 1px solid {border}; border-radius: 14px;
+}}
+QLabel#ConfirmTitle {{ font-size: 16px; font-weight: 600; color: {text}; }}
+QLabel#ConfirmText {{ font-size: 13px; color: {text2}; }}
+QPushButton#Danger {{
+    background: {danger}; border: 1px solid {danger}; color: #FFFFFF; font-weight: 600;
+}}
+QPushButton#Danger:hover {{ background: {danger_dark}; border-color: {danger_dark}; }}
+"""
+
+
+def _shift(hex_color: str, amount: int) -> str:
+    """把主题色压暗一点，用于按钮悬停态。"""
+    try:
+        h = hex_color.lstrip("#")
+        r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+        r, g, b = [max(0, min(255, c + amount)) for c in (r, g, b)]
+        return "#%02X%02X%02X" % (r, g, b)
+    except Exception:
+        return hex_color
+
+
+def qss(theme_color: str = "#6CB4EE", dark: bool = False) -> str:
+    palette = dict(DARK if dark else LIGHT)
+    palette["primary"] = theme_color or "#6CB4EE"
+    palette["primary_dark"] = _shift(palette["primary"], -28)
+    palette["danger_dark"] = _shift(palette["danger"], -28)
+    # 勾选态的白勾：QSS 画不出对号，只能给一张白勾 PNG；资源缺失时退回纯色块，
+    # 不写死一条空 url()，否则 Qt 会整条规则判无效、连底色都不上
+    palette["check_rule"] = ('image: url("%s");' % CHECK_ICON) if CHECK_ICON else ""
+    return _TEMPLATE.format(**palette)
+
+
+# 黄条：全局错误提示（ErrBar）与新版本提示（UpdateBar）共用一套配色，两种主题都用高对比的琥珀色
+BAR_QSS = """
+QFrame#ErrBar, QFrame#UpdateBar {
+    background: #FFF4CC; border: none; border-bottom: 1px solid #E5D089; border-radius: 0;
+}
+QFrame#ErrBar[dark="true"], QFrame#UpdateBar[dark="true"] {
+    background: #3D300F; border-bottom: 1px solid #5A4720;
+}
+QLabel#ErrBarText, QLabel#UpdateBarText { color: #6B4E00; background: transparent; }
+QFrame#ErrBar[dark="true"] QLabel#ErrBarText,
+QFrame#UpdateBar[dark="true"] QLabel#UpdateBarText { color: #F1DC96; }
+"""

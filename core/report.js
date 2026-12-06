@@ -26,7 +26,7 @@
   var ARC_KEY = 'novarise_archive_v1';
   var WD_CN = ['一', '二', '三', '四', '五', '六', '日'];
   var WEEKS = 6;                       // 心情热力 / 打卡链条统一看最近 6 周（42 天，够覆盖一个月又不会拉长）
-  var APP_V = '2.8.4';
+  var APP_V = '2.8.5';
 
   /* 可勾选的类。默认全开 = 与搬运版同内容，只是路径不同。 */
   var CATS = [
@@ -1031,13 +1031,13 @@
     var payload = payloadOf(rep);
     var json = JSON.stringify(payload).replace(/</g, '\\u003c');
 
-    // 目录顺序跟桌面导航：待办 → 心情 → 每日一句 → 习惯打卡 → 坚持历程 → 临时便签
-    // （2026-12-06 改：每日一句提到习惯打卡上面，和导航一致；便签是整幅板块）
+    // 目录顺序：待办 → 每日一句 → 习惯打卡 → 心情记录 → 坚持历程 → 临时便签
+    // （2026-12-06 改：每日一句与习惯打卡整体提到心情记录前面；便签是整幅板块）
     var blocks = [];
     if (hasCat(rep.cats, 'todo')) blocks.push(blockTodos(rep));
-    if (hasCat(rep.cats, 'mood')) blocks.push(blockMood(rep));
     if (hasCat(rep.cats, 'quote')) blocks.push(blockQuote(rep));
     if (hasCat(rep.cats, 'checkin')) blocks.push(blockCheckins(rep));
+    if (hasCat(rep.cats, 'mood')) blocks.push(blockMood(rep));
     blocks.push(blockJourney(rep));
     if (hasCat(rep.cats, 'note')) blocks.push(blockNotes(rep));
     var main = assemble(blocks);
@@ -1084,7 +1084,7 @@
     h += '<div class="ft">' +
       brand + ' <code>v' + esc(rep.meta.appVersion) + '</code> · 数据 <code>v' + esc(rep.meta.dataVersion || '—') +
       '</code> · 导出 <code>' + esc(rep.meta.exportedAt) + '</code><br>' +
-      '版式照档案的视图矩阵重排：待办 / 心情 / 打卡只留视图不罗列原文，游戏 rating 单独成页（右上角进），设置不进报告。' +
+      '版式照档案的视图矩阵重排：待办 / 每日一句 / 打卡 / 心情只留视图不罗列原文，游戏 rating 单独成页（右上角进），设置不进报告。' +
       '所有数字都是导出时现算的；游戏板块只保留各游戏最新一份。' + esc(omittedTxt) +
       '不含查分凭证、Token、后端地址与 AI 对话。' +
       '</div>';
