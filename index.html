@@ -350,9 +350,11 @@
 
         <div class="jv-kpi" id="journeyKpis"></div>
 
-        <div class="jv-cells" id="journeyCells"></div>
-        <div class="jv-days" id="journeyDays"></div>
-        <div class="jv-mood" id="journeyMoodBars"></div>
+        <!-- 【2026.12.06 改】两排图左侧补行标：打卡 / 心情，星期留在中间当分隔；
+             行标固定 30px 列，三行共用同一套「30px + 7 等分」栅格，七列上下始终对齐 -->
+        <div class="jv-line"><span class="jv-tag">打卡</span><div class="jv-cells" id="journeyCells"></div></div>
+        <div class="jv-line"><span class="jv-tag"></span><div class="jv-days" id="journeyDays"></div></div>
+        <div class="jv-line mood"><span class="jv-tag">心情</span><div class="jv-mood" id="journeyMoodBars"></div></div>
 
         <div class="jv-say" id="journeyLine"></div>
       </div>

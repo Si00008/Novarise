@@ -546,6 +546,12 @@ body {
 .jv-kpi b { display: block; font-size: 19px; line-height: 1.25; color: var(--text); font-weight: 600; }
 .jv-kpi span { font-size: 11px; color: var(--text-secondary); }
 
+/* 行标栅格：打卡 /（星期）/ 心情 三行共用「30px 行标 + 7 等分」，七列上下对齐
+   2026.12.06 新增：两排图左侧写「打卡」「心情」，不用回头数格子 */
+.jv-line { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 8px; align-items: center; }
+.jv-line.mood { align-items: end; }
+.jv-tag { font-size: 11px; line-height: 1.2; color: var(--text-secondary); padding-bottom: 2px; }
+
 /* 打卡七格：一格一天，达标填色、断了留空洞、没到的留浅底 */
 .jv-cells { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
 .jv-cells i {
