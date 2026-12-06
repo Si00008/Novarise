@@ -26,7 +26,7 @@
   var ARC_KEY = 'novarise_archive_v1';
   var WD_CN = ['一', '二', '三', '四', '五', '六', '日'];
   var WEEKS = 6;                       // 心情热力 / 打卡链条统一看最近 6 周（42 天，够覆盖一个月又不会拉长）
-  var APP_V = '2.8.5';
+  var APP_V = '2.8.6';
 
   /* 可勾选的类。默认全开 = 与搬运版同内容，只是路径不同。 */
   var CATS = [
@@ -274,14 +274,16 @@
     '.toc a:hover,.toc button:hover{border-color:#66CCFF;color:#1878b8}',
     '.toc .sep{color:#c3ccda;font-size:11px}',
     /* 板块流：单列到 1000 就封顶，屏再宽就把两列摆进去 */
+    /* 2026-12-06 改：columns 自动分列换成显式左右两列（.fcol），左右归属由板块定义写好，不靠浏览器按高度猜 */
     '.flow{display:block}',
+    '.fcol{display:block}',
     '@media (min-width:1060px){',
     '.wrap{max-width:1480px}',
-    '.flow{columns:2;column-gap:16px}',
+    '.flow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 16px;align-items:start}',
     /* 两列后每张卡只有半屏宽，心情右侧四格排 2×2，别硬挤成一行 */
     '.mright .stats{grid-template-columns:repeat(2,minmax(0,1fr))}',
     '}',
-    '.flow>section{break-inside:avoid;-webkit-column-break-inside:avoid;page-break-inside:avoid}',
+    '.flow>section,.fcol>section{break-inside:avoid;-webkit-column-break-inside:avoid;page-break-inside:avoid}',
     /* 整幅板块：不参与两列，自己一条占满 wrap（左右留白跟其它卡一样），再宽就跟着拉 */
     '.tail{margin-top:12px}',
     '.tail>section{margin-bottom:0}',
@@ -980,16 +982,17 @@
 
   function assemble(list) {
     var toc = [];
-    var body = [], tail = [];
+    var left = [], right = [], tail = [];
     list.forEach(function (b, i) {
       var no = (i + 1 < 10 ? '0' : '') + (i + 1);
       toc.push('<a href="#s' + (i + 1) + '">' + no + ' ' + esc(b.title) + '</a>');
       var sec = '<section class="block" id="s' + (i + 1) + '"><h2><span class="no">' + no + '</span>' + esc(b.title) +
         (b.src ? ' <span class="src">' + esc(b.src) + '</span>' : '') + '</h2>' + b.inner + '</section>';
       // full = 整幅板块（便签）：不进两列，自己一条占满整行
-      if (b.full) tail.push(sec); else body.push(sec);
+      // side = 宽屏时归左列还是右列（窄屏回落单列，按列表顺序从上往下，两边一致）
+      if (b.full) tail.push(sec); else if (b.side === 'R') right.push(sec); else left.push(sec);
     });
-    return { toc: toc, html: body.join(''), tail: tail.join('') };
+    return { toc: toc, left: left.join(''), right: right.join(''), tail: tail.join('') };
   }
 
   function kpiHTML(rep) {
@@ -1033,12 +1036,14 @@
 
     // 目录顺序：待办 → 每日一句 → 习惯打卡 → 心情记录 → 坚持历程 → 临时便签
     // （2026-12-06 改：每日一句与习惯打卡整体提到心情记录前面；便签是整幅板块）
+    // 宽屏左右：左＝待办 / 每日一句 / 习惯打卡，右＝心情记录 / 坚持历程（用户要求把这组和心情记录对换）
     var blocks = [];
-    if (hasCat(rep.cats, 'todo')) blocks.push(blockTodos(rep));
-    if (hasCat(rep.cats, 'quote')) blocks.push(blockQuote(rep));
-    if (hasCat(rep.cats, 'checkin')) blocks.push(blockCheckins(rep));
-    if (hasCat(rep.cats, 'mood')) blocks.push(blockMood(rep));
-    blocks.push(blockJourney(rep));
+    function put(b, side) { b.side = side; blocks.push(b); }
+    if (hasCat(rep.cats, 'todo')) put(blockTodos(rep), 'L');
+    if (hasCat(rep.cats, 'quote')) put(blockQuote(rep), 'L');
+    if (hasCat(rep.cats, 'checkin')) put(blockCheckins(rep), 'L');
+    if (hasCat(rep.cats, 'mood')) put(blockMood(rep), 'R');
+    put(blockJourney(rep), 'R');
     if (hasCat(rep.cats, 'note')) blocks.push(blockNotes(rep));
     var main = assemble(blocks);
 
@@ -1071,7 +1076,8 @@
       '</div></div></div>';
 
     h += '<div class="wrap"><div class="flow">';
-    h += main.html;
+    h += '<div class="fcol">' + main.left + '</div>';
+    h += '<div class="fcol">' + main.right + '</div>';
     h += '</div>';
     if (main.tail) h += '<div class="tail">' + main.tail + '</div>';
 
