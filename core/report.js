@@ -10,11 +10,11 @@
  *   3. 报告里所有数字都是现算的，不抄页面上的旧值——这是「二次处理」的意思。
  *
  * 【2026.12.06 重做（R96）】版式照 archive.html 的视图矩阵走：
- *   - 正文顺序跟桌面导航：待办 → 心情 → 习惯打卡 → 每日一句 → 坚持历程 → 便签
+ *   - 正文顺序跟桌面导航：待办 → 心情 → 每日一句 → 习惯打卡 → 坚持历程 → 临时便签
  *   - 待办/心情/打卡不再罗列原文，只留「视图」（条 + 环 / 热力日历 / 链条）
  *   - 游戏 rating 不进正文，右上角进独立页，一个游戏一页，页页同一套六卡模板
- *   - 设置不列目录，只留一张快照（换设备时对照用）
- *   - 便签要能看出「哪天写了 / 哪天改了 / 哪天没写 / 这一版多久没动」
+ *   - 设置整块不进报告（页脚三行已经写明导出端与版本）
+ *   - 临时便签是整幅板块：不进两列，跟着页面拉宽，能看出「哪天写了 / 改了 / 没写 / 多久没动」
  */
 (function (global) {
   'use strict';
@@ -26,14 +26,14 @@
   var ARC_KEY = 'novarise_archive_v1';
   var WD_CN = ['一', '二', '三', '四', '五', '六', '日'];
   var WEEKS = 6;                       // 心情热力 / 打卡链条统一看最近 6 周（42 天，够覆盖一个月又不会拉长）
-  var APP_V = '2.8.2';
+  var APP_V = '2.8.4';
 
   /* 可勾选的类。默认全开 = 与搬运版同内容，只是路径不同。 */
   var CATS = [
     { id: 'todo', label: '待办', desc: '全部待办，含已完成（最多 300 条）' },
     { id: 'checkin', label: '习惯打卡', desc: '打卡项与最近 6 周打卡链条' },
     { id: 'mood', label: '心情与备注', desc: '最近 6 周，含每天备注原文' },
-    { id: 'note', label: '每日便签', desc: '最近 30 天原文与改动状态' },
+    { id: 'note', label: '临时便签', desc: '最近 30 天原文与改动状态' },
     { id: 'quote', label: '每日一句', desc: '当前这句与收藏夹' },
     { id: 'games', label: '游戏数据', desc: '所有游戏的最新一份，含 rating 与战绩' }
   ];
@@ -247,6 +247,7 @@
     'body{margin:0;padding:0 0 44px;background:#f4f6fa;color:#1f2733;',
     'font:13.5px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}',
     /* 2026-12-06 改：单列卡片封顶 1000（再宽就不拉卡片了），宽过 1060 直接排两列把横向用满 */
+    /* 2026-12-06 再改：两列整体封顶抬到 1480，1440 这类屏不再左右空 80，更宽的屏到 1480 停手 */
     '.wrap{max-width:1000px;margin:0 auto;padding:0 clamp(12px,2.6vw,26px)}',
     /* 页头 */
     '.top{background:linear-gradient(160deg,#eaf6fe 0%,#f4f6fa 100%);border-bottom:1px solid #e2e9f2;',
@@ -275,12 +276,15 @@
     /* 板块流：单列到 1000 就封顶，屏再宽就把两列摆进去 */
     '.flow{display:block}',
     '@media (min-width:1060px){',
-    '.wrap{max-width:1280px}',
+    '.wrap{max-width:1480px}',
     '.flow{columns:2;column-gap:16px}',
     /* 两列后每张卡只有半屏宽，心情右侧四格排 2×2，别硬挤成一行 */
     '.mright .stats{grid-template-columns:repeat(2,minmax(0,1fr))}',
     '}',
     '.flow>section{break-inside:avoid;-webkit-column-break-inside:avoid;page-break-inside:avoid}',
+    /* 整幅板块：不参与两列，自己一条占满 wrap（左右留白跟其它卡一样），再宽就跟着拉 */
+    '.tail{margin-top:12px}',
+    '.tail>section{margin-bottom:0}',
     /* 板块 */
     'section.block{margin:0 0 12px;background:#fff;border:1px solid #e7ecf4;border-radius:12px;padding:13px 15px 12px}',
     'h2{font-size:15px;margin:0 0 10px;display:flex;align-items:center;gap:8px;line-height:1.4}',
@@ -367,8 +371,8 @@
     '.bars{display:flex;align-items:flex-end;gap:4px;height:22px;margin-top:3px;border-bottom:1px solid #eaf1f8}',
     '.bars i{flex:1;border-radius:3px 3px 0 0;background:#eef3f8;height:3px}',
     '.wk .say{font-size:11px;margin-top:7px;padding:5px 8px}',
-    /* 便签：30 格状态条 */
-    '.nstrip{display:grid;grid-template-columns:repeat(30,minmax(0,1fr));gap:3px;margin:8px 0 9px}',
+    /* 便签：30 格状态条（2026-12-06 改：按可用宽度自动排，宽屏一行 30 格，窄屏折行） */
+    '.nstrip{display:grid;grid-template-columns:repeat(auto-fit,minmax(26px,1fr));gap:3px;margin:8px 0 9px}',
     '.nstrip i{height:14px;border-radius:3px;background:#f2f5f9;border:1px dashed #e6ecf3}',
     '.nstrip i.edit{background:#66CCFF;border:1px solid #66CCFF}',
     '.nstrip i.same{background:#bcdcf5;border:1px solid #a9d3f2}',
@@ -377,13 +381,6 @@
     '.nphd{font-size:10.5px;color:#9aa8b8;margin-bottom:4px}',
     '.npbody{font-size:12px;color:#39424f;white-space:pre-wrap;line-height:1.72}',
     '.npm{font-size:10.5px;color:#a9b4c2;margin-top:3px}',
-    /* 设置快照（附录，不进目录） */
-    '.appx{margin:0 0 12px;border:1px dashed #dbe3ee;border-radius:12px;padding:11px 15px 10px;background:#fbfcfe}',
-    '.appx h4{margin:0 0 8px;font-size:12px;color:#7b8b9d;font-weight:600}',
-    '.apx{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 14px;font-size:11.5px;color:#39424f}',
-    '.apx .wide{grid-column:span 2}',
-    '.apx span{color:#9aa8b8;margin-right:5px}',
-    '.sw{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:0;border:1px solid rgba(0,0,0,.08)}',
     /* 页脚 */
     '.ft{margin:20px 0 0;border-top:1px dashed #dbe3ee;padding-top:10px;color:#8b9aab;font-size:10.5px;line-height:1.85}',
     '.ft code{font:inherit;color:#5b6b7f}',
@@ -854,33 +851,8 @@
       ]) +
       preview +
       '<p class="muted">「没再动」= 当天文字和前一版一字不差；哪天没写就是空格。报告只放今天这张的前 4 行，其余在数据段。</p>';
-    return { title: '每日便签', src: '最近 30 天 · 改动状态', inner: inner };
-  }
-
-  function blockSettings(life, rep) {
-    var mods = (life.modules && typeof life.modules === 'object') ? life.modules : {};
-    var MOD_CN = { todo: '待办', habit: '习惯', mood: '心情', checkin: '打卡', quote: '每日一句', note: '便签', journey: '坚持历程' };
-    var on = Object.keys(mods).filter(function (k) { return mods[k]; })
-      .map(function (k) { return MOD_CN[k] || k; });
-    var av = String(life.avatar || '');
-    if (av.indexOf('data:') === 0 || av.indexOf('http') === 0) av = '图片';
-    var cells = [
-      ['昵称', esc(life.nickname || '未设置')],
-      ['头像', esc(av || '—')],
-      ['主题色', '<i class="sw" style="background:' + esc(life.themeColor || '#6CB4EE') + '"></i>' + esc(life.themeColor || '#6CB4EE')],
-      ['深色模式', life.darkMode ? '开' : '关'],
-      ['模块', esc(on.join('、') || '—'), 1],
-      ['报告用途', rep.mode === 'out' ? '外发版' : '搬运版'],
-      ['数据版本', 'v' + esc(rep.meta.dataVersion || '—')],
-      ['导出端', (rep.meta.source === 'desktop' ? '桌面 v' : '网页 v') + esc(rep.meta.appVersion)]
-    ];
-    var inner = '<div class="appx"><h4>设置快照 · 不列在目录里</h4><div class="apx">' +
-      cells.map(function (c) {
-        return '<div' + (c[2] ? ' class="wide"' : '') + '><span>' + c[0] + '</span>' + c[1] + '</div>';
-      }).join('') +
-      '</div></div>' +
-      '<p class="muted">设置页不出现在报告目录；这里只留一张快照，换设备或换版本时对照用。数据目录、设备名这类不在报告里。</p>';
-    return { title: '设置', src: '附录', inner: inner };
+    // full：便签是整幅板块，不参与两列（名字也从「每日便签」改成「临时便签」）
+    return { title: '临时便签', src: '最近 30 天 · 改动状态', inner: inner, full: true };
   }
 
   /* ---------------- 游戏详情：一游戏一页，页页同一套六卡 ---------------- */
@@ -1008,13 +980,16 @@
 
   function assemble(list) {
     var toc = [];
-    var html = list.map(function (b, i) {
+    var body = [], tail = [];
+    list.forEach(function (b, i) {
       var no = (i + 1 < 10 ? '0' : '') + (i + 1);
       toc.push('<a href="#s' + (i + 1) + '">' + no + ' ' + esc(b.title) + '</a>');
-      return '<section class="block" id="s' + (i + 1) + '"><h2><span class="no">' + no + '</span>' + esc(b.title) +
+      var sec = '<section class="block" id="s' + (i + 1) + '"><h2><span class="no">' + no + '</span>' + esc(b.title) +
         (b.src ? ' <span class="src">' + esc(b.src) + '</span>' : '') + '</h2>' + b.inner + '</section>';
-    }).join('');
-    return { toc: toc, html: html };
+      // full = 整幅板块（便签）：不进两列，自己一条占满整行
+      if (b.full) tail.push(sec); else body.push(sec);
+    });
+    return { toc: toc, html: body.join(''), tail: tail.join('') };
   }
 
   function kpiHTML(rep) {
@@ -1038,7 +1013,7 @@
       [hasCat(rep.cats, 'todo') ? String(todos.length) : '—', hasCat(rep.cats, 'todo') ? '待办 · 完成 ' + done : '待办 · 本版未含'],
       [hasCat(rep.cats, 'mood') ? moodDays + ' 天' : '—', '心情 · ' + WEEKS + ' 周内'],
       [hasCat(rep.cats, 'checkin') && checkins.length ? okDays + '/' + counted : '—', '打卡达标 · ' + WEEKS + ' 周'],
-      [hasCat(rep.cats, 'note') ? noteDays + ' 天' : '—', '便签 · 有写'],
+      [hasCat(rep.cats, 'note') ? noteDays + ' 天' : '—', '临时便签 · 有写'],
       [hasCat(rep.cats, 'games') ? String(games.length) + ' 个' : '—', '游戏 · 右上详情']
     ];
     return '<div class="kpis">' + items.map(function (it) {
@@ -1056,16 +1031,16 @@
     var payload = payloadOf(rep);
     var json = JSON.stringify(payload).replace(/</g, '\\u003c');
 
-    // 目录顺序 = 桌面导航顺序（今日常驻的内容陆续在：待办 → 心情 → 打卡 → 每日一句 → 坚持历程 → 便签）
+    // 目录顺序跟桌面导航：待办 → 心情 → 每日一句 → 习惯打卡 → 坚持历程 → 临时便签
+    // （2026-12-06 改：每日一句提到习惯打卡上面，和导航一致；便签是整幅板块）
     var blocks = [];
     if (hasCat(rep.cats, 'todo')) blocks.push(blockTodos(rep));
     if (hasCat(rep.cats, 'mood')) blocks.push(blockMood(rep));
-    if (hasCat(rep.cats, 'checkin')) blocks.push(blockCheckins(rep));
     if (hasCat(rep.cats, 'quote')) blocks.push(blockQuote(rep));
+    if (hasCat(rep.cats, 'checkin')) blocks.push(blockCheckins(rep));
     blocks.push(blockJourney(rep));
     if (hasCat(rep.cats, 'note')) blocks.push(blockNotes(rep));
     var main = assemble(blocks);
-    var settings = blockSettings(rep.life || {}, rep);
 
     var games = hasCat(rep.cats, 'games') ? gameList(rep) : [];
 
@@ -1098,7 +1073,7 @@
     h += '<div class="wrap"><div class="flow">';
     h += main.html;
     h += '</div>';
-    h += settings.inner;
+    if (main.tail) h += '<div class="tail">' + main.tail + '</div>';
 
     var omittedTxt = rep.omitted.length
       ? '本版省略：' + rep.omitted.map(function (id) {
@@ -1109,7 +1084,7 @@
     h += '<div class="ft">' +
       brand + ' <code>v' + esc(rep.meta.appVersion) + '</code> · 数据 <code>v' + esc(rep.meta.dataVersion || '—') +
       '</code> · 导出 <code>' + esc(rep.meta.exportedAt) + '</code><br>' +
-      '版式照档案的视图矩阵重排：待办 / 心情 / 打卡只留视图不罗列原文，游戏 rating 单独成页（右上角进），设置只留快照不进目录。' +
+      '版式照档案的视图矩阵重排：待办 / 心情 / 打卡只留视图不罗列原文，游戏 rating 单独成页（右上角进），设置不进报告。' +
       '所有数字都是导出时现算的；游戏板块只保留各游戏最新一份。' + esc(omittedTxt) +
       '不含查分凭证、Token、后端地址与 AI 对话。' +
       '</div>';
