@@ -157,7 +157,6 @@ class LolPanel(QWidget):
         self._matches = []
         self._loaded_at = 0.0
         self._loading = False
-        self._last_phase = ""
 
         primary = self.ctx.config.get("theme_color") or "#6CB4EE"
         dark = bool(self.ctx.config.get("dark"))
@@ -216,19 +215,11 @@ class LolPanel(QWidget):
         self.rank_rest.setSpacing(2)
         rank.addLayout(self.rank_rest)
 
-        # ---- 双方阵容（选人 / 对局）----
-        # 大厅里没队伍时只留一句话。选人阶段把 10 个人列出来——这是玩家最急的
-        # 那几十秒，所以名单先出、评价后补，不让一句「加载中」挡住整块。
-        # 我方 / 对方放在同一张卡里，各带一行小标题；自己那行高亮标「我」。
-        _, team = self._card(self.lay, "这一把的双方")
-        self._team_source = ""
-        self.team_note = QLabel("")
-        self.team_note.setObjectName("Muted")
-        self.team_note.setWordWrap(True)
-        team.addWidget(self.team_note)
-        self.team_lay = QVBoxLayout()
-        self.team_lay.setSpacing(6)
-        team.addLayout(self.team_lay)
+        # ---- 双方阵容 ----
+        # 2026.12.06 删（台账 R142）：这张「这一把的双方」卡撤掉。
+        # 选人 / 对局里的 10 个人已经由游戏数据页的「对局」视图整块承担
+        # （两列席位图 + 三态 + 组排标 + ban），这里再列一遍是同一件事做两遍，
+        # 而且它只在大厅→选人那几十秒有用，平时是一块占高度的空卡。
 
         # ---- 战绩 ----
         _, match = self._card(self.lay, "近期战绩")
@@ -310,9 +301,8 @@ class LolPanel(QWidget):
     def _placeholder(self):
         self._clear(self.who_lay)
         self.who_lay.addWidget(self._dim("连上客户端并登录后，这里显示召唤师名与等级"))
-        for lay in (self.rank_rest, self.mast_lay, self.team_lay, self.loot_lay):
+        for lay in (self.rank_rest, self.mast_lay, self.loot_lay):
             self._clear(lay)
-        self.team_note.setText("连上客户端后，选人 / 对局里双方的 10 个人会列在这里")
         self.loot_sum.setText("连上客户端后显示战利品汇总")
         # 段位卡在没有数据时只留一个空框，看起来像坏了；补一句话说明它等什么
         self.rank_rest.addWidget(self._dim("连上客户端后显示单双排 / 灵活组排等各档位"))
@@ -337,8 +327,6 @@ class LolPanel(QWidget):
         # 战绩、队友 10 人），原来两分钟一次，一天下来请求数很可观。
         if self.state.text() == "已连接" and time.time() - self._loaded_at > 300:
             self.load()
-        # 阶段单探一次：大厅进选人只有几十秒，等五分钟的全量刷新赶不上
-        run_async(lcu.fetch_live, self._on_phase, None)
 
     def probe(self, silent: bool = False):
         if not silent:
@@ -432,8 +420,6 @@ class LolPanel(QWidget):
         self._render_matches()
         self._render_mastery(d.get("mastery") or [])
         self._render_loot(d.get("loot"))
-        # 队友是另一趟，放在最后发：自己这一屏先显示出来
-        self.load_team()
 
         errs = d.get("errors") or []
         if errs:
@@ -612,147 +598,6 @@ class LolPanel(QWidget):
             pts.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
             line.addWidget(pts)
             self.mast_lay.addLayout(line)
-
-    # ---------- 队友 ----------
-    def load_team(self):
-        """队友单独一趟，失败只影响这一张卡。"""
-        run_async(lcu_extra.fetch_team, self.on_team, self.on_team_fail)
-
-    def on_team_fail(self, err: str):
-        self._clear(self.team_lay)
-        self.team_note.setText("队友这块没读出来：%s" % err)
-
-    def on_team(self, res):
-        res = res if isinstance(res, dict) else {}
-        rows = res.get("rows") or []
-        self._team_source = res.get("source") or ""
-        self._clear(self.team_lay)
-        if not rows:
-            self.team_note.setText("现在没在选人 / 对局里。开一局，选人时双方 10 个人会列在这里。")
-            return
-        self.team_note.setText("选人阶段 · 双方名单已经上屏，名字段位随后补"
-                               if self._team_source == "select" else
-                               "对局中 · 双方名单已经上屏，名字段位随后补")
-        self.team_lay.addWidget(self._dim("正在补这 %d 个人的名字、段位和近况…" % len(rows)))
-        run_async(lambda: lcu_extra.fetch_team_briefs(rows), self._render_team, self.on_team_fail)
-
-    def _render_team(self, briefs):
-        rows = briefs or []
-        self._clear(self.team_lay)
-        if not rows:
-            self.team_lay.addWidget(self._dim("这一局没读到人"))
-            return
-        self.team_note.setText(
-            "选人阶段 · 名字段位来自客户端，评价按各自最近 20 场算"
-            if self._team_source == "select" else
-            "对局中 · 名字段位来自客户端，评价按各自最近 20 场算")
-        mine = [r for r in rows if (r.get("side") or 1) == 1]
-        theirs = [r for r in rows if (r.get("side") or 1) == 2]
-        self._team_block("我方", mine)
-        self._team_block("对方", theirs)
-
-    def _team_block(self, title, rows):
-        """一组人：一行小标题 + 最多 5 个位置。
-
-        人数不够只补「—」占位，绝不造人：实测结算阶段 gameflow 的 teamTwo
-        只回 3 人，那是客户端没给，不是这里能补的。
-        """
-        head = QLabel(title)
-        head.setObjectName("Dim")
-        head.setStyleSheet("font-weight:600;")
-        self.team_lay.addWidget(head)
-        if not rows:
-            self.team_lay.addWidget(self._dim("客户端这次没给%s的名单" % title))
-            return
-        for r in rows:
-            self.team_lay.addLayout(self._team_row(r))
-        for _ in range(max(0, 5 - len(rows))):
-            self.team_lay.addLayout(self._team_row(None, blank=True))
-
-    def _team_row(self, r, blank=False):
-        """一行一个人：位置 / 名字 / 等级 / 段位 / 评价 / 依据。
-
-        自己那一行：名字加粗 + 主题色 + 后缀「（我）」。
-        """
-        line = QHBoxLayout()
-        line.setSpacing(10)
-
-        # 自己那行左侧一根竖条：一眼能找到「我在哪」，不用靠读名字
-        if not blank and r.get("me"):
-            bar = QFrame()
-            bar.setFixedSize(4, 20)
-            bar.setStyleSheet("background:%s; border-radius:2px;" % self._primary)
-            line.addWidget(bar)
-        elif not blank:
-            gap = QFrame()
-            gap.setFixedSize(4, 20)
-            gap.setStyleSheet("background:transparent;")
-            line.addWidget(gap)
-
-        pos = QLabel("—" if blank else str(r.get("pos_label") or "—"))
-        pos.setObjectName("Muted")
-        pos.setMinimumWidth(84)
-        line.addWidget(pos)
-
-        name_txt = "—" if blank else str(r.get("name") or "未公开")
-        if not blank and r.get("me"):
-            name_txt = name_txt + "（我）"
-        elif not blank and r.get("mate"):
-            # 组队关系只在大厅/选人阶段读得到，读不到就一个都不标
-            name_txt = name_txt + " · 组队"
-        nm = QLabel(name_txt)
-        nm.setMinimumWidth(150)
-        if not blank and r.get("me"):
-            nm.setStyleSheet("font-weight:700; color:%s;" % self._primary)
-        line.addWidget(nm)
-
-        lv = QLabel("—" if blank else (("Lv%s" % int(r.get("level"))) if r.get("level") else "Lv—"))
-        lv.setObjectName("Muted")
-        lv.setMinimumWidth(56)
-        line.addWidget(lv)
-
-        if blank:
-            rk = "—"
-        elif r.get("tier"):
-            rk = "%s %s" % (TIER_CN.get(r["tier"], r["tier"]), r.get("division") or "")
-        elif r.get("level"):
-            # 人读到了、只是没打过排位，才叫未定级
-            rk = "未定级"
-        else:
-            # 结算阶段的对方只回 puuid，名字和段位都取不到——写「未定级」会被当成真没定级
-            rk = "—"
-        rk_lab = QLabel(rk)
-        rk_lab.setMinimumWidth(96)
-        line.addWidget(rk_lab)
-
-        if blank:
-            # 空位只画一条淡线，不写「状态一般」这种容易被当成真人的字
-            filler = QLabel("")
-            filler.setObjectName("Dim")
-            line.addWidget(filler, 1)
-            return line
-
-        rc = r.get("recent") or {}
-        tone = rc.get("tone") or "none"
-        color = {"good": self._win_color, "low": self._lose_color}.get(tone, self._pal["text2"])
-        ev = QLabel(str(rc.get("label") or "—"))
-        ev.setStyleSheet("color:%s; font-weight: 600;" % color)
-        ev.setMinimumWidth(64)
-        line.addWidget(ev)
-
-        desc = QLabel(str(rc.get("desc") or ""))
-        desc.setObjectName("Dim")
-        line.addWidget(desc, 1)
-        return line
-
-    def _on_phase(self, live):
-        """阶段一变就补一趟队友：大厅进选人只有几十秒，等两分钟的全量刷新来不及。"""
-        ph = str((live or {}).get("phase") or "")
-        if ph == self._last_phase:
-            return
-        prev, self._last_phase = self._last_phase, ph
-        if ph in ("ChampSelect", "InProgress") or prev in ("ChampSelect", "InProgress"):
-            self.load_team()
 
     # ---------- 战利品 ----------
     def _render_loot(self, d):
