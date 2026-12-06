@@ -48,7 +48,17 @@ _CTX.verify_mode = ssl.CERT_NONE
 _UX_NAMES = ("leagueclientux.exe", "leagueclient.exe")
 
 # 最近一次探测的现场信息，错误提示要用
-_last = {"instances": 0, "port": None, "err": ""}
+_last = {"instances": 0, "port": None, "err": "", "reason": {}, "raw": ""}
+
+
+def last_reason() -> dict:
+    """最近一次取数没拿到的原因（台账 A56 的六型原因码，见 core/lcu_reason.py）。
+
+    成功时返回空 dict。调用方拿它决定「界面怎么写、要不要记日志、要不要弹黄条」，
+    不许自己再编「暂无」。
+    """
+    r = _last.get("reason")
+    return dict(r) if isinstance(r, dict) else {}
 
 
 def _pick(args: str, key: str):
@@ -105,6 +115,10 @@ def _get(port: int, token: str, path: str, timeout: float = 3.0):
     try:
         return json.loads(body)
     except ValueError:
+        # 拿到了但不是 JSON：多半客户端更新改了结构（台账 A56 的 format）
+        from core import lcu_reason as R
+        _last["reason"] = R.make(R.FORMAT, "返回的不是 JSON", body)
+        _last["raw"] = body[:160]
         return body
 
 
@@ -112,29 +126,41 @@ def _any(path: str, timeout: float = 3.0):
     """遍历所有实例，取第一个拿得到数据的。返回 (数据, 端口)，都失败给 (None, None)。
 
     网吧多开时有的实例没登录、有的接口不认，这里不假设第一个就是对的。
+
+    2026-12-06 改（A56）：失败不再只留一句 err，同时记一条原因码到 _last["reason"]，
+    分 private / absent / out_of_phase / error / format / offline 六型 + unknown 兜底，
+    由 lcu.last_reason() 取用。正常态（404 / 空响应 / 隐私）不写错误日志。
     """
+    from core import lcu_reason as R
     cs = find_clients()
     if not cs:
-        _last.update(instances=0, port=None, err="没检测到客户端进程")
+        _last.update(instances=0, port=None, err="没检测到客户端进程",
+                     reason=R.make(R.OFFLINE, "没检测到客户端进程"))
         return None, None
 
     err = ""
+    reason = {}
     for port, token, pid in cs:
         try:
             d = _get(port, token, path, timeout)
         except Exception as e:
             err = "连不上客户端接口：%s" % e
+            reason = R.from_exception(e, timeout)
             continue
         if isinstance(d, dict) and d.get("errorCode"):
             err = str(d.get("message") or d.get("errorCode"))
+            reason = R.make(R.ERROR, "接口回了错误码",
+                            str(d.get("errorCode")) + " " + str(d.get("message") or ""))
             continue
         if d is None:
             err = "接口暂不可用（当前阶段没有这项数据）"
+            reason = R.make(R.OUT_OF_PHASE, "当前阶段没有这份数据（404）")
             continue
-        _last.update(instances=len(cs), port=port, err="")
+        _last.update(instances=len(cs), port=port, err="", reason={}, raw="")
         return d, port
 
-    _last.update(instances=len(cs), port=cs[0][0], err=err)
+    _last.update(instances=len(cs), port=cs[0][0], err=err, reason=reason,
+                 raw=(reason or {}).get("raw", ""))
     return None, None
 
 

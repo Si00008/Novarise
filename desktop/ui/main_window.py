@@ -50,6 +50,9 @@ PAGE_REGISTRY = [
     ("心情记录", "ui.pages.mood_page", "MoodPage"),
     ("习惯打卡", "ui.pages.habit_page", "HabitPage"),
     ("游戏数据", "ui.pages.game_page", "GamePage"),
+    # 2026.12.06 加（台账 A48）：选人阶段席位图独立成页。放「游戏数据」后面——
+    # 它是 LOL 的第二块，跟着游戏数据看，不塞进设置或今日。
+    ("对局", "ui.pages.bp_page", "BpPage"),
     ("AI 对话", "ui.pages.ai_page", "AiPage"),
     ("设置", "ui.pages.settings_page", "SettingsPage"),
 ]

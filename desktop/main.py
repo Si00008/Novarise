@@ -210,7 +210,82 @@ def selftest() -> int:
                 len([k for k in ("avatar", "themeColor", "darkMode", "modules") if k in out_life])))
         except Exception as e:
             lines.append("设置随报告 异常: %r" % e)
-        okall = (n == len(PAGE_REGISTRY) and not bad and okjs and okpay and okscore and oksettings)
+        # 2026.12.06（本轮 A45/A46/A50/A56 加）：选人快照的纯函数。这些判断只在
+        # 真机选人那几十秒里出现，错过就复现不了，所以把一份合成 session 写死在这里：
+        # 席位归位（0-4 蓝 / 5-9 红）、三态（空/预选/锁定）、正在选的人、ban、倒计时，
+        # 以及「对方只回 3 人」必须画出 5 行且缺的两行标 absent，不许补人。
+        okcs = False
+        try:
+            from core import champ_select as CS
+            from core import lcu_reason as RS
+            from core import lcu
+            sess = {
+                "localPlayerCellId": 2,
+                "timer": {"phase": "BAN_PICK", "adjustedTimeLeftInPhase": 27500,
+                          "totalTimeInPhase": 30000},
+                "myTeam": [
+                    {"cellId": 0, "puuid": "p0", "summonerId": 10, "assignedPosition": "top",
+                     "championPickIntent": 86},
+                    {"cellId": 1, "puuid": "p1", "summonerId": 11, "assignedPosition": "",
+                     "championPickIntent": 0},
+                    {"cellId": 2, "puuid": "p2", "summonerId": 12, "assignedPosition": "middle",
+                     "championPickIntent": 103},
+                    {"cellId": 3, "puuid": "p3", "summonerId": 13, "assignedPosition": "bottom",
+                     "championPickIntent": 0},
+                    {"cellId": 4, "puuid": "p4", "summonerId": 14, "assignedPosition": "utility",
+                     "championPickIntent": 0},
+                ],
+                "theirTeam": [
+                    {"cellId": 5, "puuid": "e0", "summonerId": 20, "assignedPosition": "top"},
+                    {"cellId": 6, "puuid": "e1", "summonerId": 21, "assignedPosition": "jungle"},
+                    {"cellId": 7, "puuid": "e2", "summonerId": 22, "assignedPosition": "middle"},
+                ],
+                "actions": [
+                    [{"actorCellId": 0, "type": "ban", "championId": 1, "completed": True},
+                     {"actorCellId": 5, "type": "ban", "championId": 2, "completed": True}],
+                    [{"actorCellId": 0, "type": "pick", "championId": 86, "completed": True},
+                     {"actorCellId": 2, "type": "pick", "championId": 103, "completed": False,
+                      "isInProgress": True},
+                     {"actorCellId": 5, "type": "pick", "championId": 0, "completed": False},
+                     {"actorCellId": 6, "type": "pick", "championId": 64, "completed": True}],
+                ],
+            }
+            champs = {86: "青钢影", 103: "诡术妖姬", 64: "盲僧", 1: "黑暗之女", 2: "寒冰射手"}
+            snap = CS.normalize(sess, champs=champs, names={"p0": "甲", "p1": "乙"},
+                                party_puuids={"p1"})
+            blue, red = snap["blue"], snap["red"]
+            okcs = (
+                snap["ok"] and snap["phase_label"] == "选人阶段" and snap["left"] == 28
+                and len(blue) == 5 and len(red) == 5                      # A46：两列各 5 行
+                and blue[0]["champion"] == "青钢影" and blue[0]["locked"]  # A50：已锁定
+                and blue[2]["picking"] and snap["acting"] == 2             # A50：正在选
+                and blue[0]["pos"] == "上单" and blue[1]["pos"] == "P2"    # A46：分路空→席位号
+                and blue[2]["me"] and blue[1]["party"] and not blue[3]["party"]  # A49
+                and blue[0]["name"] == "甲"
+                and len(red) == 5 and red[3]["reason"]["code"] == RS.ABSENT   # A41/A56：缺人不补
+                and red[0]["reason"] is None
+                and [b["id"] for b in snap["bans"]["blue"]] == [1]        # A50：ban 逐个填
+                and [b["id"] for b in snap["bans"]["red"]] == [2]
+            )
+            # A56：正常态不进错误日志；error 要带原始片段；offline 本机必现（没装客户端）
+            okrs = (RS.is_normal(RS.make(RS.OUT_OF_PHASE)) and RS.is_normal(RS.make(RS.ABSENT))
+                    and not RS.is_normal(RS.make(RS.ERROR))
+                    and "HTTP 500" in RS.text(RS.make(RS.ERROR, "服务端报错", "HTTP 500"))
+                    and "未公开" in RS.text(RS.make(RS.PRIVATE)))
+            live = CS.fetch_snapshot()
+            okoff = live.get("ok") is False and (live.get("reason") or {}).get("code") in (
+                RS.OFFLINE, RS.OUT_OF_PHASE)
+            # 本机没装客户端时必须是 offline——不能把「没开客户端」说成「不在选人」
+            if okoff and not lcu.is_running():
+                okoff = (live.get("reason") or {}).get("code") == RS.OFFLINE
+            okcs = okcs and okrs and okoff
+            lines.append("选人快照 %s（两列 %d/%d 行，锁定 %s，正在选 cell=%s，缺人标 %s，本机取数 %s）" % (
+                "可用" if okcs else "不符预期", len(blue), len(red), blue[0]["locked"],
+                snap["acting"], red[3]["reason"]["code"], (live.get("reason") or {}).get("code")))
+        except Exception as e:
+            lines.append("选人快照 异常: %r" % e)
+        okall = (n == len(PAGE_REGISTRY) and not bad and okjs and okpay and okscore
+                 and oksettings and okcs)
         lines.append("结论: " + ("通过" if okall else "不通过"))
         code = 0 if okall else 1
         win.close()
