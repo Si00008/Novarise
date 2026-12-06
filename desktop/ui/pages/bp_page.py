@@ -293,6 +293,10 @@ class BpPage(BasePage):
         b = self.primary_btn("重新检测")
         b.clicked.connect(self.manual)
         row.addWidget(b)
+        # 2026.12.06（台账 A97）：对局不再单占导航，回常态页要有明确出口
+        back = self.ghost_btn("‹ 回到游戏数据")
+        back.clicked.connect(self._back)
+        row.addWidget(back)
         top.addLayout(row)
 
         self.reason = QLabel("")
@@ -393,6 +397,15 @@ class BpPage(BasePage):
         self._tick1s.stop()
 
     # ---------- 取数 ----------
+    def _back(self):
+        """回游戏数据常态页。回调由主窗口注入，没注入就当没这回事。"""
+        fn = getattr(self.ctx, "open_game", None)
+        if callable(fn):
+            try:
+                fn()
+            except Exception:
+                pass
+
     def manual(self):
         self.state.setText("正在检测…")
         self._asked.clear()

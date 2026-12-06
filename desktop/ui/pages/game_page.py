@@ -77,6 +77,13 @@ class GamePage(BasePage):
         self.pull.clicked.connect(self.fetch)
         row.addWidget(self.pull)
 
+        # 2026.12.06（台账 A97）：对局视图不再是独立导航页，出口放这里，
+        # 只在英雄联盟（lcu）时出现——音游那些没有「对局」可看。
+        self.bp_btn = self.ghost_btn("查看对局 ›")
+        self.bp_btn.clicked.connect(self.open_bp)
+        self.bp_btn.setVisible(False)
+        row.addWidget(self.bp_btn)
+
         row.addStretch(1)
         self.state = QLabel("")
         self.state.setObjectName("Muted")
@@ -169,11 +176,13 @@ class GamePage(BasePage):
         if src == "lcu":
             self.api_page.setVisible(False)
             self.lol_panel.setVisible(True)
+            self.bp_btn.setVisible(True)
             self.pull.setText("重新读取")
             self.pull.setEnabled(True)
             self.lol_panel.refresh()
             return
 
+        self.bp_btn.setVisible(False)
         self.lol_panel.setVisible(False)
         self.api_page.setVisible(True)
         if src == "todo":
@@ -189,13 +198,26 @@ class GamePage(BasePage):
         self.pull.setEnabled(True)
 
     # ---------- 取数 ----------
+    def open_bp(self):
+        """进对局视图。回调由主窗口注入；没注入就什么都不做。"""
+        fn = getattr(self.ctx, "open_bp", None)
+        if callable(fn):
+            try:
+                fn()
+            except Exception:
+                pass
+
     def fetch(self):
         data = self.game_box.currentData()
         if not data:
             return
         gid, src, _note = data
         if src == "lcu":
+            # 手动点「重新读取」：先补一次全量，同时问一次阶段——
+            # 客户端在跑且已经进选人，就自动切到对局视图（A97 的要求：
+            # 只有手动检测才自动跳，后台轮询不许抢用户视线）。
             self.lol_panel.load()
+            self.lol_panel.check_bp()
             return
         if src != "api":
             return

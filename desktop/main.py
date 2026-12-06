@@ -136,6 +136,19 @@ def selftest() -> int:
                for i in range(n) if isinstance(win.stack.widget(i), PlaceholderPage)]
         lines.append("版本 %s（构建 %s）" % (VERSION, BUILD_DATE))
         lines.append("页面数 %d / 注册表 %d" % (n, len(PAGE_REGISTRY)))
+        # 2026.12.06（A97 加）：对局视图只进栈不进导航。三件事都得成立：
+        # ① 栈比注册表多一页；② 导航行数与注册表一致（不能多出「对局」）；
+        # ③ 进/回两个回调都挂上了，否则按钮点了没反应。
+        okbp = (n == len(PAGE_REGISTRY) + 1
+                and win.nav.count() == len(PAGE_REGISTRY)
+                and getattr(win, "bp_page", None) is not None
+                and callable(getattr(win.ctx, "open_bp", None))
+                and callable(getattr(win.ctx, "open_game", None))
+                and win._open_bp() is True and win._open_game() is True)
+        lines.append("对局视图 %s（栈 %d 页 / 导航 %d 行）" % (
+            "可开可回" if okbp else "异常", n, win.nav.count()))
+        if win.nav.count():
+            win.nav.setCurrentRow(0)
         lines.append("加载失败的页面: %s" % (bad if bad else "无"))
         # 2026.12.06（1.0.1019 加）：报告模板有没有打进包、数据段能不能回读
         # 报告改成「只出数据 + 内嵌网页版模板」，模板漏包时程序照跑、导出才炸，
@@ -284,7 +297,7 @@ def selftest() -> int:
                 snap["acting"], red[3]["reason"]["code"], (live.get("reason") or {}).get("code")))
         except Exception as e:
             lines.append("选人快照 异常: %r" % e)
-        okall = (n == len(PAGE_REGISTRY) and not bad and okjs and okpay and okscore
+        okall = (okbp and not bad and okjs and okpay and okscore
                  and oksettings and okcs)
         lines.append("结论: " + ("通过" if okall else "不通过"))
         code = 0 if okall else 1

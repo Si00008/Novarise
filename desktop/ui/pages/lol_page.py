@@ -344,6 +344,32 @@ class LolPanel(QWidget):
         if not silent:
             self.state.setText("检测中…")
         run_async(lcu.fetch_status, self.on_status, self.on_fail)
+        if not silent:
+            # 手动检测才顺手问一次阶段：已进选人就自动切到对局视图（A97）。
+            # silent=True 是后台空转探活，绝不抢用户视线。
+            self.check_bp()
+
+    def check_bp(self):
+        """问一次实时阶段；在选人就切到对局视图。
+
+        只认 ChampSelect 一族（含 FINALIZATION，选人最后 10 秒锁定）。
+        取不到、没登录、在大厅，都安静地什么都不做。
+        """
+        def ok(live):
+            try:
+                phase = str((live or {}).get("phase") or "")
+            except Exception:
+                return
+            if "ChampSelect" not in phase and "FINALIZATION" not in phase:
+                return
+            fn = getattr(self.ctx, "open_bp", None)
+            if callable(fn):
+                try:
+                    fn()
+                except Exception:
+                    pass
+
+        run_async(lcu.fetch_live, ok, None)
 
     def load(self):
         # 上一次还没回来就不再发：客户端恰好断开时，6 秒定时器会一直重试

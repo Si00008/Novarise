@@ -21,6 +21,11 @@ class Ctx:
         self.hub = hub
         self.config = config
         self.toast_fn = None        # 由主窗口注入
+        # 2026-12-06 加（台账 A97）：对局页不再单独占导航，改成游戏数据页里的
+        # 第二个视图。页面之间要能互相跳，就靠这两个回调，由主窗口注入；
+        # 注入前是 None，页面里一律 getattr + callable 兜着，不许直接调用。
+        self.open_bp = None          # 切到「对局」视图
+        self.open_game = None        # 切回「游戏数据」常态视图
 
     @property
     def data(self) -> dict:

@@ -50,9 +50,10 @@ PAGE_REGISTRY = [
     ("心情记录", "ui.pages.mood_page", "MoodPage"),
     ("习惯打卡", "ui.pages.habit_page", "HabitPage"),
     ("游戏数据", "ui.pages.game_page", "GamePage"),
-    # 2026.12.06 加（台账 A48）：选人阶段席位图独立成页。放「游戏数据」后面——
-    # 它是 LOL 的第二块，跟着游戏数据看，不塞进设置或今日。
-    ("对局", "ui.pages.bp_page", "BpPage"),
+    # 2026.12.06 改（台账 A97）：选人席位图不再单独占导航，改成「游戏数据」页里
+    # 的第二个视图——没进选人只显示常态页，手动检测到选人才自动切过去，
+    # 两个视图之间有按钮互相切。页面实例仍在栈里（_open_bp 里装配），
+    # 只是导航不列，所以这里不再注册。
     ("AI 对话", "ui.pages.ai_page", "AiPage"),
     ("设置", "ui.pages.settings_page", "SettingsPage"),
 ]
@@ -202,6 +203,23 @@ class MainWindow(QMainWindow):
             self.stack.addWidget(page)
             QListWidgetItem(name, self.nav)
 
+        # 选人席位图：只进栈、不进导航（A97）。
+        # 单独装配而不是写进注册表，是因为导航 QListWidget 的行号要和 stack 索引
+        # 一一对应，多一行就会错位——所以它挂在最后，靠 _open_bp / _open_game 手动切。
+        self.bp_page = None
+        self._bp_idx = -1
+        self._game_idx = self._index_of("游戏数据")
+        try:
+            from ui.pages.bp_page import BpPage
+            self.bp_page = BpPage(self.ctx)
+            self._bp_idx = self.stack.addWidget(self.bp_page)
+        except Exception as e:
+            self.hub.record("启动", "对局视图加载失败", repr(e))
+
+        # 页面之间互相跳用的回调（Ctx 里默认 None，页面侧都做了 callable 兜底）
+        self.ctx.open_bp = self._open_bp
+        self.ctx.open_game = self._open_game
+
         self.status = QStatusBar()
         # 不用 QMainWindow.setStatusBar：那是挂在窗口外的独立区域，会把圆角下沿切断
         root.addWidget(self.status)
@@ -214,6 +232,43 @@ class MainWindow(QMainWindow):
             self.nav.setCurrentRow(0)
 
     # ---------- 行为 ----------
+    def _index_of(self, nav_name: str) -> int:
+        """导航名 → 栈索引；找不到回 -1。注册表顺序就是栈顺序。"""
+        for i, (name, _m, _c) in enumerate(PAGE_REGISTRY):
+            if name == nav_name:
+                return i
+        return -1
+
+    def _open_bp(self) -> bool:
+        """切到对局视图。导航高亮仍停在「游戏数据」——它是对局视图的入口。
+
+        只在选人阶段被调用（LolPanel.check_bp 里判过阶段），平时用户也能在
+        游戏数据页点「查看对局」手动进。
+        """
+        if self.bp_page is None or self._bp_idx < 0 or self._game_idx < 0:
+            return False
+        if self.nav.currentRow() != self._game_idx:
+            # 先让导航落到游戏数据，保证侧栏高亮和 stack 的行号不打架
+            self.nav.setCurrentRow(self._game_idx)
+        self.stack.setCurrentIndex(self._bp_idx)
+        return True
+
+    def _open_game(self) -> bool:
+        """从对局视图切回游戏数据常态页。"""
+        if self._game_idx < 0:
+            return False
+        if self.nav.currentRow() != self._game_idx:
+            self.nav.setCurrentRow(self._game_idx)
+            return True
+        self.stack.setCurrentIndex(self._game_idx)
+        page = self.stack.widget(self._game_idx)
+        if hasattr(page, "refresh"):
+            try:
+                page.refresh()
+            except Exception:
+                pass
+        return True
+
     def _on_nav(self, idx: int) -> None:
         if idx < 0:
             return
@@ -292,6 +347,10 @@ class MainWindow(QMainWindow):
                     self.nav.setCurrentRow(i)
                     return True
             return False
+
+        # 2026.12.06：对局视图不再占导航，--goto=对局 / bp 落到游戏数据页的对局视图
+        if k in ("对局", "bp", "bp_page", "bppage"):
+            return self._open_bp()
 
         alias = {"lol": "lol", "lol_page": "lol", "lolpage": "lol", "lolpanel": "lol"}
         if k in alias:
