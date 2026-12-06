@@ -246,7 +246,8 @@
     '*{box-sizing:border-box}',
     'body{margin:0;padding:0 0 44px;background:#f4f6fa;color:#1f2733;',
     'font:13.5px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}',
-    '.wrap{max-width:940px;margin:0 auto;padding:0 16px}',
+    /* 2026-12-06 改：单列卡片封顶 1000（再宽就不拉卡片了），宽过 1060 直接排两列把横向用满 */
+    '.wrap{max-width:1000px;margin:0 auto;padding:0 clamp(12px,2.6vw,26px)}',
     /* 页头 */
     '.top{background:linear-gradient(160deg,#eaf6fe 0%,#f4f6fa 100%);border-bottom:1px solid #e2e9f2;',
     'padding:24px 0 16px;margin-bottom:14px}',
@@ -271,6 +272,15 @@
     'border:1px solid #dbe8f3;border-radius:999px;padding:2px 9px;cursor:pointer}',
     '.toc a:hover,.toc button:hover{border-color:#66CCFF;color:#1878b8}',
     '.toc .sep{color:#c3ccda;font-size:11px}',
+    /* 板块流：单列到 1000 就封顶，屏再宽就把两列摆进去 */
+    '.flow{display:block}',
+    '@media (min-width:1060px){',
+    '.wrap{max-width:1280px}',
+    '.flow{columns:2;column-gap:16px}',
+    /* 两列后每张卡只有半屏宽，心情右侧四格排 2×2，别硬挤成一行 */
+    '.mright .stats{grid-template-columns:repeat(2,minmax(0,1fr))}',
+    '}',
+    '.flow>section{break-inside:avoid;-webkit-column-break-inside:avoid;page-break-inside:avoid}',
     /* 板块 */
     'section.block{margin:0 0 12px;background:#fff;border:1px solid #e7ecf4;border-radius:12px;padding:13px 15px 12px}',
     'h2{font-size:15px;margin:0 0 10px;display:flex;align-items:center;gap:8px;line-height:1.4}',
@@ -293,7 +303,8 @@
     '.legend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px;vertical-align:0}',
     /* 待办：左条右环 */
     '.tflex{display:grid;grid-template-columns:minmax(0,1fr) 172px;gap:14px;align-items:start}',
-    '.tb{display:grid;grid-template-columns:34px minmax(0,1fr) 30px 76px;gap:6px;align-items:center;height:23px}',
+    /* 2026-12-06 改：进度条不再固定 76px，卡片变宽时条跟着长 */
+    '.tb{display:grid;grid-template-columns:34px minmax(0,1.7fr) 26px minmax(80px,0.72fr);gap:6px;align-items:center;height:23px}',
     '.tb .d{font-size:10px;color:#a3aebd;font-variant-numeric:tabular-nums}',
     '.tb .tx{font-size:12px;color:#39424f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
     '.tb .tx i{display:inline-block;width:6px;height:6px;border-radius:2px;margin-right:5px;vertical-align:1px}',
@@ -309,9 +320,10 @@
     '.ring .rlg b{font-weight:500;color:#54677d;font-variant-numeric:tabular-nums;margin-left:3px}',
     /* 心情：热力日历 */
     '.mflex{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap}',
-    '.mcal{display:grid;grid-template-columns:repeat(7,24px);gap:3px;flex:0 0 auto}',
+    /* 2026-12-06 改：日历不再写死 24px，格子跟着卡片长，封顶 380 */
+    '.mcal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;flex:1 1 260px;max-width:380px}',
     '.mcal .hd2{font-size:9.5px;color:#a8b2c0;text-align:center;height:13px;line-height:13px}',
-    '.mcal .c{width:24px;height:24px;border-radius:5px;display:flex;align-items:center;justify-content:center;',
+    '.mcal .c{width:auto;height:auto;aspect-ratio:1/1;border-radius:5px;display:flex;align-items:center;justify-content:center;',
     'font-size:12px;background:#f2f5f9;color:#9aa8b8;font-variant-numeric:tabular-nums}',
     '.mcal .c.off{background:transparent;color:transparent}',
     '.mright{flex:1 1 260px;min-width:0}',
@@ -324,11 +336,11 @@
     '.hrow .hs{text-align:right}',
     '.tg{font-size:10.5px;border-radius:999px;padding:1px 7px;background:#eef7fe;color:#3d7ea6}',
     '.tg.g{background:#eefaf0;color:#3f7d49}',
-    '.chain{display:grid;grid-template-columns:repeat(7,18px);gap:3px;margin-top:8px}',
+    '.chain{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-top:8px;max-width:280px}',
     '.hflex{display:grid;grid-template-columns:164px minmax(0,1fr);gap:16px;align-items:start;margin-top:2px}',
     '.hstat .stats{grid-template-columns:repeat(2,minmax(0,1fr))}',
     '.chain .hd2{font-size:9.5px;color:#a8b2c0;text-align:center;height:12px;line-height:12px}',
-    '.chain .c{width:18px;height:18px;border-radius:4px;background:#f2f5f9;border:1px solid #e9eff6}',
+    '.chain .c{width:auto;height:auto;aspect-ratio:1/1;border-radius:4px;background:#f2f5f9;border:1px solid #e9eff6}',
     '.chain .c.l1{background:#e3f4ec;border-color:#d4ece1}',
     '.chain .c.l2{background:#b7e3cf;border-color:#a8dac4}',
     '.chain .c.l3{background:#7fc8a9;border-color:#74bfa0}',
@@ -400,10 +412,10 @@
     '.gvpos{font-size:11.5px;color:#8b9aab;font-variant-numeric:tabular-nums}',
     '.gvx{border:1px solid #e2e9f2;background:#fff;border-radius:50%;width:26px;height:26px;cursor:pointer;color:#5b6b7f;font-size:13px;line-height:1}',
     '.gvbody{flex:1;overflow:auto;padding:14px 16px;display:flex;justify-content:center}',
-    '.gvp{display:none;width:100%;max-width:1040px;min-width:0}',
+    '.gvp{display:none;width:100%;max-width:1160px;min-width:0}',
     '.gvp.on{display:block}',
     '.gvgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,158px);',
-    'gap:9px;max-width:1040px;margin:0 auto}',
+    'gap:9px;max-width:1160px;margin:0 auto}',
     '.gvc{background:#fff;border:1px solid #e7ecf4;border-radius:11px;padding:9px 12px;min-width:0;overflow:hidden;height:100%}',
     '.glab{font-size:10.5px;color:#9aa8b8;margin-bottom:6px;letter-spacing:.5px}',
     '.gav{font-size:24px;line-height:1}',
@@ -431,8 +443,8 @@
     '.gvdots{display:flex;gap:6px;margin:0 auto;flex-wrap:wrap;justify-content:center}',
     '.gdot{border:1px solid #dbe6f2;background:#fff;border-radius:999px;padding:2px 10px;font:inherit;font-size:11px;color:#7b8b9d;cursor:pointer}',
     '.gdot.on{background:#66CCFF;border-color:#66CCFF;color:#fff}',
-    /* 窄屏 */
-    '@media (max-width:720px){',
+    /* 窄到底了才收（620 是内容撑不住的自然断点，不是「手机宽度」） */
+    '@media (max-width:620px){',
     '.top h1{font-size:21px}',
     '.hact .gbtn{font-size:11px;padding:4px 9px}',
     '.tflex{grid-template-columns:1fr}',
@@ -441,11 +453,9 @@
     '.stats{grid-template-columns:repeat(2,minmax(0,1fr))}',
     '.apx{grid-template-columns:1fr 1fr}',
     '.mflex{display:block}',
-    '.mcal{grid-template-columns:repeat(7,1fr);width:100%;max-width:320px}',
-    '.mcal .c{width:auto;height:auto;aspect-ratio:1/1;font-size:12px}',
+    '.mcal{max-width:none}',
     '.mright{margin-top:10px}',
-    '.chain{grid-template-columns:repeat(7,1fr);width:100%;max-width:320px}',
-    '.chain .c{width:auto;height:auto;aspect-ratio:1/1}',
+    '.chain{max-width:none}',
     '.hflex{grid-template-columns:1fr}',
     '.hstat{margin-top:10px}',
     '.nstrip{grid-template-columns:repeat(15,minmax(0,1fr))}',
@@ -691,6 +701,9 @@
     var q = (life && life.quote) || {};
     var custom = String(q.customText || '').trim();
     if (custom) return { text: custom, custom: true };
+    // 桌面端导出的数据段里带着解析好的原文（那边没有 app.js），先认它
+    var carried = String(q.currentText || '').trim();
+    if (carried) return { text: carried, custom: false };
     // 句库在 app.js 里是 const，挂不到 window 上；用它的 currentQuoteText() 取现成的那句
     if (typeof global.currentQuoteText === 'function') {
       try {
@@ -859,7 +872,7 @@
       ['模块', esc(on.join('、') || '—'), 1],
       ['报告用途', rep.mode === 'out' ? '外发版' : '搬运版'],
       ['数据版本', 'v' + esc(rep.meta.dataVersion || '—')],
-      ['导出端', '网页 v' + esc(rep.meta.appVersion)]
+      ['导出端', (rep.meta.source === 'desktop' ? '桌面 v' : '网页 v') + esc(rep.meta.appVersion)]
     ];
     var inner = '<div class="appx"><h4>设置快照 · 不列在目录里</h4><div class="apx">' +
       cells.map(function (c) {
@@ -1035,6 +1048,8 @@
 
   function buildHTML(rep) {
     var name = (rep.life && rep.life.nickname) || '未设置';
+    // 客户端名：桌面端导出时 source='desktop'，同一套版式只换这个名字（其它逐字一致）
+    var brand = rep.meta && rep.meta.source === 'desktop' ? '冉星桌面' : '冉星网页';
     var modeText = rep.mode === 'out'
       ? '外发版 · 含 ' + rep.cats.length + ' 类'
       : '搬运版 · 全部内容' + (rep.purpose === 'device' ? ' · 传输到另一台设备' : ' · 仅存放备份');
@@ -1069,7 +1084,7 @@
       '</div></div>';
 
     h += '<div class="chips"><span class="chip hl">' + esc(modeText) + '</span>' +
-      '<span class="chip">冉星网页 v' + esc(rep.meta.appVersion) + '</span>' +
+      '<span class="chip">' + brand + ' v' + esc(rep.meta.appVersion) + '</span>' +
       '<span class="chip">数据 v' + esc(rep.meta.dataVersion || '—') + '</span>' +
       (rep.mode === 'out' && rep.omitted.length ? '<span class="chip">省略 ' + rep.omitted.length + ' 类</span>' : '') +
       '</div>';
@@ -1080,8 +1095,9 @@
       (games.length ? '<span class="sep">/</span><button id="gvOpenToc" type="button">🎮 游戏详情（另页）</button>' : '') +
       '</div></div></div>';
 
-    h += '<div class="wrap">';
+    h += '<div class="wrap"><div class="flow">';
     h += main.html;
+    h += '</div>';
     h += settings.inner;
 
     var omittedTxt = rep.omitted.length
@@ -1091,7 +1107,7 @@
       }).join('、') + '。'
       : '本版为全量内容。';
     h += '<div class="ft">' +
-      '冉星网页 <code>v' + esc(rep.meta.appVersion) + '</code> · 数据 <code>v' + esc(rep.meta.dataVersion || '—') +
+      brand + ' <code>v' + esc(rep.meta.appVersion) + '</code> · 数据 <code>v' + esc(rep.meta.dataVersion || '—') +
       '</code> · 导出 <code>' + esc(rep.meta.exportedAt) + '</code><br>' +
       '版式照档案的视图矩阵重排：待办 / 心情 / 打卡只留视图不罗列原文，游戏 rating 单独成页（右上角进），设置只留快照不进目录。' +
       '所有数字都是导出时现算的；游戏板块只保留各游戏最新一份。' + esc(omittedTxt) +
