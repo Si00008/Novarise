@@ -22,8 +22,8 @@ import time
 from PySide6.QtCore import Qt, QTimer, QPropertyAnimation, QEasingCurve
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
-    QLabel, QHBoxLayout, QVBoxLayout, QFrame, QWidget, QGraphicsOpacityEffect,
-    QSizePolicy,
+    QLabel, QHBoxLayout, QVBoxLayout, QBoxLayout, QFrame, QWidget,
+    QGraphicsOpacityEffect, QSizePolicy,
 )
 
 from ui.base import BasePage
@@ -51,13 +51,26 @@ def _mix(c1: str, c2: str, k: float) -> str:
 
 
 class VDivider(QWidget):
-    """1px 竖分隔线。用 paintEvent 自绘——QFrame 靠 QSS 背景在部分场景下不落笔。"""
+    """1px 分隔线。用 paintEvent 自绘——QFrame 靠 QSS 背景在部分场景下不落笔。"""
 
     def __init__(self, color: str, parent=None):
         super().__init__(parent)
         self._color = QColor(color)
-        self.setFixedWidth(1)
-        self.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Expanding)
+        self._vertical = True
+        self.set_vertical(True)
+
+    def set_vertical(self, on: bool):
+        self._vertical = on
+        if on:
+            self.setFixedWidth(1)
+            self.setMinimumHeight(0)
+            self.setMaximumHeight(16777215)
+            self.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Expanding)
+        else:
+            self.setFixedHeight(1)
+            self.setMaximumWidth(16777215)
+            self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.update()
 
     def paintEvent(self, ev):
         from PySide6.QtGui import QPainter
@@ -81,8 +94,8 @@ class SeatRow(QFrame):
         self._anim = None
 
         lay = QHBoxLayout(self)
-        lay.setContentsMargins(0, 0, 10, 0)
-        lay.setSpacing(8)
+        lay.setContentsMargins(0, 0, 4, 0)
+        lay.setSpacing(4)
 
         # 左侧竖条：我=4px 实心，组排=3px 虚线，普通=0
         self.bar = QFrame()
@@ -91,7 +104,7 @@ class SeatRow(QFrame):
 
         self.cell = QLabel("P1")
         self.cell.setObjectName("Dim")
-        self.cell.setFixedWidth(26)
+        self.cell.setFixedWidth(20)
         self.cell.setAlignment(Qt.AlignCenter)
         lay.addWidget(self.cell)
 
@@ -100,30 +113,34 @@ class SeatRow(QFrame):
         self.badge.setVisible(False)
         lay.addWidget(self.badge)
 
+        # 默认窗口只有 900 宽、去掉侧栏和内边距每列约 290：名字与英雄位都靠弹性，
+        # 固定列只留「读得出来」的最小宽度，两列才不会顶到窗口外面去。
         self.name = QLabel("—")
-        self.name.setMinimumWidth(110)
+        self.name.setMinimumWidth(40)
         self.name.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
-        lay.addWidget(self.name, 1)
+        lay.addWidget(self.name, 2)
 
         self.pos = QLabel("")
         self.pos.setObjectName("Dim")
-        self.pos.setFixedWidth(38)
+        self.pos.setFixedWidth(26)
         self.pos.setAlignment(Qt.AlignCenter)
         lay.addWidget(self.pos)
 
         self.champ = QLabel("未选")
-        self.champ.setFixedWidth(96)
+        self.champ.setMinimumWidth(64)
+        self.champ.setMaximumWidth(130)
+        self.champ.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
         self.champ.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
-        lay.addWidget(self.champ)
+        lay.addWidget(self.champ, 2)
 
         self.state = QLabel("")
         self.state.setObjectName("Dim")
-        self.state.setFixedWidth(44)
+        self.state.setFixedWidth(24)
         self.state.setAlignment(Qt.AlignCenter)
         lay.addWidget(self.state)
 
         self.clock = QLabel("")
-        self.clock.setFixedWidth(34)
+        self.clock.setFixedWidth(24)
         self.clock.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
         lay.addWidget(self.clock)
 
@@ -283,15 +300,19 @@ class BpPage(BasePage):
         self.reason.setWordWrap(True)
         top.addWidget(self.reason)
 
-        self.hint = self.dim("选人阶段每 1.5 秒更新一次；名字、等级、段位是慢层，"
+        self.hint = self.dim("每 1.5 秒刷一次；名字、等级、段位是慢层，"
                              "本次选人里每人只拉一次。")
         top.addWidget(self.hint)
 
         # ---- 席位图 ----
         _, mid = self.card("阵容")
-        cols = QHBoxLayout()
+        # 用 QBoxLayout 而不是 QHBoxLayout：窗口太窄时能整条转成上下两段，
+        # 不靠横向滚动条硬撑（默认 900 宽去掉侧栏只剩 600 出头，两列会被切）。
+        cols = QBoxLayout(QBoxLayout.LeftToRight)
         cols.setSpacing(0)
         mid.addLayout(cols)
+        self._cols = cols
+        self._stacked = None
 
         self.col = {}
         self.rows = {}
@@ -331,18 +352,45 @@ class BpPage(BasePage):
 
             if i == 0:
                 # 两列中间一条淡竖线：只占 1px，纵向拉满两列高度
-                cols.addWidget(VDivider(self._pal["border"]))
+                self._div = VDivider(self._pal["border"])
+                cols.addWidget(self._div)
 
         # ---- 定时器：快层 1.5 秒 / 空转 4 秒 ----
+        # 页面在启动时就会建好（QStackedWidget 里藏着），所以这里只建不起；
+        # 真正开轮询在 showEvent——看不见的页面不许打接口（A47）。
         self._fast = QTimer(self)
         self._fast.setInterval(1500)
         self._fast.timeout.connect(self.tick)
         self._tick1s = QTimer(self)
         self._tick1s.setInterval(1000)
         self._tick1s.timeout.connect(self._countdown)
-        self._tick1s.start()
-        self._fast.start()
+
+    def showEvent(self, ev):
+        super().showEvent(ev)
+        if not self._fast.isActive():
+            self._fast.start()
+        if not self._tick1s.isActive():
+            self._tick1s.start()
         QTimer.singleShot(60, self.tick)
+
+    def resizeEvent(self, ev):
+        super().resizeEvent(ev)
+        # 两列能并排就并排（蓝左红右）；窄到放不下就整条转上下两段，
+        # 宁可改成上下，也不让红方被窗口切掉一半。
+        narrow = self.width() < 560
+        if narrow != self._stacked:
+            self._stacked = narrow
+            self._cols.setDirection(QBoxLayout.TopToBottom if narrow
+                                    else QBoxLayout.LeftToRight)
+            self._cols.setSpacing(10 if narrow else 0)
+            self._div.setVisible(not narrow)
+            self._div.set_vertical(not narrow)
+
+    def hideEvent(self, ev):
+        super().hideEvent(ev)
+        # 切走就停：快层一停，接口一个都不发；回来重新 showEvent 再起
+        self._fast.stop()
+        self._tick1s.stop()
 
     # ---------- 取数 ----------
     def manual(self):
@@ -351,7 +399,7 @@ class BpPage(BasePage):
         self.tick()
 
     def tick(self):
-        if self._busy:
+        if self._busy or not self.isVisible():
             return
         self._busy = True
         run_async(self._work, self._on_snap, self._on_fail)
@@ -475,6 +523,7 @@ class BpPage(BasePage):
             for w, d in zip(self.rows[side], self._snap.get(side) or []):
                 if d.get("cell") == acting:
                     w.clock.setText("%d s" % self._local_left if self._local_left > 0 else "")
+
 
     def refresh(self):
         self.manual()
