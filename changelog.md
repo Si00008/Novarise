@@ -174,3 +174,9 @@
 - **归档页去掉真实内容**：线上 `archive.html` 公开可访问，页内原来带 11-06～11-27 的真实心情备注与 13 条待办原文。按你 12-03 的定性走「模板/示意数据」这条：5 条心情备注清空、待办标题统一成「示例待办」、昵称改「示例玩家」、rating 与汇总同步成 8000，页头加一行红字「示意数据：仅演示版面，页内不含任何真实心情备注或待办原文」，文件里留注释禁止把原文写回
 - **设置面板补入口**：`index.html` 在「提建议」之后加一行「冉星历程 / 截止到最近的待办·心情·打卡图」，右侧「查看」按钮 `target=_blank` 打开 `./archive.html`，不用再记网址；归档页版式未动
 - **验证**：原文关键词 7 个全部 0 命中、`8752` 残留 0；无头 Edge 1180 宽实截归档页与设置面板，页头红字、示意条目、新入口位置逐项目检（截图存 `设计样板\网页-归档页示意数据-2026-12-06.png`、`网页-设置-冉星历程入口-2026-12-06.png`）；`发布桌面端.ps1` 58 条冒烟通过
+## [2026.12.06] - 网页端 · 设置随报告同步：搬运版带设置、外发版剔除 · v2.8.9（已推）
+- **补的是一条欠账**：`core\report.js` 的 `pickLife()` 原来只挑 `nickname/version` + 六类数据，头像、主题色、深色、模块开关全丢，所以「报告搬到另一台机器，界面还是灰的」。这条 12-04 就挂着「先啃 LOL 还是先把设置随报告打通」，一直没落
+- **改法**：`pickLife(life, cats, mode)` 加第三参，`mode !== 'out'` 时把 `avatar/themeColor/darkMode/modules` 四项按类型挑进数据段；`payloadOf()` 传 `rep.mode`。外发版一律不带——报告是给外人看的，个人配置不出门
+- **导入侧**：`doImportFile()` 仍按 `Object.keys(parsed.data)` 回填，四项天然进 `applyImported()` → `refreshAll()` 里已有 `applyTheme()` / `applyModuleVisibility()` / `renderAvatar()`，不用再补调用；提示里加一句「设置 N 项（主题/头像/模块）」
+- **两端口径一致**：桌面 `core\report_html.py::payload()` 同样只在搬运版带这四项，`core\storage.py::_import_report_html()` 逐项校验后写回，并把 `theme_color/dark` 记进 `imported_settings` 供设置页写回 config；桌面导出前把 config 现状盖进副本（原来导出的一直是出厂默认灰）
+- **验证**：node 侧两版制实测——搬运版数据段 12 个键含四项、外发版 8 个键不含；桌面 Store 三条实测（搬运版写回 4 项 + `imported_settings`、外发版设置不动、`themeColor="red"`/`darkMode="yes"` 坏值一律不写）
