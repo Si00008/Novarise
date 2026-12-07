@@ -38,6 +38,31 @@ class Ctx:
         if self.toast_fn:
             self.toast_fn(msg)
 
+    def apply_import(self, path: str) -> tuple:
+        """导入一份报告 / 备份，成功后刷新全部页面、把设置写回，返回 (ok, msg)。
+
+        2026.12.07 加（拖入导入）：这五步原来只写在设置页 do_import 里，
+        现在「拖文件进窗口」也要走同一套。抽到 Ctx 上，两条入口共用，
+        以后加第三条（比如命令行）也不会各写一遍、行为分叉。
+        """
+        ok, msg = self.store.import_from(path)
+        if not ok:
+            return ok, msg
+        reload_all = getattr(self, "reload_all_fn", None)
+        if reload_all:
+            reload_all()
+        # 报告里带了主题色 / 深色时写回 config 再重刷样式：
+        # 桌面的真设置存在 config 里，只改 data 界面不会变
+        imp = getattr(self.store, "imported_settings", None) or {}
+        if imp.get("theme_color"):
+            self.config.set("theme_color", imp["theme_color"])
+        if "dark" in imp:
+            self.config.set("dark", bool(imp["dark"]))
+        apply_theme = getattr(self, "apply_theme_fn", None)
+        if apply_theme:
+            apply_theme()
+        return ok, msg
+
 
 class BasePage(QWidget):
     """所有页面的父类：统一滚动容器 + 标题，子类往 self.body 里塞控件。"""

@@ -271,7 +271,7 @@ const DATA_VERSION = '2.4.12';
 // 【2026.12.06 新增（R67）】网页端自己的版本号，只写这一处：
 // 设置面板「关于」与报告页脚（R88）都从这里取，不许在模板里再手写一遍。
 // 目录 2.8-多端上架 不变，本轮改动在 2.8 内 +1；将来复制出 2.9 目录时同步改成 2.9.0。
-const APP_VERSION = '2.8.10';
+const APP_VERSION = '2.8.11';
 const TODO_TYPES = ['工作', '生活', '学习', '效率', '项目', '其他'];
 
 /* ============================================
@@ -734,6 +734,11 @@ function applyTheme() {
    ============================================ */
 // 【本轮新增】多选批量状态：active=是否处于批量管理态，selected=已勾选的待办 id（统一按字符串比较）
 const todoBatch = { active: false, selected: new Set() };
+/* 2026.12.07 加：分组展开状态。以前只存在 DOM 的 .expanded class 上，
+   renderTodos() 每次 innerHTML 重写就全丢——勾一条待办，展开的组会自己收起，
+   条目凭空消失，滚动位置也跟着乱。现在展开/收起同步记在内存里，
+   重渲染按它出 class，勾选后仍是原来那副样子。 */
+const todoGroupOpen = {};
 
 // 【本轮改】全页只保留一个日期框 #todoDate：它既是新待办的日期，也是下方列表的筛选日期
 // 空值 = 全部待办；有值 = 仅该日；有关键词时仍走全量文本匹配（关键词优先）
@@ -792,13 +797,17 @@ function renderTodos() {
   if (todoBatch.active && c) {
     c.querySelectorAll('.todo-group').forEach(g => {
       g.classList.add('expanded');
+      todoGroupOpen[g.dataset.group] = true;   // 2026.12.07：退出批量后保持展开，别又收回去
       const ic = g.querySelector('[data-toggle-icon]');
       if (ic) ic.textContent = '▾';
     });
   }
-  measureTodoListHeight();
   refreshBatchUI();
-  // 重渲染后把滚动位置还原，拖拽/勾选不跳顶部
+  // 2026.12.07 改：先还原滚动位置，再量高度。
+  // measureTodoListHeight() 用 c.scrollTop 校正第 3 条的实距（第 1109 行），
+  // 顺序反了会按 0 去量、把列表截短，恢复的位置又会被夹住，看着就是「自己滑走」。
+  if (c) c.scrollTop = prevScroll;
+  measureTodoListHeight();
   if (c) c.scrollTop = prevScroll;
 }
 function renderByDate(todos) {
@@ -817,10 +826,10 @@ function renderByDate(todos) {
     const subs = order.filter(type => byType[type]).map(type =>
       `<div class="todo-subgroup"><div class="todo-subgroup-title"># ${type}</div>${byType[type].map(todoItemHtml).join('')}</div>`
     ).join('');
-    return `<div class="todo-group" data-group="${date}">
+    return `<div class="todo-group${todoGroupOpen[date] ? ' expanded' : ''}" data-group="${date}">
       <div class="todo-group-header" data-toggle="${date}">
         <span class="todo-group-title">📅 ${label}${isToday?'':' <span style="font-weight:400;color:var(--text-secondary);font-size:11px">'+date+'</span>'}</span>
-        <span class="todo-group-meta"><span class="todo-group-badge">${doneCount}/${list.length}</span><span data-toggle-icon="${date}">▸</span></span>
+        <span class="todo-group-meta"><span class="todo-group-badge">${doneCount}/${list.length}</span><span data-toggle-icon="${date}">${todoGroupOpen[date] ? '▾' : '▸'}</span></span>
       </div>
       <div class="todo-group-body">${subs}</div>
     </div>`;
@@ -842,10 +851,10 @@ function renderByType(todos) {
       const isToday = date === todayStr();
       return `<div class="todo-subgroup"><div class="todo-subgroup-title">🗓 ${isToday?'今天':formatDateCN(date)}</div>${byDate[date].map(todoItemHtml).join('')}</div>`;
     }).join('');
-    return `<div class="todo-group" data-group="type_${type}">
+    return `<div class="todo-group${todoGroupOpen['type_'+type] ? ' expanded' : ''}" data-group="type_${type}">
       <div class="todo-group-header" data-toggle="type_${type}">
         <span class="todo-group-title">${icons[type]||'📌'} ${type}</span>
-        <span class="todo-group-meta"><span class="todo-group-badge">${doneCount}/${list.length}</span><span data-toggle-icon="type_${type}">▸</span></span>
+        <span class="todo-group-meta"><span class="todo-group-badge">${doneCount}/${list.length}</span><span data-toggle-icon="type_${type}">${todoGroupOpen['type_'+type] ? '▾' : '▸'}</span></span>
       </div>
       <div class="todo-group-body">${subs}</div>
     </div>`;
@@ -907,6 +916,8 @@ function handleGroupToggle(e) {
   g.classList.toggle('expanded');
   const icon = g.querySelector('[data-toggle-icon]');
   if (icon) icon.textContent = g.classList.contains('expanded') ? '▾' : '▸';
+  // 2026.12.07 加：状态存内存，勾选/增删触发的重渲染不再把组收回去
+  todoGroupOpen[hdr.dataset.toggle] = g.classList.contains('expanded');
 }
 /* 2026.12.02 新增（R13）：自定义确认框。
    原生 confirm 改不了按钮顺序，也做不到「点窗口外侧 = 取消」，

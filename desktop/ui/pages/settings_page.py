@@ -247,22 +247,9 @@ class SettingsPage(BasePage):
             QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
         if ret != QMessageBox.Yes:
             return
-        ok, msg = self.ctx.store.import_from(path)
+        ok, msg = self.ctx.apply_import(path)
         self.data_state.setText(msg)
         if ok:
-            reload_all = getattr(self.ctx, "reload_all_fn", None)
-            if reload_all:
-                reload_all()
-            # 2026.12.06 增（设置随报告同步）：报告里带了主题色 / 深色时，写回 config
-            # 再重刷样式——桌面真设置存在 config 里，只改 data 界面不会变。
-            imp = getattr(self.ctx.store, "imported_settings", None) or {}
-            if imp.get("theme_color"):
-                self.ctx.config.set("theme_color", imp["theme_color"])
-            if "dark" in imp:
-                self.ctx.config.set("dark", bool(imp["dark"]))
-            apply_theme = getattr(self.ctx, "apply_theme_fn", None)
-            if apply_theme:
-                apply_theme()
             self.refresh()
         QMessageBox.information(self, "导入", msg)
 

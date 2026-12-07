@@ -14,6 +14,17 @@
   「不要单独做滑条」：整页只有基类 QScrollArea 那一条，组内不套滚动区。
   与网页版唯一的有意偏差：分组按日期**倒序**（今天在最上）。网页版是升序，
   但桌面是一整页滚动，刚加的待办若排到最底下，用户会以为没加上。
+
+2026.12.07 二次改（用户 12-07「桌面端待办勾选不了啊，勾了会掉到底部，
+两端都检查下」）：
+  _toggle() 原来勾一下就调 render_list()，clear_layout() 把所有卡片
+  setParent(None)+deleteLater，整页控件全部重建。两个后果：
+    · 滚动区内容一瞬间塌成 0，QScrollArea 的 value 被钳到 0，重建后停在顶上；
+    · 被点掉的勾选框销毁，Qt 把焦点派给下一个控件并 ensureWidgetVisible，
+      于是滚到底部——用户看到的「掉到底部」就是这个。
+  现在改成局部更新：只重画被点的那张卡（划线/颜色/逾期字），再改一次
+  所在组的「已完成/总数」徽标，控件不销毁，滚动条与焦点都不动。
+  兜底：万一找不到卡片引用（比如搜索态下数据被外部改过），才退回整页重排。
 """
 import time
 
@@ -53,6 +64,11 @@ class TodoPage(BasePage):
     def build(self):
         # 折叠状态：日期 -> 是否展开。只活在内存里，不写进数据文件
         self._open = {}
+        # 2026.12.07 加：勾选时局部更新用的引用表。
+        # id -> 条目卡；date -> (组头徽标 QLabel, 该组 items 列表)。
+        # 只在 render_list() 里重建，别的任何时候都不用整页重排。
+        self._card_by_id = {}
+        self._groups = {}
 
         # ---- 添加行（日期跟着走，不再是筛选） ----
         _, add_lay = self.card()
@@ -163,10 +179,20 @@ class TodoPage(BasePage):
         self.ctx.toast("已清空 %d 条已完成" % len(done_ids))
 
     def _toggle(self, todo: dict, checked: bool) -> None:
+        """勾选/取消勾选：只改这一张卡，不重排整页（滚动条与焦点都别动）。
+
+        2026.12.07 改：原先是 self.render_list()，见文件头「二次改」。
+        """
         todo["done"] = bool(checked)
         self.ctx.mark()
-        # 留在原位划线，所以整块要重排一次组头徽标
-        self.render_list()
+        card = self._card_by_id.get(str(todo.get("id")))
+        if card is None:
+            # 兜底：引用表里没有（例如数据被别处换过），只能整页重画
+            self.render_list()
+            return
+        self._paint(card, todo)
+        self._refresh_group_badge(str(todo.get("date") or ""))
+        self.stat_label.setText(self._stat_text())
 
     def _delete(self, todo: dict) -> None:
         # 2026.12.02 加确认（台账 R39）
@@ -194,6 +220,8 @@ class TodoPage(BasePage):
     # ---------- 渲染 ----------
     def render_list(self) -> None:
         clear_layout(self.list_lay)
+        self._card_by_id = {}       # 旧卡已销毁，引用必须一起清掉
+        self._groups = {}
         vis = self._visible()
 
         if not vis:
@@ -249,6 +277,8 @@ class TodoPage(BasePage):
         badge = QLabel("%d/%d" % (done_n, len(items)))
         badge.setObjectName("Muted")
         head.addWidget(badge)
+        # 2026.12.07 加：记下徽标与该组条目，勾选时原地改数字，不用重排整页
+        self._groups[date] = (badge, items)
 
         arrow = QPushButton("▾" if opened else "▸")
         arrow.setObjectName("Ghost")
@@ -307,11 +337,13 @@ class TodoPage(BasePage):
         QCheckBox 不换行（长标题被截），QSS 的 text-decoration 对 QCheckBox 无效
         （勾了也没有划线，与网页版不一致）。现在勾选框只留方框，
         文字换成 QLabel，完成时用 QFont.setStrikeOut() 真划线。
+
+        2026.12.07 二次改：样式统一由 _paint() 刷，card 上挂 _txt/_meta 两个引用，
+        并登记到 _card_by_id，勾选时可以直接改这一张，不必整页重画。
         """
         done = bool(t.get("done"))
         frame = QFrame()
         frame.setObjectName("TodoCard")
-        frame.setProperty("done", "true" if done else "false")
         lay = QVBoxLayout(frame)
         lay.setContentsMargins(11, 7, 7, 7)
         lay.setSpacing(1)
@@ -319,18 +351,17 @@ class TodoPage(BasePage):
         top = QHBoxLayout()
         top.setSpacing(6)
         cb = QCheckBox()
-        cb.setChecked(done)
+        cb.setChecked(done)          # 先设状态再连信号，建卡时不会回调 _toggle
         cb.setCursor(Qt.PointingHandCursor)
-        cb.stateChanged.connect(lambda state, tt=t: self._toggle(tt, state == Qt.Checked))
+        # 2026.12.07 修：原来是 stateChanged + `state == Qt.Checked`。
+        # PySide6 的 stateChanged 传的是 int，跟 Qt.CheckState 枚举比恒不相等，
+        # 于是「勾了」被当成「取消勾选」写回去——数据没变、划线不出现、徽标也不动，
+        # 用户看到的就是「勾选不了」。改用 toggled(bool)，没有枚举坑。
+        cb.toggled.connect(lambda checked, tt=t: self._toggle(tt, checked))
         top.addWidget(cb, 0, Qt.AlignTop)
 
         txt = QLabel(str(t.get("text", "")))
         txt.setWordWrap(True)
-        if done:
-            f = txt.font()
-            f.setStrikeOut(True)
-            txt.setFont(f)
-            txt.setStyleSheet("color: #9CA3AF;")
         top.addWidget(txt, 1)
 
         dele = self.ghost_btn("删除")
@@ -338,22 +369,66 @@ class TodoPage(BasePage):
         top.addWidget(dele, 0, Qt.AlignTop)
         lay.addLayout(top)
 
+        meta = QLabel("")
+        meta.setObjectName("Dim")
+        # 与勾选框文字对齐：勾选框 15px 宽 + 6px 间距
+        meta.setContentsMargins(21, 0, 0, 0)
+        lay.addWidget(meta)
+
+        frame._txt = txt
+        frame._meta = meta
+        self._card_by_id[str(t.get("id"))] = frame
+        self._paint(frame, t)
+        return frame
+
+    @staticmethod
+    def _meta_text(t: dict) -> tuple:
+        """副信息一行（类型 · 日期），逾期追一句红字。返回 (文字, 是否逾期)。
+
+        建卡和勾选后都走这里，两处口径不会分叉。
+        """
         day = str(t.get("date", "") or "")
         met = []
         if str(t.get("type") or "").strip():
             met.append(str(t.get("type")))
         if day:
             met.append(day)
-        meta = QLabel(" · ".join(met) or "—")
-        meta.setObjectName("Dim")
-        overdue = bool(day) and not done and day < today_str()
+        text = " · ".join(met) or "—"
+        overdue = bool(day) and not bool(t.get("done")) and day < today_str()
         if overdue:
-            meta.setText((" · ".join(met) or "—") + "  ·  已逾期")
-            meta.setStyleSheet("color: #C0453E; font-size: 12px;")
-        # 与勾选框文字对齐：勾选框 15px 宽 + 6px 间距
-        meta.setContentsMargins(21, 0, 0, 0)
-        lay.addWidget(meta)
-        return frame
+            text += "  ·  已逾期"
+        return text, overdue
+
+    def _paint(self, frame: QFrame, t: dict) -> None:
+        """按 done 状态刷一张卡：划线、灰字、完成底板、逾期提示。
+
+        只改控件属性，不动布局、不重建控件——滚动条位置和焦点因此保持原样。
+        """
+        done = bool(t.get("done"))
+        txt = frame._txt
+        f = txt.font()
+        f.setStrikeOut(done)
+        txt.setFont(f)
+        txt.setStyleSheet("color: #9CA3AF;" if done else "")
+
+        text, overdue = self._meta_text(t)
+        meta = frame._meta
+        meta.setText(text)
+        meta.setStyleSheet("color: #C0453E; font-size: 12px;" if overdue else "")
+
+        frame.setProperty("done", "true" if done else "false")
+        # QSS 里有 QFrame#TodoCard[done="true"]，改完属性必须重套样式才生效
+        frame.style().unpolish(frame)
+        frame.style().polish(frame)
+
+    def _refresh_group_badge(self, date: str) -> None:
+        """改所在组头的「已完成/总数」。items 与 _card_by_id 里的 todo 是同一批 dict。"""
+        hit = self._groups.get(date)
+        if not hit:
+            return
+        badge, items = hit
+        done_n = sum(1 for t in items if t.get("done"))
+        badge.setText("%d/%d" % (done_n, len(items)))
 
     def refresh(self) -> None:
         # 分类可能在设置页被改过

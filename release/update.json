@@ -1,9 +1,9 @@
 {
-  "version": "1.0.1032",
-  "url": "https://si00008.github.io/Novarise/release/Novarise-setup_1.0.1032.exe",
-  "sha256": "e1f6ceb5bca44e7582378d8d7a651fa66e32caf2bba69ed8ef3a785c9ec3219f",
-  "size": 35273592,
-  "notes": "待办改成按日期分组、组里再按分类分小节，做完的留在原位划线；打卡页下面接了一条打卡常识，两列卡片，滑到底就到底，右侧一键回顶，点开是原站原文。",
+  "version": "1.0.1033",
+  "url": "https://si00008.github.io/Novarise/release/Novarise-setup_1.0.1033.exe",
+  "sha256": "0af7edcb0bc89560b876822f7e1a34ec08935618483778d0b36273f0544bb551",
+  "size": 35283171,
+  "notes": "待办勾上不再跳到底：勾选写回、只重画被点那张卡，滚动位置保持不动；网页端分组展开状态也不再被刷掉。电脑版新增拖入导入，认 .html 报告和 .json，导入前自动留快照可回滚。",
   "channel": "stable",
   "forced": false
 }

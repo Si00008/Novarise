@@ -12,7 +12,7 @@ import time
 from PySide6.QtCore import QEvent, Qt, QTimer
 from PySide6.QtGui import QCloseEvent, QIcon
 from PySide6.QtWidgets import (
-    QMainWindow, QWidget, QFrame, QLabel, QVBoxLayout, QHBoxLayout,
+    QMainWindow, QWidget, QFrame, QLabel, QVBoxLayout, QHBoxLayout, QMessageBox,
     QListWidget, QListWidgetItem, QStackedWidget, QPushButton, QStatusBar,
 )
 
@@ -70,6 +70,71 @@ class PlaceholderPage(BasePage):
         self.body.addWidget(self.dim(self._err))
 
 
+class _DropMask(QWidget):
+    """拖文件进窗口时的整窗提示层，对齐网页 2.8.10 的 .drop-mask。
+
+    2026.12.07 加（台账 R151）：用户口径「各端导入方式必须完全一致」——
+    网页能拖进来，桌面也得能拖。桌面其实拿得到文件名，但文案与网页保持一致，
+    不让两边看起来像两个不同的功能。
+    """
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.setObjectName("DropMask")
+        self.setAttribute(Qt.WA_StyledBackground, True)
+        self.setStyleSheet("QWidget#DropMask { background: rgba(17, 24, 39, 0.55); }")
+        self.hide()
+
+        box = QFrame()
+        box.setObjectName("DropBox")
+        box.setStyleSheet(
+            "QFrame#DropBox { background: rgba(17, 24, 39, 0.94);"
+            " border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 16px; }")
+        lay = QVBoxLayout(box)
+        lay.setContentsMargins(28, 22, 28, 22)
+        lay.setSpacing(6)
+
+        ico = QLabel("📥")
+        ico.setAlignment(Qt.AlignCenter)
+        ico.setStyleSheet("font-size: 30px; background: transparent;")
+        lay.addWidget(ico)
+
+        t1 = QLabel("松开，导入这份报告")
+        t1.setAlignment(Qt.AlignCenter)
+        t1.setStyleSheet("color: #FFFFFF; font-size: 16px; font-weight: 600;"
+                         " background: transparent;")
+        lay.addWidget(t1)
+
+        t2 = QLabel("认冉星导出的报告（.html），也认旧版 JSON 与档案\n"
+                    "导入前会自动留一份快照，可回滚")
+        t2.setAlignment(Qt.AlignCenter)
+        t2.setStyleSheet("color: rgba(255, 255, 255, 0.78); font-size: 12px;"
+                         " background: transparent;")
+        lay.addWidget(t2)
+
+        self._box = box
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        row = QHBoxLayout()
+        row.addStretch(1)
+        row.addWidget(box)
+        row.addStretch(1)
+        outer.addStretch(1)
+        outer.addLayout(row)
+        outer.addStretch(1)
+
+    def put_on(self) -> None:
+        p = self.parentWidget()
+        if p is not None:
+            self.setGeometry(p.rect())
+        self.raise_()
+        self.show()
+
+    def resizeEvent(self, e) -> None:
+        super().resizeEvent(e)
+        self._box.setFixedWidth(max(280, min(420, self.width() - 80)))
+
+
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
@@ -99,6 +164,10 @@ class MainWindow(QMainWindow):
         self._build_ui()
         self.apply_theme()
         self._fit_screen()
+
+        # 2026.12.07 加（R151 拖入导入）：主窗口接住文件拖拽，遮罩挂在圆角壳上
+        self.setAcceptDrops(True)
+        self._drop_mask = _DropMask(self.shell)
 
         self.store.saved.connect(lambda t: self.status.showMessage("已自动保存  " + t, 4000))
         self.store.failed.connect(lambda m: self.hub.record("存储", "保存失败", m))
@@ -382,6 +451,81 @@ class MainWindow(QMainWindow):
                     w.refresh()
                 except Exception as e:
                     self.hub.record("报错", "整页刷新失败", repr(e))
+
+    # ---------- 拖入导入（2026.12.07 加，R151，对齐网页 2.8.10） ----------
+    DROP_MAX_BYTES = 5 * 1024 * 1024      # 与网页端同一上限：报告一般只有几十 KB
+
+    @staticmethod
+    def _dropped_path(mime) -> str:
+        """从拖拽数据里挑出第一个能导的文件；不是 .html/.htm/.json 就当没拖过。"""
+        if mime is None or not mime.hasUrls():
+            return ""
+        for u in mime.urls():
+            if not u.isLocalFile():
+                continue
+            # Qt6 的 toLocalFile() 给的是正斜杠（C:/Users/…），统一成反斜杠，
+            # 免得后面显示、比对、日志里同一路径两种写法
+            p = os.path.normpath(str(u.toLocalFile()))
+            if p.lower().endswith((".html", ".htm", ".json")):
+                return p
+        return ""
+
+    def dragEnterEvent(self, e) -> None:
+        if not self._dropped_path(e.mimeData()):
+            e.ignore()
+            return
+        e.acceptProposedAction()
+        self._drop_mask.put_on()
+
+    def dragMoveEvent(self, e) -> None:
+        if self._dropped_path(e.mimeData()):
+            e.acceptProposedAction()
+        else:
+            e.ignore()
+
+    def dragLeaveEvent(self, e) -> None:
+        self._drop_mask.hide()
+        super().dragLeaveEvent(e)
+
+    def dropEvent(self, e) -> None:
+        self._drop_mask.hide()
+        path = self._dropped_path(e.mimeData())
+        if not path:
+            e.ignore()
+            return
+        e.acceptProposedAction()
+        self._import_dropped(path)
+
+    def _import_dropped(self, path: str) -> None:
+        """拖入后的确认与落库。确认文案、快照、刷新全部走 ctx.apply_import，
+        与设置页那颗「导入报告」是同一条路，不另写一份。"""
+        name = os.path.basename(path)
+        try:
+            size = os.path.getsize(path)
+        except OSError:
+            self.toast("这个文件读不出来，换一个再试")
+            return
+        if size > self.DROP_MAX_BYTES:
+            self.toast("文件偏大（%d KB），报告一般只有几十 KB" % round(size / 1024))
+            return
+        is_html = path.lower().endswith((".html", ".htm"))
+        tip = ("会把报告里的数据写回当前数据（外发版省略的类保持不动）。"
+               if is_html else "会整份覆盖当前数据。")
+        ret = QMessageBox.question(
+            self, "确认导入",
+            "%s\n\n文件：%s\n导入前会自动留一份快照，可回滚。\n继续？" % (tip, name),
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+        if ret != QMessageBox.Yes:
+            return
+        ok, msg = self.ctx.apply_import(path)
+        self.toast(msg if ok else "导入失败")
+        QMessageBox.information(self, "导入", msg)
+
+    def resizeEvent(self, e) -> None:
+        super().resizeEvent(e)
+        m = getattr(self, "_drop_mask", None)
+        if m is not None and m.isVisible():
+            m.setGeometry(self.shell.rect())
 
     def show_error(self, text: str) -> None:
         self.err_text.setText(text)
