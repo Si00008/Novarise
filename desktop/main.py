@@ -343,8 +343,49 @@ def selftest() -> int:
                 bp.pf_table.rowCount(), idx_open, 0, idx_back))
         except Exception as e:
             lines.append("召唤师档案 异常: %r" % e)
+        # 2026.12.07（A41 / A54 加）：本局快照落档 + 不在选人时回看最近一局。
+        # 选人一过 session 就 404，这份 10 人名单只能当时存；所以验四件事：
+        # 同一局反复写不翻倍、缺人不算齐、离线时把最近一局画回来、名字跟着存档走。
+        # 全程只往临时目录写，绝不碰用户真实数据目录（自检数据不落用户档）。
+        okarch = False
+        try:
+            import shutil as _sh
+            import tempfile as _tf
+
+            from core import bp_archive as BAS
+            from core import lcu_reason as RSAR
+
+            real_dir = bp.ctx.store.dir
+            tmpd = _tf.mkdtemp(prefix="nr_self_")
+            old_brief = bp._ensure_briefs
+            bp._ensure_briefs = lambda s: None
+            try:
+                bp.ctx.store.dir = tmpd
+                bp._on_snap(snap)                 # 合成快照：蓝 5 人、红 3 人
+                n1 = BAS.snap_count(tmpd)
+                bp._on_snap(snap)                 # 同一局再写一次：覆盖，不新增
+                n2 = BAS.snap_count(tmpd)
+                rec = BAS.recent_snap(tmpd) or {}
+                np_ = sum(1 for s in ("blue", "red") for r in (rec.get(s) or []) if r.get("puuid"))
+                bp._on_snap({"ok": False, "blue": [], "red": [],
+                             "reason": RSAR.make(RSAR.OUT_OF_PHASE, "不在选人阶段")})
+                tip = bp.reason.text()
+                nm = bp.rows[CS.SIDE_BLUE][0].name.text()
+            finally:
+                bp.ctx.store.dir = real_dir
+                bp._ensure_briefs = old_brief
+                _sh.rmtree(tmpd, ignore_errors=True)
+            okarch = (n1 == 1 and n2 == 1
+                      and rec.get("complete") is False          # 红方只回 3 人，不算齐
+                      and np_ == 8
+                      and "最近存下的一局" in tip and "没凑齐" in tip
+                      and nm == "甲")
+            lines.append("本局快照 %s（同局 %d→%d 条，存档 %d 人，回看取名字 %s）" % (
+                "可用" if okarch else "不符预期", n1, n2, np_, nm))
+        except Exception as e:
+            lines.append("本局快照 异常: %r" % e)
         okall = (okbp and not bad and okjs and okpay and okscore
-                 and oksettings and okcs and okprof)
+                 and oksettings and okcs and okprof and okarch)
         lines.append("结论: " + ("通过" if okall else "不通过"))
         code = 0 if okall else 1
         win.close()

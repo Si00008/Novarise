@@ -1,9 +1,9 @@
 {
-  "version": "1.0.1030",
-  "url": "https://si00008.github.io/Novarise/release/Novarise-setup_1.0.1030.exe",
-  "sha256": "04ffefb3b122f18c8161e975eba48b516b76ee551b5b222ba5444057e8e24ede",
-  "size": 35248573,
-  "notes": "对局席位图点本方队友可进档案：等级、段位、LP，近 10 场逐场与评分；Esc 或返回键回席位图。对手战绩下一版再接。",
+  "version": "1.0.1031",
+  "url": "https://si00008.github.io/Novarise/release/Novarise-setup_1.0.1031.exe",
+  "sha256": "31debc0169c86893ccd12b3e806bc1e6b6faeb80ef96057e0d99ca2c5a0f3253",
+  "size": 35252254,
+  "notes": "这一局能回看了：选人时边选边把双方 10 人席位、英雄、ban、组队标存进本机独立存档（不进 data.json）；选人一过或结算后回到对局页，画回最近存下的一局，并写明时间与当时存到几个人。查过的队友近 10 场也一起存，下次不用重拉。",
   "channel": "stable",
   "forced": false
 }

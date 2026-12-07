@@ -33,6 +33,7 @@ from ui.async_task import run_async
 from core import champ_select as CS
 from core import lcu, lcu_extra
 from core import lcu_reason as R
+from core import bp_archive as BA
 
 # 阵营基色：蓝方 / 红方各一支，三档亮度由它混向卡片底色得到，不再引入第三支色相
 FACTION = {
@@ -351,8 +352,11 @@ class BpPage(BasePage):
         self.reason.setWordWrap(True)
         top.addWidget(self.reason)
 
-        self.hint = self.dim("每 1.5 秒刷一次；名字、等级、段位是慢层，"
-                             "本次选人里每人只拉一次。")
+        # 两套说明共用同一个标签：实时选人时讲刷新节奏，回看历史局时讲「这是存下来的」，
+        # 否则回看页上还写着「每 1.5 秒刷一次」，自相矛盾（2026.12.07 A41 加）。
+        self._hint_live = "每 1.5 秒刷一次；名字、等级、段位是慢层，本次选人里每人只拉一次。"
+        self._hint_past = "这是存下来的一局，不是实时数据；点本方席位仍能看这名队友的档案。"
+        self.hint = self.dim(self._hint_live)
         top.addWidget(self.hint)
 
         # ---- 席位图 ----
@@ -594,6 +598,9 @@ class BpPage(BasePage):
             self._show_left_at = time.time()
             self._local_left = snap["left"]
             self._paint(snap)
+            self._archive(snap)
+            if getattr(self, "hint", None) is not None:
+                self.hint.setText(getattr(self, "_hint_live", ""))
             self._ensure_briefs(snap)
         else:
             self._fast.setInterval(4000)
@@ -603,6 +610,59 @@ class BpPage(BasePage):
             self.reason.setText(R.text(r))
             self.left.setText("")
             self._paint(None)
+            self._show_recent()
+
+    def _archive(self, snap):
+        """把这一局写进本地存档（A54）。
+
+        选人一过客户端就不再回这份 10 人名单，所以边选边存，结算后才有的看。
+        名字是慢层补的，存之前用 _briefs 补一遍；存盘失败只影响「以后能不能回看」，
+        不打断界面（与 lol_history 的容错口径一致）。
+        """
+        try:
+            d = dict(snap)
+            for side in (CS.SIDE_BLUE, CS.SIDE_RED):
+                rows = []
+                for r in (d.get(side) or []):
+                    r2 = dict(r)
+                    b = self._briefs.get(r2.get("puuid")) or {}
+                    if not r2.get("name") and b.get("name"):
+                        r2["name"] = b["name"]
+                    r2.pop("brief", None)
+                    rows.append(r2)
+                d[side] = rows
+            BA.record_snap(self.ctx.store.dir, d)
+        except Exception:
+            pass
+
+    def _show_recent(self):
+        """不在选人阶段时，把最近存下的一局画出来（A41：打完仍能看到这一局 10 人）。
+
+        只在真有档时覆盖图案，没有就保持空图、文案不动；历史快照不带倒计时，
+        也不会去拉任何人资料——它就是一张存下来的照片。
+        """
+        try:
+            last = BA.recent_snap(self.ctx.store.dir)
+        except Exception:
+            last = None
+        if not last:
+            return False
+        self._paint(last)
+        ts = str(last.get("ts") or "")
+        when = (ts[5:10] + " " + ts[11:16]) if len(ts) >= 16 else ""
+        n = sum(1 for side in (CS.SIDE_BLUE, CS.SIDE_RED)
+                for r in (last.get(side) or []) if r.get("puuid"))
+        tip = "下面是最近存下的一局"
+        if when:
+            tip += "（%s）" % when
+        tip += "，共 %d 人" % n
+        if not last.get("complete"):
+            tip += "，当时没凑齐 10 人"
+        tip += "——选人一过客户端就不再给这份名单，只能看当时存的"
+        self.reason.setText(tip)
+        if getattr(self, "hint", None) is not None:
+            self.hint.setText(getattr(self, "_hint_past", ""))
+        return True
 
     def _ensure_briefs(self, snap):
         """慢层：名字/等级/段位，每人本次选人只拉一次（A47）。"""
@@ -662,6 +722,12 @@ class BpPage(BasePage):
             return
         if isinstance(res, dict):
             self._prof[puuid] = {"at": time.time(), "res": res}
+            # A54：查到的近 10 场顺手落档，按 puuid 覆盖；失败不落，免得把「一时没读到」记成空的
+            try:
+                nm = str((self._prof_cur or ("", None, ""))[2] or "")
+                BA.record_profile(self.ctx.store.dir, puuid, nm, res)
+            except Exception:
+                pass
         self._show_profile(res if isinstance(res, dict) else {})
 
     def _show_profile(self, res):
@@ -739,7 +805,8 @@ class BpPage(BasePage):
                 if any(r.get("me") for r in (snap.get(s) or [])):
                     self._my_side = s
                     break
-        left = self._local_left if snap else 0
+        # 历史快照不该带倒计时：只有「当前正在选人」的快照才用本地走秒的值
+        left = self._local_left if (snap and snap.get("ok")) else 0
         for side in (CS.SIDE_BLUE, CS.SIDE_RED):
             rows = list((snap or {}).get(side) or [])
             # 没数据也铺满 5 行占位（席位号 + 未选），页面不至于塌成一条空卡
