@@ -9,17 +9,72 @@
 import datetime
 import time
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QUrl, QEvent
+from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QLabel, QComboBox, QHBoxLayout, QProgressBar, QPushButton, QVBoxLayout,
-    QDialog,
+    QDialog, QFrame, QGridLayout, QSizePolicy,
 )
 
 from ui.base import BasePage
 from ui.confirm import ConfirmDialog
 from ui.pages.todo_page import clear_layout
 from ui.widgets import DateField, HabitDialog
+from core import checkin_kb
 from core.storage import habit_count_on, today_str, ALL_CAT
+
+
+class KbCard(QFrame):
+    """一条「打卡常识」（R150，2026.12.07 新增）。
+
+    整卡可点：点了用系统浏览器打开原文，卡片里只放标题、一句摘要、发布主体。
+    为什么不内嵌正文——内嵌就等于把别人的文章镜像进本地，改版、撤稿都跟不上，
+    也不算引用。只留指针，内容始终以原站为准。
+    """
+
+    def __init__(self, art: dict, parent=None):
+        super().__init__(parent)
+        self.url = str(art.get("url") or "")
+        self.setObjectName("KbCard")
+        self.setCursor(Qt.PointingHandCursor)
+        self.setMinimumHeight(112)
+        # 两列网格里同一行的卡片要一样高，否则右列短一截、底边参差（首版截图就是这个毛病）
+        self.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Expanding)
+
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(14, 12, 14, 11)
+        lay.setSpacing(5)
+
+        title = QLabel(str(art.get("t") or ""))
+        title.setObjectName("KbTitle")
+        title.setWordWrap(True)
+        lay.addWidget(title)
+
+        summary = QLabel(str(art.get("s") or ""))
+        summary.setObjectName("KbSum")
+        summary.setWordWrap(True)
+        lay.addWidget(summary)
+
+        lay.addStretch(1)
+        meta = QLabel("%s · %s" % (art.get("src") or "", _ym_text(art.get("ym"))))
+        meta.setObjectName("KbMeta")
+        meta.setWordWrap(True)
+        lay.addWidget(meta)
+
+    def mouseReleaseEvent(self, ev):
+        if ev.button() == Qt.LeftButton and self.url:
+            QDesktopServices.openUrl(QUrl(self.url))
+            return
+        super().mouseReleaseEvent(ev)
+
+
+def _ym_text(ym: str) -> str:
+    """"2026-08" → "2026年8月"；没有日期就直说，不编。"""
+    try:
+        y, m = str(ym).split("-")
+        return "%s年%d月" % (y, int(m))
+    except Exception:
+        return "未标注日期"
 
 
 class HabitPage(BasePage):
@@ -70,6 +125,109 @@ class HabitPage(BasePage):
         self.list_lay = QVBoxLayout()
         self.list_lay.setSpacing(10)
         _outer.addLayout(self.list_lay)
+
+        self._build_kb()
+
+    # ---------- 打卡常识（R150，2026.12.07 新增） ----------
+    def _build_kb(self) -> None:
+        """打卡项下面接一条常识流。
+
+        口径（与用户谈定）：
+          · 两列卡片，左上角不挂打卡项角标——常识是按关键词关联来的，不只属于一项
+          · 没有「换一批」，顺序是确定的，往下滑就接着给，滑到底给一张收束提示
+          · 右侧悬浮「↑」一键回顶，只在滚过一屏半之后出现
+        """
+        self._kb_names = []      # 当前打卡项名快照，变了才重排
+        self._kb_seen = set()    # 已推过的 id，做去重窗口
+        self._kb_rows = 0        # 网格已用到第几行
+        self._kb_done = False    # 池子给完了
+        self._kb_last_src = ""   # 上一批最后一条的发布主体，防跨批相邻同源
+
+        frame, outer = self.card("")
+        head = QHBoxLayout()
+        head.setSpacing(8)
+        t = QLabel("打卡常识")
+        t.setObjectName("H2")
+        head.addWidget(t)
+        head.addStretch(1)
+        head.addWidget(self.dim("点卡片看原文"))
+        outer.addLayout(head)
+
+        self.kb_grid = QGridLayout()
+        self.kb_grid.setHorizontalSpacing(12)
+        self.kb_grid.setVerticalSpacing(12)
+        self.kb_grid.setColumnStretch(0, 1)
+        self.kb_grid.setColumnStretch(1, 1)
+        outer.addLayout(self.kb_grid)
+
+        self.kb_tip = self.dim("往下滑，接着给你")
+        outer.addWidget(self.kb_tip)
+
+        # 触底加载：滚动条快到底就再补 6 条（3 行 × 2 列）
+        self.scroll.verticalScrollBar().valueChanged.connect(self._on_scroll)
+        self.scroll.verticalScrollBar().rangeChanged.connect(lambda *_: self._place_to_top())
+
+        # 回顶按钮挂在 scroll 的 viewport 上，跟着视口右下角走
+        self.to_top = QPushButton("↑", self.scroll.viewport())
+        self.to_top.setObjectName("ToTop")
+        self.to_top.setCursor(Qt.PointingHandCursor)
+        self.to_top.setFixedSize(36, 36)
+        self.to_top.setToolTip("回到顶部")
+        self.to_top.clicked.connect(lambda: self.scroll.verticalScrollBar().setValue(0))
+        self.to_top.hide()
+        self.scroll.viewport().installEventFilter(self)
+
+    def _kb_load(self, reset: bool = False) -> None:
+        if reset:
+            clear_layout(self.kb_grid)
+            self._kb_seen.clear()
+            self._kb_rows = 0
+            self._kb_done = False
+            self.kb_tip.setText("往下滑，接着给你")
+
+        if self._kb_done:
+            return
+
+        names = [str(c.get("name") or "") for c in self.ctx.data.get("checkins", [])]
+        batch = checkin_kb.feed(names, self._kb_seen, limit=6, last_src=self._kb_last_src)
+        if not batch:
+            self._kb_done = True
+            self.kb_tip.setText("已经到底了 · 共 %d 条，内容库随版本追加" % checkin_kb.total())
+            return
+
+        for i, art in enumerate(batch):
+            self._kb_seen.add(art["id"])
+            card = KbCard(art)
+            r = self._kb_rows + i // 2
+            self.kb_grid.addWidget(card, r, i % 2)
+        self._kb_rows += (len(batch) + 1) // 2
+        self._kb_last_src = batch[-1]["src"]
+
+        if len(batch) < 6 or len(self._kb_seen) >= checkin_kb.total():
+            self._kb_done = True
+            self.kb_tip.setText("已经到底了 · 共 %d 条，内容库随版本追加" % checkin_kb.total())
+        else:
+            self.kb_tip.setText("往下滑，接着给你 · 已看 %d 条" % len(self._kb_seen))
+
+    def _on_scroll(self, *_):
+        bar = self.scroll.verticalScrollBar()
+        # 阈值不能写死像素、也不能按整屏算：内容只比视口高一屏多一点时
+        # maximum 才几百，按视口高度判断永远不会亮（首版就是这么错的）。
+        # 改成「内容确实够长，且已经滚过三分之一」。
+        show = bar.maximum() > 200 and bar.value() > max(220, int(bar.maximum() * 0.33))
+        self.to_top.setVisible(show)
+        if bar.maximum() - bar.value() < 280:
+            self._kb_load()
+
+    def _place_to_top(self):
+        vp = self.scroll.viewport()
+        self.to_top.move(max(0, vp.width() - 52), max(0, vp.height() - 58))
+        self.to_top.raise_()
+
+    def eventFilter(self, obj, ev):
+        if obj is self.scroll.viewport() and ev.type() == QEvent.Resize:
+            self._place_to_top()
+        return super().eventFilter(obj, ev)
 
     # ---------- 数据 ----------
     def _day(self) -> str:
@@ -255,3 +413,10 @@ class HabitPage(BasePage):
             self.cat_box.addItems(cats)
             self.cat_box.setCurrentText(cur if cur in cats else ALL_CAT)
         self.render_list()
+
+        # 打卡项变了才重排常识流（新增「早睡」后，睡眠类应该往上浮）。
+        # 首屏 seen 为空时也强制来一次，否则空数据时这块会是空的。
+        names = [str(c.get("name") or "") for c in self.ctx.data.get("checkins", [])]
+        if names != self._kb_names or not self._kb_seen:
+            self._kb_names = names
+            self._kb_load(reset=True)

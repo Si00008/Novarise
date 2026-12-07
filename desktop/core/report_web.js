@@ -1289,6 +1289,77 @@
     } catch (e) {}
   }
 
+  /* 【2026.12.07 增（拖入导入）】把报告拖进窗口即导入，像微信拖文件。
+     只接管带 Files 的拖拽：页面里拖待办排序用的是 text/plain，不能被这层吃掉。
+     拖拽事件用捕获阶段接，防止浏览器把 .html 直接当网页打开。 */
+  function bindDropImport() {
+    var mask = null, depth = 0;
+    function hasFiles(e) {
+      var dt = e.dataTransfer;
+      if (!dt || !dt.types) return false;
+      for (var i = 0; i < dt.types.length; i++) {
+        if (dt.types[i] === 'Files') return true;
+      }
+      return false;
+    }
+    function ensureMask() {
+      if (mask) return mask;
+      mask = document.createElement('div');
+      mask.className = 'drop-mask';
+      // 拖进来时浏览器不给文件名（安全限制），这层只说清要干什么
+      mask.innerHTML = '<div class="drop-box">' +
+        '<div class="ico">📥</div>' +
+        '<div class="t">松开，导入这份报告</div>' +
+        '<div class="s">认冉星导出的报告（.html），也认旧版 JSON 与档案<br>导入前会自动留一份快照，可回滚</div>' +
+        '</div>';
+      document.body.appendChild(mask);
+      return mask;
+    }
+    function show() {
+      ensureMask().classList.add('on');
+    }
+    function hide() {
+      depth = 0;
+      if (mask) mask.classList.remove('on');
+    }
+    window.addEventListener('dragenter', function (e) {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      depth++;
+      show();
+    }, true);
+    window.addEventListener('dragover', function (e) {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+    }, true);
+    window.addEventListener('dragleave', function (e) {
+      if (!hasFiles(e)) return;
+      depth--;
+      if (depth <= 0) hide();
+    }, true);
+    window.addEventListener('drop', function (e) {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      hide();
+      var files = e.dataTransfer && e.dataTransfer.files;
+      if (!files || !files.length) return;
+      var f = files[0];
+      var nm = (f.name || '').toLowerCase();
+      if (!/\.(html?|json)$/.test(nm)) {
+        toast('这份不是冉星的报告，要 .html 或 .json');
+        return;
+      }
+      if (f.size > 5 * 1024 * 1024) {
+        toast('文件偏大（' + Math.round(f.size / 1024) + ' KB），报告一般只有几十 KB');
+        return;
+      }
+      if (files.length > 1) toast('一次导入一份，先用 ' + f.name);
+      doImportFile(f);
+    }, true);
+  }
+
   function doImportFile(file) {
     if (!file) return;
     var r = new FileReader();
@@ -1428,6 +1499,9 @@
       var f = e.target.files && e.target.files[0];
       try { doImportFile(f); } finally { e.target.value = ''; }
     });
+
+    // 【2026.12.07 增（拖入导入）】按钮之外，拖进窗口也能导
+    bindDropImport();
 
     var more = document.getElementById('aboutMoreBtn');
     if (more) more.addEventListener('click', function () {

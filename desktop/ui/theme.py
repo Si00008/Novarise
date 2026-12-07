@@ -197,6 +197,25 @@ QPushButton#Plus {{
 QPushButton#Plus:hover {{ border-color: {primary}; color: {primary}; }}
 QTextEdit#Note {{ border: 1px dashed {border}; border-radius: 10px; background: {input}; }}
 
+/* 2026.12.07 新增（R149 待办分组 / R150 打卡常识流）
+   待办不再是单日一列，改成日期分组块：组块自己不画重边框，靠底色分层，
+   免得一屏里套三层框（页卡 → 组 → 条目卡）。 */
+QFrame#TodoGroup {{ background: {bg}; border: 1px solid {border}; border-radius: 12px; }}
+
+/* 打卡常识卡片：两列网格里的一格，比 TodoCard 更松，标题两行不挤 */
+QFrame#KbCard {{ background: {input}; border: 1px solid {border}; border-radius: 12px; }}
+QFrame#KbCard:hover {{ border-color: {primary}; }}
+QLabel#KbTitle {{ font-size: 14px; font-weight: 600; color: {text}; }}
+QLabel#KbMeta {{ font-size: 11px; color: {text2}; }}
+QLabel#KbSum {{ font-size: 12px; color: {text2}; }}
+
+/* 回到顶部：只在滚动超过一屏半时出现，悬在右下、压住内容但不吃点击 */
+QPushButton#ToTop {{
+    background: {card}; border: 1px solid {border}; border-radius: 18px;
+    color: {text2}; font-size: 15px; font-weight: 700; padding: 0px;
+}}
+QPushButton#ToTop:hover {{ border-color: {primary}; color: {primary}; }}
+
 QToolTip {{ background: {card}; color: {text}; border: 1px solid {border}; padding: 4px; }}
 QStatusBar {{ background: {card}; color: {text2}; border-top: 1px solid {border}; }}
 

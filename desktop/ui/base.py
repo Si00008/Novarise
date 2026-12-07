@@ -52,10 +52,13 @@ class BasePage(QWidget):
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(0)
 
+        # 2026.12.07 改（R150）：原来是局部变量，子类拿不到滚动条。
+        # 打卡页的「无限下滑 + 一键回顶」都要操作它，存成 self.scroll 供子类用。
         scroll = QScrollArea(self)
         scroll.setWidgetResizable(True)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         outer.addWidget(scroll)
+        self.scroll = scroll
 
         holder = QWidget()
         scroll.setWidget(holder)
