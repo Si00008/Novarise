@@ -1,9 +1,9 @@
 {
-  "version": "1.0.1031",
-  "url": "https://si00008.github.io/Novarise/release/Novarise-setup_1.0.1031.exe",
-  "sha256": "31debc0169c86893ccd12b3e806bc1e6b6faeb80ef96057e0d99ca2c5a0f3253",
-  "size": 35252254,
-  "notes": "这一局能回看了：选人时边选边把双方 10 人席位、英雄、ban、组队标存进本机独立存档（不进 data.json）；选人一过或结算后回到对局页，画回最近存下的一局，并写明时间与当时存到几个人。查过的队友近 10 场也一起存，下次不用重拉。",
+  "version": "1.0.1032",
+  "url": "https://si00008.github.io/Novarise/release/Novarise-setup_1.0.1032.exe",
+  "sha256": "e1f6ceb5bca44e7582378d8d7a651fa66e32caf2bba69ed8ef3a785c9ec3219f",
+  "size": 35273592,
+  "notes": "待办改成按日期分组、组里再按分类分小节，做完的留在原位划线；打卡页下面接了一条打卡常识，两列卡片，滑到底就到底，右侧一键回顶，点开是原站原文。",
   "channel": "stable",
   "forced": false
 }
