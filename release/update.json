@@ -1,9 +1,9 @@
 {
-  "version": "1.0.1033",
-  "url": "https://si00008.github.io/Novarise/release/Novarise-setup_1.0.1033.exe",
-  "sha256": "0af7edcb0bc89560b876822f7e1a34ec08935618483778d0b36273f0544bb551",
-  "size": 35283171,
-  "notes": "待办勾上不再跳到底：勾选写回、只重画被点那张卡，滚动位置保持不动；网页端分组展开状态也不再被刷掉。电脑版新增拖入导入，认 .html 报告和 .json，导入前自动留快照可回滚。",
+  "version": "1.0.1034",
+  "url": "https://si00008.github.io/Novarise/release/Novarise-setup_1.0.1034.exe",
+  "sha256": "dc29b95447648d472703224eef828dbb4b8f3fd8609dd292d07c3c73b817ed52",
+  "size": 35299387,
+  "notes": "打卡页的常识库从 24 条加到 60 条：午睡时长、咖啡因、蓝光、打鼾、泡脚、久坐、用眼、饮水、早餐都补上了，只收政府卫健、疾控、学会、中央媒体与科普中国，逐条验过能打开。同一屏不再连着出同一家来源。",
   "channel": "stable",
   "forced": false
 }
