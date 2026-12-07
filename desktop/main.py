@@ -297,8 +297,54 @@ def selftest() -> int:
                 snap["acting"], red[3]["reason"]["code"], (live.get("reason") or {}).get("code")))
         except Exception as e:
             lines.append("选人快照 异常: %r" % e)
+        # 2026.12.07（A43 / A51 / A52 加）：队友档案页。选人那几十秒里才出现，
+        # 错过就复现不了，所以拿上面那份合成快照再验四件事：只有本方席位挂点击、
+        # 点进能翻到档案页、返回能回席位图、取不到数据只给原因不抛异常。
+        okprof = False
+        try:
+            from core import lcu_extra as LX
+            import ui.pages.bp_page as BPM
+
+            bp = win.bp_page
+            bp._paint(snap)                      # 我在 cell=2，属蓝方
+            old_fn = BPM.lcu_extra.fetch_player_matches
+            BPM.lcu_extra.fetch_player_matches = lambda *a, **k: {
+                "ok": False, "games": [], "reason": "自检不打接口"}
+            try:
+                opened = bp._open_profile("p1", 11, "乙")
+            finally:
+                BPM.lcu_extra.fetch_player_matches = old_fn
+            idx_open = bp._stack.currentIndex()
+            back = bp._close_profile()
+            idx_back = bp._stack.currentIndex()
+            bp._show_profile({"ok": True, "games": [
+                {"champion": "阿狸", "win": True, "kills": 9, "deaths": 2, "assists": 11,
+                 "cs": 210, "duration_min": 31, "score": 8.4, "grade": "A",
+                 "time": 1765000000000},
+                {"champion": "卡牌", "win": False, "kills": 2, "deaths": 6, "assists": 5,
+                 "cs": 160, "duration_min": 28, "score": 3.1, "grade": "C",
+                 "time": 1764900000000}]})
+            empty = LX.fetch_player_matches("", None, 10)
+            okprof = (bp._stack.count() == 2
+                      and bp._my_side == CS.SIDE_BLUE
+                      and bp.rows["blue"][2]._open is not None      # 我的席位：可点
+                      and bp.rows["blue"][1]._open is not None      # 队友：可点
+                      and bp.rows["red"][0]._open is None           # 对手：不接（下一版）
+                      and opened is True and idx_open == 1
+                      and back is True and idx_back == 0
+                      and bp.pf_table.rowCount() == 2               # 逐场两张都画出来
+                      and bp.pf_table.item(0, 5).text() == "A 8.4"
+                      and "近 2 场" in bp.pf_sum.text()
+                      and empty.get("ok") is False and bool(empty.get("reason")))
+            lines.append("召唤师档案 %s（本方 %d 席可点 / 对方 %d 席不接 / 逐场 %d 行 / 翻页 %d→%d→%d）" % (
+                "可用" if okprof else "不符预期",
+                sum(1 for w in bp.rows[CS.SIDE_BLUE] if w._open),
+                sum(1 for w in bp.rows[CS.SIDE_RED] if w._open),
+                bp.pf_table.rowCount(), idx_open, 0, idx_back))
+        except Exception as e:
+            lines.append("召唤师档案 异常: %r" % e)
         okall = (okbp and not bad and okjs and okpay and okscore
-                 and oksettings and okcs)
+                 and oksettings and okcs and okprof)
         lines.append("结论: " + ("通过" if okall else "不通过"))
         code = 0 if okall else 1
         win.close()

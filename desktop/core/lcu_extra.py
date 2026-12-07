@@ -343,6 +343,10 @@ def _parse_matches(games, puuid):
             "damage": st.get("totalDamageDealtToChampions") or 0,
             "duration_min": int(round(dur / 60.0)),
             "queue_id": g.get("queueId"),
+            # 2026.12.07（A52 加）：档案页要逐场画英雄和日期，这里一次带出来，
+            # 免得页面上再朝 each game 的 participants 里翻一遍
+            "champion_id": me.get("championId") or 0,
+            "time": g.get("gameCreation") or g.get("gameStartTimestamp") or 0,
         })
     return out
 
@@ -431,9 +435,57 @@ def fetch_player_brief(puuid, summoner_id=None, match_limit=20):
     return out
 
 
+def fetch_player_matches(puuid, summoner_id=None, limit=10):
+    """按人拉最近 N 场逐场明细（A52），给「召唤师档案」用。
+
+    和 fetch_player_brief 的区别：那边只算汇总（胜率 / KDA / 场均补刀），
+    这边要把每一场摊开——英雄、胜负、KDA、补刀、时长、时间，外加单场评分
+    （core/lcu_score，纯函数，0-10 分 + S/A/B/C）。
+
+    接口是 /lol-match-history/v1/products/lol/{puuid}/matches：返回的每场
+    只有 1 条 participant，就是被查的人自己，所以不用按 puuid 找 participantId。
+    endIndex 含端点（endIndex=10 实测回 11 场），这里按窗口硬截到 limit。
+
+    返回 {"ok": bool, "games": [...], "reason": ""}。查不到就 ok=False + 原因，
+    不编场次——对手设了隐私、或这台客户端没缓存过这个人，都属正常。
+    """
+    from core import lcu_score
+
+    n = max(1, int(limit or 10))
+    if not puuid:
+        return {"ok": False, "games": [], "reason": "这名玩家没有 puuid，客户端没给"}
+
+    d, err = lcu._any(
+        "/lol-match-history/v1/products/lol/%s/matches?begIndex=0&endIndex=%d"
+        % (puuid, n), timeout=8.0)
+    if not isinstance(d, dict):
+        return {"ok": False, "games": [],
+                "reason": "客户端没给这名玩家的对局记录（%s）" % (str(err) or "可能设了隐私")}
+
+    games = ((d.get("games") or {}).get("games") if isinstance(d.get("games"), dict) else None)
+    if not isinstance(games, list):
+        return {"ok": False, "games": [], "reason": "客户端返回里没有 games 列表"}
+
+    rows = _parse_matches(games, puuid)[:n]
+    if not rows:
+        return {"ok": False, "games": [], "reason": "这名玩家最近没有可读的对局"}
+
+    champs = fetch_champion_map()
+    for r in rows:
+        cid = int(r.get("champion_id") or 0)
+        r["champion"] = champs.get(cid) or ("英雄 %d" % cid if cid else "—")
+        try:
+            sc = lcu_score.score_match(r)
+            r["score"] = sc.get("score")
+            r["grade"] = sc.get("grade")
+        except Exception:
+            r["score"] = None
+            r["grade"] = ""
+    return {"ok": True, "games": rows, "reason": ""}
+
+
 def fetch_team_briefs(members, match_limit=20):
     """给这一局的人逐个补档案。并发跑：10 个人各 3 个请求，串行要 30 次往返，
-
     并行压到 5 轮左右，选人阶段那几十秒才够用。单人失败只留 error，不拖累别人。
     """
     from concurrent.futures import ThreadPoolExecutor

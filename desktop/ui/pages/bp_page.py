@@ -20,10 +20,11 @@
 import time
 
 from PySide6.QtCore import Qt, QTimer, QPropertyAnimation, QEasingCurve
-from PySide6.QtGui import QColor
+from PySide6.QtGui import QColor, QShortcut, QKeySequence
 from PySide6.QtWidgets import (
     QLabel, QHBoxLayout, QVBoxLayout, QBoxLayout, QFrame, QWidget,
-    QGraphicsOpacityEffect, QSizePolicy,
+    QGraphicsOpacityEffect, QSizePolicy, QStackedWidget, QTableWidget,
+    QTableWidgetItem, QAbstractItemView, QHeaderView,
 )
 
 from ui.base import BasePage
@@ -38,6 +39,19 @@ FACTION = {
     CS.SIDE_BLUE: {"cn": "蓝方", "base": "#2F6BD8"},
     CS.SIDE_RED: {"cn": "红方", "base": "#C6503F"},
 }
+
+
+def _fmt_day(ms) -> str:
+    """战绩时间：客户端给的是毫秒时间戳，页面上只到「月-日 时:分」。"""
+    try:
+        v = float(ms or 0)
+        if v > 1e12:
+            v /= 1000.0
+        if v <= 0:
+            return "—"
+        return time.strftime("%m-%d %H:%M", time.localtime(v))
+    except Exception:
+        return "—"
 
 
 def _mix(c1: str, c2: str, k: float) -> str:
@@ -92,6 +106,9 @@ class SeatRow(QFrame):
         self.setMinimumHeight(46)
         self._last_champ = ""
         self._anim = None
+        # 2026.12.07（A51 加）：只有本方的席位才挂点击（进召唤师档案）。
+        # 用回调而不是信号：席位行是纯展示控件，加信号就得在页面里为 10 行各连一次。
+        self._open = None
 
         lay = QHBoxLayout(self)
         lay.setContentsMargins(0, 0, 4, 0)
@@ -143,6 +160,21 @@ class SeatRow(QFrame):
         self.clock.setFixedWidth(24)
         self.clock.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
         lay.addWidget(self.clock)
+
+    # ---------- 点击（A51） ----------
+    def set_open(self, cb):
+        """挂 / 摘「点这一行进档案」。挂上空就退回普通行。"""
+        self._open = cb
+        self.setCursor(Qt.PointingHandCursor if cb else Qt.ArrowCursor)
+
+    def mousePressEvent(self, ev):
+        if self._open and ev.button() == Qt.LeftButton:
+            try:
+                self._open()
+            except Exception:
+                pass
+            return
+        super().mousePressEvent(ev)
 
     # ---------- 画一行 ----------
     def apply(self, d: dict, pal: dict, acting: bool, left: int, card_bg: str):
@@ -275,13 +307,28 @@ class BpPage(BasePage):
         self._busy = False
         self._local_left = 0
         self._show_left_at = 0.0
+        self._my_side = None       # 我在哪一方；只有本方的席位能点进档案
+        self._prof = {}            # puuid -> {"at": 拉取时刻, "res": 返回}，缓存 60 秒
+        self._prof_key = None      # 档案页当前显示的是谁（puuid）
+        self._prof_cur = None      # (puuid, summoner_id, 名字)，「重新拉取」要用
+
+        # 2026.12.07（A43 / A51 加）：这一页里放两块——席位图、召唤师档案。
+        # 档案不另开页、不占导航，点本方席位在同一页里翻过去，返回键翻回来；
+        # 三层封顶（我的信息 / 席位图 / 档案）是 T68 定下的版式，不给单个玩家建页。
+        self._stack = QStackedWidget()
+        self.body.addWidget(self._stack)
+        self._bp_box = QWidget()
+        self._bp_lay = QVBoxLayout(self._bp_box)
+        self._bp_lay.setContentsMargins(0, 0, 0, 0)
+        self._bp_lay.setSpacing(12)
+        self._stack.addWidget(self._bp_box)
 
         primary = self.ctx.config.get("theme_color") or "#6CB4EE"
         self._pal = DARK if bool(self.ctx.config.get("dark")) else LIGHT
         self._primary = primary
 
         # ---- 状态条 ----
-        _, top = self.card("对局状态")
+        _, top = self._card_in(self._bp_lay, "对局状态")
         row = QHBoxLayout()
         row.setSpacing(10)
         self.state = QLabel("还没检测")
@@ -309,7 +356,7 @@ class BpPage(BasePage):
         top.addWidget(self.hint)
 
         # ---- 席位图 ----
-        _, mid = self.card("阵容")
+        _, mid = self._card_in(self._bp_lay, "阵容")
         # 用 QBoxLayout 而不是 QHBoxLayout：窗口太窄时能整条转成上下两段，
         # 不靠横向滚动条硬撑（默认 900 宽去掉侧栏只剩 600 出头，两列会被切）。
         cols = QBoxLayout(QBoxLayout.LeftToRight)
@@ -358,6 +405,85 @@ class BpPage(BasePage):
                 # 两列中间一条淡竖线：只占 1px，纵向拉满两列高度
                 self._div = VDivider(self._pal["border"])
                 cols.addWidget(self._div)
+        self._bp_lay.addStretch(1)
+
+        # ---- 召唤师档案（同页第二块，A43 / A51 / A52）----
+        # 队友席位点进来：名字 / 等级 / 段位 / LP + 近 10 场逐场 + 汇总。
+        # 只对本方开放——对手的战绩要先看客户端给不给，这一版不接（冉晓 12-07 定的）。
+        prof = QWidget()
+        pl = QVBoxLayout(prof)
+        pl.setContentsMargins(0, 0, 0, 0)
+        pl.setSpacing(12)
+        self._stack.addWidget(prof)
+
+        _, ph = self._card_in(pl, "")
+        hrow = QHBoxLayout()
+        hrow.setSpacing(10)
+        pf_back = self.ghost_btn("‹ 返回 BP")
+        pf_back.clicked.connect(self._close_profile)
+        hrow.addWidget(pf_back)
+        self.pf_name = QLabel("召唤师档案")
+        self.pf_name.setObjectName("H2")
+        hrow.addWidget(self.pf_name)
+        self.pf_rank = QLabel("")
+        self.pf_rank.setObjectName("Muted")
+        hrow.addWidget(self.pf_rank, 1)
+        pf_again = self.ghost_btn("重新拉取")
+        pf_again.clicked.connect(self._reload_profile)
+        hrow.addWidget(pf_again)
+        ph.addLayout(hrow)
+
+        self.pf_sum = QLabel("")
+        self.pf_sum.setObjectName("Muted")
+        self.pf_sum.setWordWrap(True)
+        ph.addWidget(self.pf_sum)
+
+        self.pf_hint = self.dim("")
+        self.pf_hint.setVisible(False)
+        ph.addWidget(self.pf_hint)
+
+        pt_card, pt = self._card_in(pl, "逐场明细")
+        self.pf_table = QTableWidget(0, 7)
+        self.pf_table.setHorizontalHeaderLabels(
+            ["英雄", "胜负", "KDA", "补刀", "时长", "评分", "时间"])
+        self.pf_table.verticalHeader().setVisible(False)
+        self.pf_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.pf_table.setSelectionMode(QAbstractItemView.NoSelection)
+        self.pf_table.setFocusPolicy(Qt.NoFocus)
+        self.pf_table.setWordWrap(False)
+        hh = self.pf_table.horizontalHeader()
+        hh.setSectionResizeMode(QHeaderView.Fixed)
+        for c, w in ((0, 240), (1, 70), (2, 140), (3, 80), (4, 80), (5, 90), (6, 120)):
+            self.pf_table.setColumnWidth(c, w)
+        for c in range(1, 7):
+            self.pf_table.horizontalHeaderItem(c).setTextAlignment(
+                Qt.AlignCenter | Qt.AlignVCenter)
+        self.pf_table.horizontalHeaderItem(0).setTextAlignment(
+            Qt.AlignLeft | Qt.AlignVCenter)
+        # 英雄名那列最宽，靠左读起来顺；给单元格留 8px 内边距，别贴着格子线
+        self.pf_table.setStyleSheet("QTableWidget::item{padding-left:8px;}")
+        self.pf_table.setMinimumHeight(300)
+        self.pf_table.setVisible(False)
+        # 表按列宽定宽、左边靠齐，右边留白——十场数据拉满整屏反而空
+        self.pf_table.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Expanding)
+        self.pf_table.setMinimumWidth(830)                 # 七列定宽之和，别出横向滚动条
+        self.pf_table.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        # 表格自己定宽（左靠），外面套一层铺满的容器——卡片才跟上面那张一样齐宽
+        tbox = QWidget()
+        trow = QHBoxLayout(tbox)
+        trow.setContentsMargins(0, 0, 0, 0)
+        trow.addWidget(self.pf_table)
+        trow.addStretch(1)
+        pt.addWidget(tbox)
+        pt.addWidget(self.dim("评分是冉星按这场的数据本地算的 0-10 分（S/A/B/C），不是官方评分；"
+                              "战绩由客户端提供，对方设了隐私时这里就是空的。"))
+        pl.setStretchFactor(pt_card, 1)                   # 表格吃满剩余高度，10 场不用滚
+        self._stack.setCurrentIndex(0)
+
+        # Esc 回席位图：档案是同页切换，得有个不摸鼠标的出口
+        self._esc = QShortcut(QKeySequence("Escape"), self)
+        self._esc.setContext(Qt.WidgetWithChildrenShortcut)
+        self._esc.activated.connect(self._close_profile)
 
         # ---- 定时器：快层 1.5 秒 / 空转 4 秒 ----
         # 页面在启动时就会建好（QStackedWidget 里藏着），所以这里只建不起；
@@ -371,11 +497,30 @@ class BpPage(BasePage):
 
     def showEvent(self, ev):
         super().showEvent(ev)
+        # 每次进这一页都先给席位图：入口就是看这一把，不是看某个人的档案
+        if getattr(self, "_stack", None) is not None:
+            self._stack.setCurrentIndex(0)
         if not self._fast.isActive():
             self._fast.start()
         if not self._tick1s.isActive():
             self._tick1s.start()
         QTimer.singleShot(60, self.tick)
+
+    # ---------- 卡片工厂 ----------
+    def _card_in(self, lay, title: str = ""):
+        """往指定布局里放一张卡。BasePage.card 只会往 self.body 里塞，
+        这一页有两块视图，卡片得跟着视图走，所以单独要一个入口。"""
+        frame = QFrame()
+        frame.setObjectName("Card")
+        inner = QVBoxLayout(frame)
+        inner.setContentsMargins(14, 12, 14, 14)
+        inner.setSpacing(8)
+        if title:
+            t = QLabel(title)
+            t.setObjectName("H2")
+            inner.addWidget(t)
+        lay.addWidget(frame)
+        return frame, inner
 
     def resizeEvent(self, ev):
         super().resizeEvent(ev)
@@ -476,11 +621,124 @@ class BpPage(BasePage):
         if self._snap:
             self._paint(self._snap)
 
+    # ---------- 召唤师档案（A43 / A51 / A52）----------
+    def _open_profile(self, puuid="", summoner_id=None, name=""):
+        """点本方席位进档案。同一页里翻，不新建页、不动导航。"""
+        if not puuid:
+            return False
+        self._prof_cur = (puuid, summoner_id, name)
+        self._prof_key = puuid
+        brief = self._briefs.get(puuid) or {}
+        nm = brief.get("name") or name or "这名玩家"
+        self.pf_name.setText(nm)
+        bits = []
+        if brief.get("level"):
+            bits.append("等级 %s" % brief["level"])
+        if brief.get("tier"):
+            bits.append("%s %s %s LP" % (brief.get("tier"), brief.get("division") or "",
+                                         int(brief.get("lp") or 0)))
+        self.pf_rank.setText(" · ".join(bits))
+        self._stack.setCurrentIndex(1)
+
+        # 缓存 60 秒：来回点同一个队友不重复打接口（T68 定的按需拉）
+        hit = self._prof.get(puuid)
+        if hit and time.time() - hit.get("at", 0) < 60:
+            self._show_profile(hit.get("res") or {})
+            return True
+
+        self.pf_table.setRowCount(0)
+        self.pf_table.setVisible(False)
+        self.pf_sum.setText("正在读这名队友的最近对局…")
+        self.pf_hint.setText("")
+        self.pf_hint.setVisible(False)
+        run_async(lambda: lcu_extra.fetch_player_matches(puuid, summoner_id, 10),
+                  lambda res: self._on_profile(puuid, res),
+                  lambda e: self._on_profile(puuid, {"ok": False, "games": [],
+                                                     "reason": str(e)}))
+        return True
+
+    def _on_profile(self, puuid, res):
+        if puuid != self._prof_key:
+            return
+        if isinstance(res, dict):
+            self._prof[puuid] = {"at": time.time(), "res": res}
+        self._show_profile(res if isinstance(res, dict) else {})
+
+    def _show_profile(self, res):
+        rows = res.get("games") or []
+        if not res.get("ok") or not rows:
+            self.pf_table.setRowCount(0)
+            self.pf_table.setVisible(False)
+            self.pf_sum.setText("这名玩家的战绩没读到")
+            self.pf_hint.setText(str(res.get("reason") or "客户端没给数据"))
+            self.pf_hint.setVisible(True)
+            return
+
+        n = len(rows)
+        wins = sum(1 for m in rows if m.get("win"))
+        kda = sum((m.get("kills", 0) + m.get("assists", 0)) / max(1, m.get("deaths", 0))
+                  for m in rows) / n
+        scores = [m.get("score") for m in rows if isinstance(m.get("score"), (int, float))]
+        avg = (sum(scores) / len(scores)) if scores else 0.0
+        self.pf_sum.setText(
+            "近 %d 场　%d 胜 %d 负　胜率 %d%%　场均 KDA %.2f　平均评分 %.1f" % (
+                n, wins, n - wins, int(round(100.0 * wins / n)), kda, avg))
+        self.pf_hint.setText("")
+        self.pf_hint.setVisible(False)
+
+        t = self.pf_table
+        t.setRowCount(0)
+        t.setRowCount(n)
+        for i, m in enumerate(rows):
+            win = bool(m.get("win"))
+            cells = [
+                str(m.get("champion") or "—"),
+                "胜" if win else "负",
+                "%s / %s / %s" % (m.get("kills", 0), m.get("deaths", 0), m.get("assists", 0)),
+                str(m.get("cs", 0)),
+                "%d 分" % int(m.get("duration_min") or 0),
+                ("%s %s" % (m.get("grade") or "", m.get("score")))
+                if m.get("grade") else "—",
+                _fmt_day(m.get("time")),
+            ]
+            for c, text in enumerate(cells):
+                it = QTableWidgetItem(str(text))
+                if c:
+                    it.setTextAlignment(Qt.AlignCenter)
+                t.setItem(i, c, it)
+            tone = self._pal.get("win") if win else self._pal.get("lose")
+            t.item(i, 1).setForeground(QColor(tone or self._pal["text"]))
+        for i in range(t.rowCount()):
+            t.setRowHeight(i, 26)
+        t.setVisible(True)
+
+    def _close_profile(self):
+        """回到席位图。返回键、Esc 都走这里。"""
+        if getattr(self, "_stack", None) is None:
+            return False
+        self._stack.setCurrentIndex(0)
+        return True
+
+    def _reload_profile(self):
+        """手点重拉：丢掉这一人的缓存，再打一次接口。"""
+        cur = getattr(self, "_prof_cur", None)
+        if not cur:
+            return False
+        self._prof.pop(cur[0], None)
+        return self._open_profile(*cur)
+
     # ---------- 画 ----------
     def _paint(self, snap):
         pal = self._pal
         card_bg = pal["card"]
         acting = snap.get("acting") if snap else None
+        # 我在哪一方：本方名单里才有「我」。判出来只用来决定哪些席位可点，
+        # 阵营色、席位号全都不受影响（红方在红方时，点的是红方的队友）。
+        if snap:
+            for s in (CS.SIDE_BLUE, CS.SIDE_RED):
+                if any(r.get("me") for r in (snap.get(s) or [])):
+                    self._my_side = s
+                    break
         left = self._local_left if snap else 0
         for side in (CS.SIDE_BLUE, CS.SIDE_RED):
             rows = list((snap or {}).get(side) or [])
@@ -500,6 +758,16 @@ class BpPage(BasePage):
                     d["brief"] = b
                     w.setVisible(True)
                     w.apply(d, pal, acting == d.get("cell"), left, card_bg)
+                    # 本方且这个人真有 puuid 才能点：占位行、读不到人的行都不挂
+                    pp = str(d.get("puuid") or "")
+                    if pp and d.get("side") == self._my_side:
+                        nm = str(d.get("name") or "")
+                        sid = d.get("summoner_id")
+                        w.set_open(lambda p=pp, s=sid, n=nm: self._open_profile(p, s, n))
+                        w.setToolTip("点这一行进档案" + ("（%s）" % nm if nm else ""))
+                    else:
+                        w.set_open(None)
+                        w.setToolTip("对手战绩下一版再看" if pp else "")
                 else:
                     w.setVisible(False)
             bans = ((snap or {}).get("bans") or {}).get(side) or []
