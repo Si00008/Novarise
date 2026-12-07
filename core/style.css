@@ -2305,3 +2305,23 @@ body {
 .rpt-ft { display: flex; gap: 10px; padding: 12px 15px; border-top: 1px solid var(--border); }
 .rpt-ft .btn { flex: 1; }
 @media (max-width: 520px) { .rpt-card { max-height: 90vh; } }
+
+/* 【2026.12.07 增（拖入导入）】把报告拖进窗口即可导入，像微信拖文件：
+   拖入时盖一层全屏提示，松手落到 doImportFile；只认带 Files 的拖拽，
+   页面内拖待办排序（text/plain）不会被这层吃掉。 */
+.drop-mask {
+  /* z-index 6100：压过顶部条 6000、浮标 5000 与 toast 3000，拖拽时整页一起暗 */
+  position: fixed; inset: 0; z-index: 6100; display: none;
+  align-items: center; justify-content: center; padding: 20px;
+  background: rgba(15,23,35,0.66);
+  -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px);
+}
+.drop-mask.on { display: flex; }
+.drop-box {
+  width: 100%; max-width: 420px; padding: 26px 22px;
+  border: 2px dashed rgba(255,255,255,0.85); border-radius: 18px;
+  background: rgba(255,255,255,0.10); text-align: center; color: #fff;
+}
+.drop-box .ico { font-size: 34px; line-height: 1; margin-bottom: 10px; }
+.drop-box .t { font-size: 16px; font-weight: 600; margin-bottom: 6px; }
+.drop-box .s { font-size: 12.5px; color: rgba(255,255,255,0.78); line-height: 1.6; }
