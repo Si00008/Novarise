@@ -4,13 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>冉星 Novarise</title>
-<link rel="icon" href="favicon/favicon.ico" sizes="any">
-<link rel="icon" type="image/png" sizes="32x32" href="favicon/icon-32.png">
-<link rel="icon" type="image/png" sizes="16x16" href="favicon/icon-16.png">
-<link rel="apple-touch-icon" sizes="180x180" href="favicon/apple-touch-icon.png">
-<link rel="icon" type="image/png" sizes="32x32" href="favicon/icon-32-dark.png" media="(prefers-color-scheme: dark)">
-<link rel="icon" type="image/png" sizes="16x16" href="favicon/icon-16-dark.png" media="(prefers-color-scheme: dark)">
-<link rel="apple-touch-icon" sizes="180x180" href="favicon/apple-touch-icon-dark.png" media="(prefers-color-scheme: dark)">
 <meta name="description" content="冉星 Novarise - 每天打开一次的生活仪表盘">
 <link rel="stylesheet" href="core/style.css">
 </head>
@@ -799,6 +792,8 @@
 </div>
 <script src="core/errors.js"></script>
 <script src="core/shared.js"></script>
+<!-- 【2026.12.08 新增】全局撤销层：必须排在业务脚本之前，先把存储入口拦住 -->
+<script src="core/undo.js"></script>
 <script src="core/archive.js"></script>
 <script src="modules/game/game.js"></script>
 <script src="core/panel.js"></script>
