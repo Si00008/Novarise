@@ -71,6 +71,11 @@ def default_data() -> dict:
         "note": "",
         "notes": {},
         "noteDate": "",
+        # 【2026.12.08 新增（R164）】打卡推送的「多推 / 喜欢」记录。
+        # 桌面端独有字段：网页版没有这块，但 migrate_data 对未知字段原样保留，
+        # 所以网页导出的报告进到这里不会被清掉，桌面存出去也不会让网页报错。
+        # 每条：{id, t, url, src, ym, kind: "多推"|"喜欢", ts}
+        "ckMarks": [],
     }
 
 
@@ -103,7 +108,7 @@ def migrate_data(raw) -> dict:
     out["modules"] = _merge_dict(d["modules"], out.get("modules"))
     out["quote"] = _merge_dict(d["quote"], out.get("quote"))
 
-    for key in ("todos", "checkins", "todoCats", "habitCats", "favorites"):
+    for key in ("todos", "checkins", "todoCats", "habitCats", "favorites", "ckMarks"):
         if not isinstance(out.get(key), list):
             out[key] = d.get(key, [])
     for key in ("mood", "notes", "checkinLog"):

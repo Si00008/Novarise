@@ -312,6 +312,12 @@ class BpPage(BasePage):
         self._prof = {}            # puuid -> {"at": 拉取时刻, "res": 返回}，缓存 60 秒
         self._prof_key = None      # 档案页当前显示的是谁（puuid）
         self._prof_cur = None      # (puuid, summoner_id, 名字)，「重新拉取」要用
+        # 2026.12.08（A98 加）：选人时主动把本方 5 席的战绩查一遍存本地。
+        # 一进游戏 champ-select 就 404，队友 puuid 再也拿不到，那时查分就没入口；
+        # 所以不等用户点，人一齐就自己抓。按 sid 去重，一局只抓一次。
+        self._warm_done = set()    # 已经抓过的那几局（sid）
+        self._warm_busy = False
+        self._warm_tip = ""        # 抓完写一句状态，挂在 hint 后面
 
         # 2026.12.07（A43 / A51 加）：这一页里放两块——席位图、召唤师档案。
         # 档案不另开页、不占导航，点本方席位在同一页里翻过去，返回键翻回来；
@@ -599,8 +605,10 @@ class BpPage(BasePage):
             self._local_left = snap["left"]
             self._paint(snap)
             self._archive(snap)
+            self._warm_profiles(snap)
             if getattr(self, "hint", None) is not None:
-                self.hint.setText(getattr(self, "_hint_live", ""))
+                live = getattr(self, "_hint_live", "")
+                self.hint.setText((live + "　" + self._warm_tip) if self._warm_tip else live)
             self._ensure_briefs(snap)
         else:
             self._fast.setInterval(4000)
@@ -634,6 +642,71 @@ class BpPage(BasePage):
             BA.record_snap(self.ctx.store.dir, d)
         except Exception:
             pass
+
+    # ---------- 选人时把战绩存下来（A98）----------
+    def _warm_profiles(self, snap):
+        """人一齐就把本方 5 席的战绩各查一次、落盘（2026-12-08 加）。
+
+        起因：进游戏后 champ-select session 直接 404，队友的 puuid 就没了，
+        那时想查分连入口都没有。窗口只有选人这几十秒，所以不等用户点开，
+        本方 5 席一齐就主动抓一遍。每人一个接口，5 次，选人阶段完全来得及。
+
+        一局只抓一次：按 sid（本局快照的 id）记在 _warm_done 里。每 1.5 秒轮询
+        同一局 sid 不变，所以不会重复打接口。只抓本方——对手 puuid 客户端
+        根本不给（7 表 X23），抓也抓不到。
+        """
+        if self._warm_busy or not isinstance(snap, dict):
+            return
+        try:
+            sid = BA.snap_id(snap)
+        except Exception:
+            sid = ""
+        if sid and sid in self._warm_done:
+            return
+        rows = [r for r in ((snap.get(self._my_side) or []) if self._my_side else [])
+                if r.get("puuid") and r.get("side") == self._my_side]
+        if len(rows) < 5:
+            # 本方还缺人（客户端没给全）就先不抓：抓到一半的名单没有意义
+            return
+        targets = [(str(r.get("puuid")), r.get("summoner_id"),
+                    str(r.get("name") or "")) for r in rows]
+        self._warm_busy = True
+        self._warm_tip = ""      # 新的一局：先把上一局那句话清掉，免得张冠李戴
+        run_async(lambda: self._warm_work(targets),
+                  lambda out: self._on_warm(sid, out),
+                  lambda e: self._on_warm(sid, []))
+
+    def _warm_work(self, targets):
+        """后台串行抓 5 个人：每人一次接口，抓到就落档。不打接口失败就跳过。"""
+        out = []
+        for p, sid_, nm in (targets or []):
+            if not p:
+                continue
+            try:
+                res = lcu_extra.fetch_player_matches(p, sid_, 10)
+            except Exception as e:
+                res = {"ok": False, "games": [], "reason": str(e)}
+            n = 0
+            try:
+                if res.get("ok") and res.get("games"):
+                    BA.record_profile(self.ctx.store.dir, p, nm, res)
+                    n = len(res["games"])
+            except Exception:
+                n = 0
+            out.append(n)
+        return out
+
+    def _on_warm(self, sid, out):
+        self._warm_busy = False
+        if sid:
+            self._warm_done.add(sid)
+        cnt = []
+        for n in (out or []):
+            cnt.append(int(n or 0))
+        if cnt:
+            ok = sum(1 for n in cnt if n)
+            self._warm_tip = "已存下本方 %d 人的战绩（%d 人读到），进游戏后仍可回看" % (
+                len(cnt), ok)
 
     def _show_recent(self):
         """不在选人阶段时，把最近存下的一局画出来（A41：打完仍能看到这一局 10 人）。
@@ -682,8 +755,31 @@ class BpPage(BasePage):
             self._paint(self._snap)
 
     # ---------- 召唤师档案（A43 / A51 / A52）----------
-    def _open_profile(self, puuid="", summoner_id=None, name=""):
-        """点本方席位进档案。同一页里翻，不新建页、不动导航。"""
+    def _archived(self, puuid):
+        """读这个人存在本地的近 10 场；没有就回 {}（A98）。
+
+        返回结构和 lcu_extra.fetch_player_matches 一样，页面不用分两套画法：
+        {ok, games, ts, name}。ts 是当时抓的时间，界面上要标出来。
+        """
+        try:
+            d = BA.load_profile(self.ctx.store.dir, puuid)
+        except Exception:
+            return {}
+        if not isinstance(d, dict):
+            return {}
+        games = d.get("games")
+        if not isinstance(games, list) or not games:
+            return {}
+        return {"ok": True, "games": [g for g in games if isinstance(g, dict)],
+                "reason": "", "ts": str(d.get("ts") or ""),
+                "name": str(d.get("name") or "")}
+
+    def _open_profile(self, puuid="", summoner_id=None, name="", from_past=False):
+        """点本方席位进档案。同一页里翻，不新建页、不动导航。
+
+        from_past=True 表示看的是存下来的那一局（选人早过了）：这时先读本地存档，
+        读不到才去打接口——进游戏后 champ-select 已 404，实时那条基本是死的。
+        """
         if not puuid:
             return False
         self._prof_cur = (puuid, summoner_id, name)
@@ -699,6 +795,12 @@ class BpPage(BasePage):
                                          int(brief.get("lp") or 0)))
         self.pf_rank.setText(" · ".join(bits))
         self._stack.setCurrentIndex(1)
+
+        if from_past:
+            hit = self._archived(puuid)
+            if hit:
+                self._show_profile(hit, "存档")
+                return True
 
         # 缓存 60 秒：来回点同一个队友不重复打接口（T68 定的按需拉）
         hit = self._prof.get(puuid)
@@ -720,6 +822,8 @@ class BpPage(BasePage):
     def _on_profile(self, puuid, res):
         if puuid != self._prof_key:
             return
+        good = bool(isinstance(res, dict) and res.get("ok")
+                    and isinstance(res.get("games"), list) and res.get("games"))
         if isinstance(res, dict):
             self._prof[puuid] = {"at": time.time(), "res": res}
             # A54：查到的近 10 场顺手落档，按 puuid 覆盖；失败不落，免得把「一时没读到」记成空的
@@ -728,9 +832,15 @@ class BpPage(BasePage):
                 BA.record_profile(self.ctx.store.dir, puuid, nm, res)
             except Exception:
                 pass
+        if not good:
+            # 实时没读到，但本地存过这一份：拿存档顶上，别让人看到一片空白（A98）
+            hit = self._archived(puuid)
+            if hit:
+                self._show_profile(hit, "存档")
+                return
         self._show_profile(res if isinstance(res, dict) else {})
 
-    def _show_profile(self, res):
+    def _show_profile(self, res, stamp=""):
         rows = res.get("games") or []
         if not res.get("ok") or not rows:
             self.pf_table.setRowCount(0)
@@ -749,8 +859,19 @@ class BpPage(BasePage):
         self.pf_sum.setText(
             "近 %d 场　%d 胜 %d 负　胜率 %d%%　场均 KDA %.2f　平均评分 %.1f" % (
                 n, wins, n - wins, int(round(100.0 * wins / n)), kda, avg))
-        self.pf_hint.setText("")
-        self.pf_hint.setVisible(False)
+        if stamp:
+            # 存档与实时必须分得清：这一份是哪天抓的、为什么只能看这一份
+            ts = str(res.get("ts") or "")
+            when = (ts[5:10].replace("-", "/") + " " + ts[11:16]) if len(ts) >= 16 else ""
+            tip = "这是本地存下的那一份"
+            if when:
+                tip += "（%s 抓的）" % when
+            tip += "；进游戏后客户端不再给这名队友的对局数据，所以走存档，不是现在查的。"
+            self.pf_hint.setText(tip)
+            self.pf_hint.setVisible(True)
+        else:
+            self.pf_hint.setText("")
+            self.pf_hint.setVisible(False)
 
         t = self.pf_table
         t.setRowCount(0)
@@ -772,7 +893,15 @@ class BpPage(BasePage):
                 if c:
                     it.setTextAlignment(Qt.AlignCenter)
                 t.setItem(i, c, it)
+            # 【2026.12.07 A44 补齐】胜负整行铺底，与 lol_page 战绩表（第 556 行）
+            # 同一组 token：win_bg / lose_bg 铺底、win / lose 深色字，不新增色值。
+            # 原实现只给第 1 列「胜/负」上色，整行还是白底，与游戏数据页观感不一致。
             tone = self._pal.get("win") if win else self._pal.get("lose")
+            bgc = self._pal.get("win_bg") if win else self._pal.get("lose_bg")
+            if bgc:
+                bg = QColor(bgc)
+                for c in range(len(cells)):
+                    t.item(i, c).setBackground(bg)
             t.item(i, 1).setForeground(QColor(tone or self._pal["text"]))
         for i in range(t.rowCount()):
             t.setRowHeight(i, 26)
@@ -786,12 +915,15 @@ class BpPage(BasePage):
         return True
 
     def _reload_profile(self):
-        """手点重拉：丢掉这一人的缓存，再打一次接口。"""
+        """手点重拉：丢掉这一人的缓存，再打一次接口。
+
+        走实时那条，不吃存档——用户点「重新拉取」就是不想看旧的。
+        """
         cur = getattr(self, "_prof_cur", None)
         if not cur:
             return False
         self._prof.pop(cur[0], None)
-        return self._open_profile(*cur)
+        return self._open_profile(cur[0], cur[1], cur[2], False)
 
     # ---------- 画 ----------
     def _paint(self, snap):
@@ -807,6 +939,8 @@ class BpPage(BasePage):
                     break
         # 历史快照不该带倒计时：只有「当前正在选人」的快照才用本地走秒的值
         left = self._local_left if (snap and snap.get("ok")) else 0
+        # 看的是不是「存下来的那一局」：决定点席位时先读存档还是先打接口（A98）
+        past = not bool(snap and snap.get("ok"))
         for side in (CS.SIDE_BLUE, CS.SIDE_RED):
             rows = list((snap or {}).get(side) or [])
             # 没数据也铺满 5 行占位（席位号 + 未选），页面不至于塌成一条空卡
@@ -830,7 +964,7 @@ class BpPage(BasePage):
                     if pp and d.get("side") == self._my_side:
                         nm = str(d.get("name") or "")
                         sid = d.get("summoner_id")
-                        w.set_open(lambda p=pp, s=sid, n=nm: self._open_profile(p, s, n))
+                        w.set_open(lambda p=pp, s=sid, n=nm: self._open_profile(p, s, n, past))
                         w.setToolTip("点这一行进档案" + ("（%s）" % nm if nm else ""))
                     else:
                         w.set_open(None)

@@ -209,6 +209,39 @@ QLabel#KbTitle {{ font-size: 14px; font-weight: 600; color: {text}; }}
 QLabel#KbMeta {{ font-size: 11px; color: {text2}; }}
 QLabel#KbSum {{ font-size: 12px; color: {text2}; }}
 
+/* 2026.12.08 新增（R164）打卡推送记录浮窗（多推 / 喜欢）
+   贴右侧固定，点一下收成「★ N」小标；底色用 card 压过下面的常识卡，浮起来才看得出是浮层 */
+QFrame#MarkPanel {{ background: {card}; border: 1px solid {border}; border-radius: 12px; }}
+QLabel#MarkTitle {{ font-size: 12px; font-weight: 600; color: {text}; }}
+/* 计数做成小药丸：挂在标题右侧当角标，别裸奔一个数字 */
+QLabel#MarkCount {{
+    background: {hover}; border: 1px solid {border}; border-radius: 9px;
+    color: {primary_dark}; font-size: 11px; font-weight: 700; padding: 0px 5px;
+}}
+QLabel#MarkRow {{ font-size: 11px; color: {text2}; }}
+QLabel#MarkHint {{ font-size: 10px; color: {text3}; }}
+QPushButton#MarkTab {{
+    background: {card}; border: 1px solid {border}; border-radius: 14px;
+    color: {primary_dark}; font-size: 11px; font-weight: 700; padding: 0px 10px;
+}}
+QPushButton#MarkTab:hover {{ border-color: {primary}; color: {primary_dark}; }}
+
+/* 右键菜单：2026.12.08 二次改（1.0.1038）。系统默认的灰色菜单跟冉星的白卡 + 淡蓝
+   选中态完全不搭，这里统一成卡片底、圆角、悬停淡蓝。QMenu 的圆角要靠 padding
+   撑出来，没 padding 的话选中块会顶到边框直角上。 */
+QMenu {{
+    background: {card}; border: 1px solid {border}; border-radius: 10px;
+    padding: 6px; font-size: 12px;
+}}
+QMenu::item {{
+    background: transparent; color: {text};
+    padding: 8px 26px 8px 12px; border-radius: 7px;
+}}
+QMenu::item:selected {{ background: {hover}; color: {primary_dark}; }}
+QMenu::item:disabled {{ color: {text3}; }}
+QMenu::separator {{ height: 1px; background: {border}; margin: 5px 8px; }}
+QMenu::right-arrow {{ width: 8px; height: 8px; }}
+
 /* 回到顶部：只在滚动超过一屏半时出现，悬在右下、压住内容但不吃点击 */
 QPushButton#ToTop {{
     background: {card}; border: 1px solid {border}; border-radius: 18px;

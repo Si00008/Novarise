@@ -658,5 +658,32 @@ def feed(names: list, seen: set = None, limit: int = 6,
             for a in _spread(rows, last_src)]
 
 
+def more_like(art: dict, seen: set = None, limit: int = 3,
+              now: datetime.date = None) -> list:
+    """「多推」用：按这条的标签再取几条同类（台账 R164，2026.12.08 新增）。
+
+    为什么按标签而不是按打卡项：右键点「多推」说的是「这条这类多给我几条」，
+    指向的是内容主题，不是他哪个打卡项。按打卡项取会把整池的早睡内容再倒一遍，
+    与「同类」不是一回事。
+
+    交集为零的一律不要：再推出来的卡片要让人一眼看出是同一路，
+    凑数补位只会显得在糊弄。交集数相同的，按 score（权威 + 新鲜度）排。
+    seen 由页面传入（已推集合），这里只做「不重复当前视图里的卡」。
+    """
+    seen = set(seen or ())
+    now = now or datetime.date.today()
+    tags = set(art.get("tags") or [])
+    pool = [a for a in ARTICLES if a["id"] not in seen and a["id"] != art.get("id")]
+    if not tags or not pool:
+        return []
+
+    def _ov(a):
+        return len(tags & set(a.get("tags") or []))
+
+    rows = [a for a in pool if _ov(a) > 0]
+    rows.sort(key=lambda a: (-_ov(a), -score(a, list(tags), now), a["id"]))
+    return [dict(a, score=round(score(a, list(tags), now), 3)) for a in rows[:limit]]
+
+
 def total() -> int:
     return len(ARTICLES)

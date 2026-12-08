@@ -10,10 +10,11 @@ import datetime
 import time
 
 from PySide6.QtCore import Qt, QUrl, QEvent
-from PySide6.QtGui import QDesktopServices
+from PySide6.QtGui import QDesktopServices, QAction, QFontMetrics, QColor
 from PySide6.QtWidgets import (
     QLabel, QComboBox, QHBoxLayout, QProgressBar, QPushButton, QVBoxLayout,
-    QDialog, QFrame, QGridLayout, QSizePolicy,
+    QDialog, QFrame, QGridLayout, QSizePolicy, QMenu, QApplication,
+    QGraphicsDropShadowEffect,
 )
 
 from ui.base import BasePage
@@ -32,8 +33,10 @@ class KbCard(QFrame):
     也不算引用。只留指针，内容始终以原站为准。
     """
 
-    def __init__(self, art: dict, parent=None):
+    def __init__(self, art: dict, page=None, parent=None):
         super().__init__(parent)
+        self.art = dict(art)                      # 【R164】右键菜单要读标签 / 链接 / 标题
+        self.page = page                          # 菜单与记录交给页面统一处理
         self.url = str(art.get("url") or "")
         self.setObjectName("KbCard")
         self.setCursor(Qt.PointingHandCursor)
@@ -66,6 +69,122 @@ class KbCard(QFrame):
             QDesktopServices.openUrl(QUrl(self.url))
             return
         super().mouseReleaseEvent(ev)
+
+    def contextMenuEvent(self, ev):
+        """【2026.12.08 新增（R164）】右键弹推送菜单。
+
+        菜单不在这里拼，交给页面 build（一份菜单逻辑只写一处，
+        以后加「屏蔽这个来源」这种项不用改卡片）。右键不触发左键的打开。
+        """
+        if self.page is not None:
+            menu = self.page.kb_menu(self)
+            if menu is not None:
+                menu.exec(ev.globalPos())
+                return
+        super().contextMenuEvent(ev)
+
+
+def _clip(text: str, n: int) -> str:
+    """记录浮窗一行只放得下十来个字，超了截断加省略号。"""
+    text = str(text or "").strip()
+    return text if len(text) <= n else text[:n] + "…"
+
+
+class MarkPanel(QFrame):
+    """【2026.12.08 新增（R164）】「多推 / 喜欢」记录浮窗。
+
+    位置：固定在打卡常识卡片右侧视口边上（跟着视口走，不随内容滚动）。
+    收起：点面板任意一处就收起成右侧一枚「★ N」小标，再点开。
+    为什么不做成卡片里的列表：记录是「回头看」的东西，插进流里会把
+    打卡常识挤下去；浮窗不占正文空间，又一直在原位。
+
+    2026.12.08 二次改（1.0.1038）：第一版靠 adjustSize 收高度，实机上文字被
+    上下切断、计数还跑到框外。现在改成自己算高度（行高 22 固定、最多 6 行），
+    长标题用 QFontMetrics 省略号截断——宁可自己截，也不让布局把字挤出框外。
+    """
+
+    ROW_H = 22       # 单行固定高：让字体有完整行高，不再被布局压扁
+    MAX_ROWS = 5     # 最多摊 5 行：再多就顶到「打卡项」的加减按钮上了，宁可给个「还有 N 条」
+    WIDTH = 236
+    PAD_X = 14
+    PAD_T = 12
+    PAD_B = 10
+
+    def __init__(self, page=None, parent=None):
+        super().__init__(parent if parent is not None else page.scroll.viewport())
+        self.page = page
+        self.setObjectName("MarkPanel")
+        self.setAttribute(Qt.WA_StyledBackground, True)   # 有 QSS 底色才画得出圆角卡片
+        self.setFixedWidth(self.WIDTH)
+
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(self.PAD_X, self.PAD_T, self.PAD_X, self.PAD_B)
+        lay.setSpacing(6)
+
+        head = QHBoxLayout()
+        head.setSpacing(6)
+        title = QLabel("推送记录")
+        title.setObjectName("MarkTitle")
+        head.addWidget(title)
+        head.addStretch(1)
+        self.count = QLabel("0")
+        self.count.setObjectName("MarkCount")
+        self.count.setAlignment(Qt.AlignCenter)
+        self.count.setFixedHeight(18)
+        self.count.setMinimumWidth(22)
+        head.addWidget(self.count)
+        lay.addLayout(head)
+
+        self.rows = QVBoxLayout()
+        self.rows.setSpacing(3)
+        lay.addLayout(self.rows)
+
+        self.hint = QLabel("点一下收起")
+        self.hint.setObjectName("MarkHint")
+        lay.addWidget(self.hint)
+
+        # 浮起来才像浮窗：淡投影往右下压一点，压在常识卡上也有层次
+        eff = QGraphicsDropShadowEffect(self)
+        eff.setBlurRadius(18)
+        eff.setOffset(0, 4)
+        eff.setColor(QColor(23, 43, 77, 45))
+        self.setGraphicsEffect(eff)
+
+        self.reload()
+
+    def mousePressEvent(self, ev):
+        if ev.button() == Qt.LeftButton:
+            self.page.set_marks_open(False)
+            return
+        super().mousePressEvent(ev)
+
+    def reload(self) -> None:
+        clear_layout(self.rows)
+        total = self.page.marks_total() if self.page else 0
+        recs = [r for r in self.page.marks_list() if isinstance(r, dict)][-self.MAX_ROWS:][::-1] if self.page else []
+        if not recs:
+            empty = QLabel("还没有记录")
+            empty.setObjectName("MarkHint")
+            empty.setFixedHeight(self.ROW_H)
+            self.rows.addWidget(empty)
+        fm = QFontMetrics(self.font())
+        avail = self.WIDTH - self.PAD_X * 2 - 4
+        for r in recs:
+            kind = str(r.get("kind") or "")
+            t = str(r.get("t") or "").strip() or "（没有标题）"
+            text = "%s %s" % ("＋" if kind == "多推" else "★", t)
+            row = QLabel(fm.elidedText(text, Qt.ElideRight, avail))
+            row.setObjectName("MarkRow")
+            row.setFixedHeight(self.ROW_H)
+            row.setToolTip("%s · %s · %s" % (kind, str(r.get("src") or ""), str(r.get("ts") or "")))
+            self.rows.addWidget(row)
+        self.count.setText(str(total))
+        # 只摊最近几条，剩下的数就写在提示行里——不让面板长到压住「打卡项」的加减按钮
+        rest = total - len(recs)
+        self.hint.setText("点一下收起" if rest <= 0 else "点一下收起 · 还有 %d 条" % rest)
+        n = max(1, len(recs))
+        self.setFixedHeight(self.PAD_T + self.PAD_B + 18 + 6
+                            + n * self.ROW_H + (n - 1) * 3 + 6 + 14)
 
 
 def _ym_text(ym: str) -> str:
@@ -140,8 +259,11 @@ class HabitPage(BasePage):
         self._kb_names = []      # 当前打卡项名快照，变了才重排
         self._kb_seen = set()    # 已推过的 id，做去重窗口
         self._kb_rows = 0        # 网格已用到第几行
+        self._kb_cells = 0       # 网格已放入多少格（「多推」后要接着往后排）
+        self._kb_cards = []      # 当前视图里的卡，右键「不喜欢」要按来源整批撤
         self._kb_done = False    # 池子给完了
         self._kb_last_src = ""   # 上一批最后一条的发布主体，防跨批相邻同源
+        self._marks_open = True  # 记录浮窗展开态（内存态，重启回到展开）
 
         frame, outer = self.card("")
         head = QHBoxLayout()
@@ -177,11 +299,26 @@ class HabitPage(BasePage):
         self.to_top.hide()
         self.scroll.viewport().installEventFilter(self)
 
+        # 【2026.12.08 新增（R164）】推送记录浮窗 + 收起后的「★ N」小标，
+        # 都挂在视口上：跟着视口走，不随内容滚动。
+        self._mk_panel = MarkPanel(self)
+        self._mk_panel.hide()
+        self._mk_tab = QPushButton("★ 0", self.scroll.viewport())
+        self._mk_tab.setObjectName("MarkTab")
+        self._mk_tab.setCursor(Qt.PointingHandCursor)
+        self._mk_tab.setFixedHeight(28)
+        self._mk_tab.setToolTip("打卡推送的「多推 / 喜欢」记录，点开")
+        self._mk_tab.clicked.connect(lambda: self.set_marks_open(True))
+        self._mk_tab.hide()
+        self.marks_refresh()
+
     def _kb_load(self, reset: bool = False) -> None:
         if reset:
             clear_layout(self.kb_grid)
             self._kb_seen.clear()
             self._kb_rows = 0
+            self._kb_cells = 0
+            self._kb_cards = []
             self._kb_done = False
             self.kb_tip.setText("往下滑，接着给你")
 
@@ -195,12 +332,8 @@ class HabitPage(BasePage):
             self.kb_tip.setText("已经到底了 · 共 %d 条，内容库随版本追加" % checkin_kb.total())
             return
 
-        for i, art in enumerate(batch):
-            self._kb_seen.add(art["id"])
-            card = KbCard(art)
-            r = self._kb_rows + i // 2
-            self.kb_grid.addWidget(card, r, i % 2)
-        self._kb_rows += (len(batch) + 1) // 2
+        for art in batch:
+            self._kb_add(art)
         self._kb_last_src = batch[-1]["src"]
 
         if len(batch) < 6 or len(self._kb_seen) >= checkin_kb.total():
@@ -208,6 +341,172 @@ class HabitPage(BasePage):
             self.kb_tip.setText("已经到底了 · 共 %d 条，内容库随版本追加" % checkin_kb.total())
         else:
             self.kb_tip.setText("往下滑，接着给你 · 已看 %d 条" % len(self._kb_seen))
+
+    def _kb_add(self, art: dict) -> None:
+        """放一张常识卡到网格末尾（两列，按已用格数顺排）。"""
+        card = KbCard(art, self)
+        self.kb_grid.addWidget(card, self._kb_cells // 2, self._kb_cells % 2)
+        self._kb_cells += 1
+        self._kb_rows = (self._kb_cells + 1) // 2
+        self._kb_seen.add(art["id"])
+        self._kb_cards.append(card)
+
+    # ---------- 推送右键与记录（R164，2026.12.08 新增） ----------
+    def marks_list(self) -> list:
+        """读记录表，顺手把脏值清成 []（存进来的东西可能被手改过）。
+
+        注意：这里必须返回 data["ckMarks"] 本身而不是切片出来的副本 ——
+        记一条时要往这个列表里 append，返回副本等于写进了空气（1.0.1037 自检抓到过一次）。
+        要过滤脏元素的地方，自己再筛。
+        """
+        marks = self.ctx.data.get("ckMarks")
+        if not isinstance(marks, list):
+            marks = []
+            self.ctx.data["ckMarks"] = marks
+        return marks
+
+    def marks_total(self) -> int:
+        return len([m for m in self.marks_list() if isinstance(m, dict)])
+
+    def kb_menu(self, card) -> QMenu:
+        """右键菜单：四项动作 + 「选择打开方式」子菜单（默认浏览器 / 复制链接）。
+
+        字形前缀跟浮窗里的「＋ / ★」对齐：菜单和记录一眼能对上同一种符号，
+        用户不用猜「多推」在记录里长什么样。配色全靠 theme.py 里的 QMenu 规则。
+        """
+        menu = QMenu(self)
+        menu.setMinimumWidth(168)
+        act_more = QAction("＋  多推", menu)
+        act_like = QAction("★  喜欢", menu)
+        act_dislike = QAction("－  不喜欢", menu)
+        act_meh = QAction("○  不感兴趣", menu)
+        menu.addAction(act_more)
+        menu.addAction(act_like)
+        menu.addAction(act_dislike)
+        menu.addAction(act_meh)
+        menu.addSeparator()
+        sub = menu.addMenu("↗  选择打开方式")
+        act_open = QAction("默认浏览器打开", sub)
+        act_open = QAction("默认浏览器打开", sub)
+        act_copy = QAction("复制链接", sub)
+        sub.addAction(act_open)
+        sub.addAction(act_copy)
+
+        act_more.triggered.connect(lambda *_: self.mark_push(card, "多推"))
+        act_like.triggered.connect(lambda *_: self.mark_push(card, "喜欢"))
+        act_dislike.triggered.connect(lambda *_: self.kb_dismiss(card, same_src=True))
+        act_meh.triggered.connect(lambda *_: self.kb_dismiss(card, same_src=False))
+        act_open.triggered.connect(lambda *_: self.kb_open(card, "browser"))
+        act_copy.triggered.connect(lambda *_: self.kb_open(card, "copy"))
+        return menu
+
+    def mark_push(self, card, kind: str) -> None:
+        """「多推 / 喜欢」：记一条进 ckMarks，多推再顺手补几条同类。"""
+        art = card.art
+        recs = self.marks_list()
+        aid = str(art.get("id") or "")
+        if any(isinstance(m, dict) and str(m.get("id") or "") == aid and str(m.get("kind") or "") == kind
+               for m in recs):
+            self.ctx.toast("这条已经记过「%s」了" % kind)
+        else:
+            recs.append({
+                "id": aid,
+                "t": str(art.get("t") or ""),
+                "url": str(art.get("url") or ""),
+                "src": str(art.get("src") or ""),
+                "ym": str(art.get("ym") or ""),
+                "kind": kind,
+                "ts": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
+            })
+            self.ctx.mark()
+            self.ctx.toast("已记下「%s」" % kind)
+        self.marks_refresh()
+        if kind == "多推":
+            self.push_more(art)
+
+    def push_more(self, art: dict) -> int:
+        """「多推」的同批补充：按标签再取 3 条，接在当前视图末尾。"""
+        batch = checkin_kb.more_like(art, self._kb_seen, limit=3)
+        if not batch:
+            self.ctx.toast("同类已经推完了")
+            return 0
+        for one in batch:
+            self._kb_add(one)
+        self.ctx.toast("再推 %d 条同类" % len(batch))
+        return len(batch)
+
+    def kb_dismiss(self, card, same_src: bool) -> None:
+        """不喜欢 / 不感兴趣：只在本页拿掉，不写进记录表。
+
+        两者区别：不喜欢把同来源的整批一起撤（同一家号反复出现最烦人），
+        不感兴趣只撤这一条。撤掉的 id 仍留在 _kb_seen，往下滑不会又冒回来。
+        """
+        src = str(card.art.get("src") or "")
+        if same_src and src:
+            targets = [w for w in self._kb_cards if str(w.art.get("src") or "") == src]
+        else:
+            targets = [card]
+        if not targets:
+            return
+        for w in list(targets):
+            self.kb_grid.removeWidget(w)
+            w.setParent(None)
+            w.deleteLater()
+            if w in self._kb_cards:
+                self._kb_cards.remove(w)
+                self._kb_seen.add(str(w.art.get("id") or ""))
+        # 撤完重排，避免网格里留空位
+        for i, w in enumerate(self._kb_cards):
+            self.kb_grid.removeWidget(w)
+            self.kb_grid.addWidget(w, i // 2, i % 2)
+        self._kb_cells = len(self._kb_cards)
+        self._kb_rows = (self._kb_cells + 1) // 2
+        self.ctx.toast("已撤下 %d 条" % len(targets))
+
+    def kb_open(self, card, how: str) -> None:
+        url = str(card.art.get("url") or "")
+        if not url:
+            self.ctx.toast("这条没有链接")
+            return
+        if how == "copy":
+            QApplication.clipboard().setText(url)
+            self.ctx.toast("链接已复制")
+        else:
+            QDesktopServices.openUrl(QUrl(url))
+
+    def marks_refresh(self) -> None:
+        """记录变了：刷新浮窗内容、小标数字与显隐。"""
+        if not hasattr(self, "_mk_panel"):
+            return
+        self._mk_panel.reload()
+        self._mk_tab.setText("★ %d" % self.marks_total())
+        self.set_marks_open(self._marks_open)
+
+    def set_marks_open(self, on: bool) -> None:
+        self._marks_open = bool(on)
+        has = self.marks_total() > 0
+        self._mk_panel.setVisible(self._marks_open and has)
+        self._mk_tab.setVisible((not self._marks_open) and has)
+        # 右边让出一条道给浮窗：不然浮窗正好压在「打卡项」那几行的 0/1、连续天数、加减按钮上，
+        # 看着就像字被盖掉。让位之后内容自己缩窄，浮窗永远不会压到正文。
+        self._reserve_right(0 if not has else (268 if self._marks_open else 88))
+        self._place_marks()
+
+    def _reserve_right(self, px: int) -> None:
+        m = self.body.contentsMargins()
+        if m.right() != px:
+            self.body.setContentsMargins(m.left(), m.top(), px, m.bottom())
+
+    def _place_marks(self) -> None:
+        """浮窗固定贴视口右侧（y 固定），改动窗口大小只挪 x。"""
+        if not hasattr(self, "_mk_panel"):
+            return
+        vp = self.scroll.viewport()
+        w = self._mk_panel.width() or 236
+        self._mk_panel.move(max(8, vp.width() - w - 16), 56)
+        self._mk_tab.move(max(8, vp.width() - 72), 56)
+        self._mk_panel.raise_()
+        self._mk_tab.raise_()
 
     def _on_scroll(self, *_):
         bar = self.scroll.verticalScrollBar()
@@ -227,6 +526,7 @@ class HabitPage(BasePage):
     def eventFilter(self, obj, ev):
         if obj is self.scroll.viewport() and ev.type() == QEvent.Resize:
             self._place_to_top()
+            self._place_marks()
         return super().eventFilter(obj, ev)
 
     # ---------- 数据 ----------
@@ -420,3 +720,6 @@ class HabitPage(BasePage):
         if names != self._kb_names or not self._kb_seen:
             self._kb_names = names
             self._kb_load(reset=True)
+
+        # 【2026.12.08 新增（R164）】导入 / 切换数据后记录浮窗也要跟着变
+        self.marks_refresh()

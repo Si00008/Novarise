@@ -325,6 +325,13 @@ def selftest() -> int:
                  "cs": 160, "duration_min": 28, "score": 3.1, "grade": "C",
                  "time": 1764900000000}]})
             empty = LX.fetch_player_matches("", None, 10)
+            # 2026.12.07（A44 补齐）：胜负整行铺底。验三件——7 列全铺、胜负不同底、
+            # 底色确实取自 theme 的 win_bg / lose_bg（不是页面自己写死的色值）。
+            pal = bp._pal
+            b0 = bp.pf_table.item(0, 0).background().color().name().lower()
+            b1 = bp.pf_table.item(1, 0).background().color().name().lower()
+            full = all(bp.pf_table.item(0, c).background().color().name().lower() == b0
+                       for c in range(bp.pf_table.columnCount()))
             okprof = (bp._stack.count() == 2
                       and bp._my_side == CS.SIDE_BLUE
                       and bp.rows["blue"][2]._open is not None      # 我的席位：可点
@@ -335,12 +342,16 @@ def selftest() -> int:
                       and bp.pf_table.rowCount() == 2               # 逐场两张都画出来
                       and bp.pf_table.item(0, 5).text() == "A 8.4"
                       and "近 2 场" in bp.pf_sum.text()
-                      and empty.get("ok") is False and bool(empty.get("reason")))
-            lines.append("召唤师档案 %s（本方 %d 席可点 / 对方 %d 席不接 / 逐场 %d 行 / 翻页 %d→%d→%d）" % (
+                      and empty.get("ok") is False and bool(empty.get("reason"))
+                      and full and b0 != b1
+                      and b0 == str(pal["win_bg"]).lower()
+                      and b1 == str(pal["lose_bg"]).lower())
+            lines.append("召唤师档案 %s（本方 %d 席可点 / 对方 %d 席不接 / 逐场 %d 行 / 翻页 %d→%d→%d / 铺底 %d 列 %s·%s）" % (
                 "可用" if okprof else "不符预期",
                 sum(1 for w in bp.rows[CS.SIDE_BLUE] if w._open),
                 sum(1 for w in bp.rows[CS.SIDE_RED] if w._open),
-                bp.pf_table.rowCount(), idx_open, 0, idx_back))
+                bp.pf_table.rowCount(), idx_open, 0, idx_back,
+                bp.pf_table.columnCount(), b0, b1))
         except Exception as e:
             lines.append("召唤师档案 异常: %r" % e)
         # 2026.12.07（A41 / A54 加）：本局快照落档 + 不在选人时回看最近一局。
@@ -384,8 +395,188 @@ def selftest() -> int:
                 "可用" if okarch else "不符预期", n1, n2, np_, nm))
         except Exception as e:
             lines.append("本局快照 异常: %r" % e)
+        # 2026.12.08（A98 加）：进游戏后仍能看到队友的战绩。选人一过 session 就 404，
+        # 队友 puuid 拿不到、接口也没入口，所以只能在选人这几十秒里主动存一份。
+        # 验四件：本方 5 席各抓一次就落档、同一局不重复抓、回看历史局点席位先吃存档
+        # 不打接口、实时读不到时用存档顶上并写明「本地存下的」（不冒充实时）。
+        oksave = False
+        try:
+            import shutil as _sh2
+            import tempfile as _tf2
+            from core import bp_archive as BAPS
+
+            bps = win.bp_page
+            rd2 = bps.ctx.store.dir
+            tmd = _tf2.mkdtemp(prefix="nr_cache_")
+            calls = {"n": 0}
+            oldm = BPM.lcu_extra.fetch_player_matches
+            oldeb = bps._ensure_briefs
+
+            def _fake_fetch(p, s=None, k=10):
+                calls["n"] += 1
+                return {"ok": True, "games": [
+                    {"champion": "盲僧", "win": True, "kills": 8, "deaths": 3, "assists": 12,
+                     "cs": 190, "duration_min": 29, "score": 7.6, "grade": "A",
+                     "time": 1765000000000}]}
+
+            try:
+                bps.ctx.store.dir = tmd
+                bps._ensure_briefs = lambda s: None
+                BPM.lcu_extra.fetch_player_matches = _fake_fetch
+                bps._paint(snap)
+                bps._warm_done = set()
+                bps._warm_busy = False
+                sid = BAPS.snap_id(snap)
+                tg = [(str(r["puuid"]), r.get("summoner_id"), str(r.get("name") or ""))
+                      for r in snap[CS.SIDE_BLUE]]
+                out = bps._warm_work(tg)                # 本方 5 席各抓一次
+                bps._on_warm(sid, out)
+                pc = BAPS.profile_count(tmd)
+                n_after = calls["n"]
+                bps._warm_profiles(snap)                # 同一局再来一次：不该重抓
+                guard = (calls["n"] == n_after and bps._warm_busy is False)
+                bps._open_profile("p0", 10, "甲", True)  # 回看那一局：先吃存档
+                rows_past = bps.pf_table.rowCount()
+                hint_past = bps.pf_hint.text()
+                n_past = calls["n"]
+                bps._prof_key = "p1"                    # 实时读不到：存档顶上
+                bps._on_profile("p1", {"ok": False, "games": [], "reason": "HTTP 404"})
+                rows_fb = bps.pf_table.rowCount()
+                hint_fb = bps.pf_hint.text()
+                sum_fb = bps.pf_sum.text()
+                bps._show_profile({"ok": False, "games": [], "reason": "HTTP 404"})
+                empty_rows = bps.pf_table.rowCount()    # 没存过的人：不许编数据
+            finally:
+                bps.ctx.store.dir = rd2
+                bps._ensure_briefs = oldeb
+                BPM.lcu_extra.fetch_player_matches = oldm
+                _sh2.rmtree(tmd, ignore_errors=True)
+            oksave = (pc == 5 and n_after == 5 and guard
+                      and "已存下本方 5 人" in bps._warm_tip
+                      and rows_past == 1 and n_past == n_after
+                      and "本地存下" in hint_past
+                      and rows_fb == 1 and "本地存下" in hint_fb and "近 1 场" in sum_fb
+                      and empty_rows == 0)
+            lines.append("战绩存档 %s（抓 %d 人落 %d 份 / 同局不重抓 %s / 回看不打接口 %s / 读不到用存档 %d 行）" % (
+                "可用" if oksave else "不符预期", len(out or []), pc, guard,
+                n_past == n_after, rows_fb))
+        except Exception as e:
+            lines.append("战绩存档 异常: %r" % e)
+        # 2026.12.08（1.0.1037 加，台账 R164）：打卡推送右键与记录浮窗。
+        # 这块全是界面层动作，最怕「点下去没反应、记录没落盘」还看不出来，
+        # 所以写死几条：菜单项齐不齐、记一条落不落盘、同一条同一种不重复记、
+        # 多推是否真补了同类、不喜欢是否按来源整批撤、收起后小标数字对不对。
+        okmark = False
+        try:
+            from core import checkin_kb as CKB
+            from ui.pages import habit_page as HP
+            hp = None
+            for i in range(win.stack.count()):
+                w = win.stack.widget(i)
+                if getattr(w, "title", "") == "习惯打卡":
+                    hp = w
+                    break
+            if hp is None:
+                raise RuntimeError("没找到习惯打卡页")
+
+            base = dict(CKB.ARTICLES[0])
+            batch = CKB.more_like(base, seen={base["id"]}, limit=3)
+            same_tag = all(set(a.get("tags") or []) & set(base.get("tags") or []) for a in batch)
+            no_self = all(a["id"] != base["id"] for a in batch)
+
+            old_dir = hp.ctx.store.dir
+            old_marks = hp.ctx.data.get("ckMarks")
+            tmk = tempfile.mkdtemp(prefix="nv_ckmark_")
+            try:
+                hp.ctx.store.dir = tmk
+                hp.ctx.data["ckMarks"] = []
+                card = HP.KbCard(base, hp)
+                menu = hp.kb_menu(card)
+                mtexts = [a.text() for a in menu.actions()]
+                sub = [m for m in menu.actions() if m.menu()]
+                subtexts = [a.text() for a in sub[0].menu().actions()] if sub else []
+                menu.close()
+
+                hp.mark_push(card, "喜欢")
+                n_like = hp.marks_total()
+                hp.mark_push(card, "喜欢")          # 同一条同一种：不许再记
+                n_dup = hp.marks_total()
+                cells0 = hp._kb_cells
+                hp.mark_push(card, "多推")
+                n_multi = hp.marks_total()
+                grew = hp._kb_cells - cells0
+                kinds = [str(m.get("kind") or "") for m in hp.marks_list()]
+                p = hp._mk_panel
+                need_h = p.PAD_T + p.PAD_B + 18 + 6 + 2 * p.ROW_H + 3 + 6 + 14
+                rlabs = [p.rows.itemAt(i).widget() for i in range(p.rows.count())]
+                fits = (p.height() == need_h
+                        and all(w.height() == p.ROW_H for w in rlabs)
+                        and all(w.fontMetrics().horizontalAdvance(w.text()) <= p.WIDTH - p.PAD_X * 2 - 4
+                                for w in rlabs)
+                        and p.count.text() == "2")
+                p_w, p_h = p.width(), p.height()
+                m_open = hp.body.contentsMargins().right()
+
+                hp.kb_open(card, "copy")
+                clip_ok = QApplication.clipboard().text() == str(base.get("url") or "")
+
+                hp.set_marks_open(False)
+                m_closed = hp.body.contentsMargins().right()
+                tab_text = hp._mk_tab.text()
+                panel_hidden = hp._mk_panel.isHidden()
+                tab_shown = not hp._mk_tab.isHidden()
+                hp.set_marks_open(True)
+                panel_back = not hp._mk_panel.isHidden()
+
+                # 不喜欢：同来源整批撤
+                target = hp._kb_cards[0] if hp._kb_cards else card
+                src = str(target.art.get("src") or "")
+                n_same = len([w for w in hp._kb_cards if str(w.art.get("src") or "") == src])
+                before_cards = len(hp._kb_cards)
+                hp.kb_dismiss(target, same_src=True)
+                after_cards = len(hp._kb_cards)
+                removed = before_cards - after_cards
+
+                # 落盘再读回：ckMarks 必须是 data.json 里活着的字段（不能被 migrate 抹掉）
+                import json as _json
+                from core import storage as ST
+                dpath = os.path.join(tmk, "data.json")
+                raw_obj = _json.loads(_json.dumps(hp.ctx.data, ensure_ascii=False))
+                mig = ST.migrate_data(raw_obj)
+                kept = len([m for m in (mig.get("ckMarks") or []) if isinstance(m, dict)])
+                with open(dpath, "w", encoding="utf-8") as f:
+                    f.write(_json.dumps(hp.ctx.data, ensure_ascii=False, indent=2))
+                reread = ST.Store(data_dir=tmk)
+                n_reread = len(reread.data.get("ckMarks") or [])
+                n_reread2 = len(mig.get("ckMarks") or [])
+            finally:
+                hp.ctx.store.dir = old_dir
+                hp.ctx.data["ckMarks"] = old_marks if isinstance(old_marks, list) else []
+                hp.marks_refresh()
+                m_zero = hp.body.contentsMargins().right()
+                import shutil as _shm
+                _shm.rmtree(tmk, ignore_errors=True)
+
+            okmark = (len(batch) >= 2 and same_tag and no_self
+                      and mtexts[:4] == ["＋  多推", "★  喜欢", "－  不喜欢", "○  不感兴趣"]
+                      and subtexts == ["默认浏览器打开", "复制链接"]
+                      and n_like == 1 and n_dup == 1 and n_multi == 2
+                      and kinds == ["喜欢", "多推"]
+                      and grew >= 1 and fits
+                      and m_open == 268 and m_closed == 88 and m_zero == 0
+                      and clip_ok
+                      and panel_hidden and tab_shown and tab_text == "★ 2"
+                      and panel_back
+                      and n_same >= 1 and removed >= n_same
+                      and kept == 2 and n_reread == 2 and n_reread2 == 2)
+            lines.append("打卡推送右键 %s（菜单 %d 项 + 子菜单 %d 项 / 同类 %d 条 / 记录 %d→%d→%d / 多推补 %d 张 / 不喜欢撤 %d 张 / 浮窗 %dx%d 行高 %d / 让位 %d→%d→%d / 存盘读回 %d 条）" % (
+                "可用" if okmark else "不符预期", len(mtexts), len(subtexts),
+                len(batch), n_like, n_dup, n_multi, grew, removed,
+                p_w, p_h, p.ROW_H, m_open, m_closed, m_zero, n_reread))
+        except Exception as e:
+            lines.append("打卡推送右键 异常: %r" % e)
         okall = (okbp and not bad and okjs and okpay and okscore
-                 and oksettings and okcs and okprof and okarch)
+                 and oksettings and okcs and okprof and okarch and oksave and okmark)
         lines.append("结论: " + ("通过" if okall else "不通过"))
         code = 0 if okall else 1
         win.close()
