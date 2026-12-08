@@ -6,17 +6,13 @@
                                   'arousal': '中', 'intensity': 2,
                                   'emoji': '🙂', 'note': '...'}
 
-2026.12.02 改（台账 R09 / R10 / R17）：
-  · 「今天的心情」改名「今日心情」；页面上改成「品」字：上今日心情、左下历史记录、右下留空
-  · 历史记录从一行一条改成卡片；选词代替表情包，词表见 core/mood_words.py（与网页端同一套）
-  · 一排 7 个常用词 + 「对不上就自己写一句」，图标不再被 42×42 按钮裁掉
-
-2026.12.08 改（台账 R166）：
-  · 右下原来的空白位改成「月历」：整月 42 格，格子里除了日号还标节日 / 节气
-  · 节日 / 节气数据在 core/data/calendar_cn.json，与网页版 calendar_cn.js 同一份生成结果
+2026.12.02 改（台账 R09 / R10）：
+  · 「今天的心情」改名「今日心情」
+  · 页面上改成「品」字：上今日心情、左下历史记录、右下留空
+  · 历史记录从一行一条改成卡片
+  · 选词代替表情包，词表见 core/mood_words.py（与网页端同一套）
+  · 图标被裁是因为按钮 42×42 装不下 20px 的表情，改成横排胶囊按钮后不再有裁切
 """
-import datetime
-
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QLabel, QPushButton, QTextEdit, QHBoxLayout, QVBoxLayout, QGridLayout,
@@ -27,7 +23,6 @@ from ui.base import BasePage
 from ui.pages.todo_page import clear_layout
 from ui.widgets import HelpPop
 from core.storage import today_str
-from core import cal_cn as CC
 from core import mood_words as MW
 
 
@@ -98,12 +93,12 @@ class MoodPage(BasePage):
         self.hist_grid.setColumnStretch(0, 1)
         self.hist_grid.setColumnStretch(1, 1)
         h_lay.addLayout(self.hist_grid)
-        h_lay.addStretch(1)      # 月历把这一行撑高后，历史卡的内容要贴顶，不能浮到中间
 
-        # 右下：月历（2026.12.08 新增 R166）——原来这里是空白占位，现在摆整月
-        cal_card, cal_lay = self._card("")
-        grid.addWidget(cal_card, 1, 1)
-        self._build_cal(cal_lay)
+        # 右下留空：放一个透明占位，保证左边历史卡不会被拉满整行
+        blank = QFrame()
+        blank.setObjectName("MoodBlank")
+        blank.setMinimumHeight(60)
+        grid.addWidget(blank, 1, 1)
 
         note = self.dim(MW.SCIENCE_NOTE)
         self.body.addWidget(note)
@@ -135,161 +130,6 @@ class MoodPage(BasePage):
                 t.setObjectName("H2")
                 lay.addWidget(t)
         return frame, lay
-
-    # ---------- 月历（2026.12.08 新增 R166） ----------
-    WEEK_CN = ["日", "一", "二", "三", "四", "五", "六"]   # 周日打头，与网页月历同一口径
-
-    def _build_cal(self, lay) -> None:
-        """搭月历骨架：标题行 + 「‹ 2026年12月 ›」+ 星期行 + 42 格。
-
-        「本月」按钮用来从翻远了的月份回来。格子只读，格子里三样东西：
-        日号（右上角贴当天心情 emoji）+ 节日 / 节气名（节日用主色加粗，节气用弱色）。
-        """
-        head = QHBoxLayout()
-        head.setSpacing(6)
-        t = QLabel("月历")
-        t.setObjectName("H2")
-        head.addWidget(t)
-        head.addStretch(1)
-        self.cal_back = self.ghost_btn("本月")
-        self.cal_back.setFixedHeight(24)
-        self.cal_back.setToolTip("回到本月")
-        self.cal_back.clicked.connect(self._cal_now)
-        head.addWidget(self.cal_back, 0, Qt.AlignTop)
-        lay.addLayout(head)
-
-        bar = QHBoxLayout()
-        bar.setSpacing(2)
-        self.cal_prev = self._cal_nav("‹", "上一月", -1)
-        self.cal_month = QLabel("")
-        self.cal_month.setObjectName("CalMonth")
-        self.cal_month.setAlignment(Qt.AlignCenter)
-        self.cal_next = self._cal_nav("›", "下一月", 1)
-        bar.addStretch(1)        # 「‹ 2026年12月 ›」三个贴在一起居中，别分到卡片两头
-        bar.addWidget(self.cal_prev)
-        bar.addWidget(self.cal_month)
-        bar.addWidget(self.cal_next)
-        bar.addStretch(1)
-        lay.addLayout(bar)
-
-        self.cal_cells = []                 # [(frame, num_label, emo_label, tag_label)]
-        cell_grid = QGridLayout()
-        cell_grid.setContentsMargins(0, 0, 0, 0)
-        cell_grid.setHorizontalSpacing(2)
-        cell_grid.setVerticalSpacing(2)
-        # 表头和 42 格用同一张 7 列网格（列宽都按 42 定死），再整体居中——
-        # 分成两张网格会各自算宽，列就对不齐
-        for i, w in enumerate(self.WEEK_CN):
-            lb = QLabel(w)
-            lb.setObjectName("CalHead")
-            lb.setAlignment(Qt.AlignCenter)
-            lb.setFixedWidth(42)
-            cell_grid.addWidget(lb, 0, i)
-        for i in range(42):
-            cell = QFrame()
-            cell.setObjectName("CalCell")
-            cell.setFixedSize(42, 38)        # 定宽：7 列等宽，日号和标签才在一条竖线上
-            v = QVBoxLayout(cell)
-            v.setContentsMargins(0, 2, 0, 2)
-            v.setSpacing(0)
-            top = QHBoxLayout()
-            top.setContentsMargins(0, 0, 0, 0)
-            top.setSpacing(1)
-            num = QLabel("")
-            num.setObjectName("CalNum")
-            num.setAlignment(Qt.AlignCenter)
-            emo = QLabel("")
-            emo.setObjectName("CalEmo")
-            emo.setAlignment(Qt.AlignCenter)
-            pad = QLabel("")                 # 左边留出和 emoji 等宽的空位，日号才是真居中
-            pad.setFixedWidth(12)
-            emo.setFixedWidth(12)
-            top.addWidget(pad, 0)
-            top.addWidget(num, 1)
-            top.addWidget(emo, 0)
-            v.addLayout(top)
-            tag = QLabel("")
-            tag.setObjectName("CalTag")
-            tag.setAlignment(Qt.AlignCenter)
-            tag.setMinimumWidth(0)
-            v.addWidget(tag)
-            cell_grid.addWidget(cell, 1 + i // 7, i % 7)
-            self.cal_cells.append((cell, num, emo, tag))
-        row = QHBoxLayout()                 # 整张日历左右留白后居中，不贴卡片左墙
-        row.addStretch(1)
-        row.addLayout(cell_grid)
-        row.addStretch(1)
-        lay.addLayout(row)
-
-        today = datetime.date.today()
-        self._cal_y, self._cal_m = today.year, today.month
-        self._render_cal()
-
-    def _cal_nav(self, text: str, tip: str, delta: int) -> QPushButton:
-        b = QPushButton(text)
-        b.setObjectName("CalNav")
-        b.setFixedSize(22, 22)
-        b.setCursor(Qt.PointingHandCursor)
-        b.setToolTip(tip)
-        b.clicked.connect(lambda *_, d=delta: self._cal_shift(d))
-        return b
-
-    def _cal_shift(self, delta: int) -> None:
-        y0, y1 = CC.years()
-        y, m = self._cal_y, self._cal_m + delta
-        while m < 1:
-            m += 12
-            y -= 1
-        while m > 12:
-            m -= 12
-            y += 1
-        if (y, m) < (y0, 1):                # 数据只到 2000–2060，越界就停住不翻
-            y, m = y0, 1
-        if (y, m) > (y1, 12):
-            y, m = y1, 12
-        self._cal_y, self._cal_m = y, m
-        self._render_cal()
-
-    def _cal_now(self) -> None:
-        today = datetime.date.today()
-        self._cal_y, self._cal_m = today.year, today.month
-        self._render_cal()
-
-    def _render_cal(self) -> None:
-        y, m = self._cal_y, self._cal_m
-        self.cal_month.setText("%d年%d月" % (y, m))
-        tags = CC.month_tags(y, m)
-        first = datetime.date(y, m, 1)
-        # 周日打头：Python weekday() 里周一=0，往后挪一格
-        offset = (first.weekday() + 1) % 7
-        today = datetime.date.today()
-        mood = self.ctx.data.get("mood", {})
-        for i, (cell, num, emo, tag) in enumerate(self.cal_cells):
-            d = first + datetime.timedelta(days=i - offset)
-            out = d.month != m
-            ds = d.strftime("%Y-%m-%d")
-            num.setText(str(d.day))
-            entry = mood.get(ds) if isinstance(mood.get(ds), dict) else None
-            emo.setText((MW.emoji_of_entry(entry) if entry else "") or "")
-            hit = tags.get(d.day) if not out else None
-            name, kind = hit if hit else ("", "")
-            tag.setText(name)
-            tag.setProperty("kind", kind)
-            for lb in (num, tag, emo):
-                lb.setProperty("out", "true" if out else "false")
-                lb.setProperty("today", "true" if d == today else "false")
-                lb.style().unpolish(lb)
-                lb.style().polish(lb)
-            cell.setProperty("today", "true" if d == today else "false")
-            cell.style().unpolish(cell)
-            cell.style().polish(cell)
-            tips = ["%d月%d日" % (d.month, d.day)]
-            if name:
-                tips.append(name + ("节" if kind == "f" and len(name) == 2 else ""))
-            word = MW.word_of_entry(entry) if entry else ""
-            if word:
-                tips.append("心情 " + word)
-            cell.setToolTip(" · ".join(tips))
 
     # ---------- 数据 ----------
     def _today_entry(self) -> dict:
@@ -403,4 +243,3 @@ class MoodPage(BasePage):
             self.note.blockSignals(False)
         self._sync()
         self.render_hist()
-        self._render_cal()      # 2026.12.08 新增 R166：月历格里的心情 emoji 跟记录同步

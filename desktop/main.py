@@ -601,58 +601,8 @@ def selftest() -> int:
                 p_w, p_h, p.ROW_H, m_open, m_closed, m_zero, nocm, n_reread))
         except Exception as e:
             lines.append("打卡推送右键 异常: %r" % e)
-        # 2026.12.08（1.0.1040 加，台账 R166）：心情页月历的节日 / 节气标签
-        okcal = False
-        try:
-            from core import cal_cn as CC
-            from ui.pages import mood_page as MP
-            mp = [win.stack.widget(i) for i in range(win.stack.count())
-                  if isinstance(win.stack.widget(i), MP.MoodPage)][0]
-            old_dir, old_path = mp.ctx.store.dir, mp.ctx.store.path
-            tmk = tempfile.mkdtemp(prefix="nv_cal_")
-            try:
-                mp.ctx.store.dir = tmk
-                mp.ctx.store.path = os.path.join(tmk, "data.json")
-                mp._cal_y, mp._cal_m = 2026, 2          # 2026 年 2 月：立春 / 情人节 / 除夕 / 春节 / 雨水
-                mp._render_cal()
-                # 只统计本月格子：42 格里还带着上月尾巴 / 下月开头，日号会重名
-                feb_tags = {mp.cal_cells[i][1].text(): mp.cal_cells[i][3].text()
-                            for i in range(42) if mp.cal_cells[i][1].property("out") == "false"}
-                feb_ok = (feb_tags.get("4") == "立春" and feb_tags.get("14") == "情人节"
-                          and feb_tags.get("16") == "除夕" and feb_tags.get("17") == "春节"
-                          and feb_tags.get("18") == "雨水")
-                mp._cal_y, mp._cal_m = 2026, 12         # 12 月：大雪 / 冬至 / 圣诞节
-                mp._render_cal()
-                dec_tags = {mp.cal_cells[i][1].text(): mp.cal_cells[i][3].text()
-                            for i in range(42) if mp.cal_cells[i][1].property("out") == "false"}
-                dec_ok = (dec_tags.get("7") == "大雪" and dec_tags.get("22") == "冬至"
-                          and dec_tags.get("25") == "圣诞节")
-                mp._cal_shift(-1)                        # 翻月按钮：标题跟着变、不越界
-                nov_title = mp.cal_month.text()
-                mp._cal_shift(1)
-                back_title = mp.cal_month.text()
-                # 数据口径：总量、24 节气、无超长名称、清明不算节日重复记
-                y0, y1 = CC.years()
-                cnt_terms = sum(1 for y in range(y0, y1 + 1) for md, n, k in CC._raw()["years"][str(y)] if k == "t")
-                long_names = [n for y in range(y0, y1 + 1)
-                              for md, n, k in CC._raw()["years"][str(y)] if len(n) > 3]
-                dup_qingming = [y for y in range(y0, y1 + 1)
-                                if sum(1 for md, n, k in CC._raw()["years"][str(y)] if n == "清明") != 1]
-                okcal = (feb_ok and dec_ok and nov_title.startswith("2026年11月")
-                         and back_title.startswith("2026年12月")
-                         and len(mp.cal_cells) == 42
-                         and cnt_terms == 24 * (y1 - y0 + 1) and not long_names and not dup_qingming)
-            finally:
-                mp.ctx.store.dir, mp.ctx.store.path = old_dir, old_path
-                mp._cal_now()
-            lines.append("心情月历 %s（2026-02 立春/情人节/除夕/春节/雨水 %s / 2026-12 大雪/冬至/圣诞节 %s / 42 格 %s / 翻月 %s↔%s / 节气 %d 个 = 24×%d 年 %s / 名称≤3 字 %s / 清明不重复 %s）"
-                         % ("可用" if okcal else "不符预期", feb_ok, dec_ok, len(mp.cal_cells) == 42,
-                            nov_title, back_title, cnt_terms, y1 - y0 + 1,
-                            cnt_terms == 24 * (y1 - y0 + 1), not long_names, not dup_qingming))
-        except Exception as e:
-            lines.append("心情月历 异常: %r" % e)
         okall = (okbp and not bad and okjs and okpay and okscore
-                 and oksettings and okcs and okprof and okarch and oksave and okmark and okcal)
+                 and oksettings and okcs and okprof and okarch and oksave and okmark)
         lines.append("结论: " + ("通过" if okall else "不通过"))
         code = 0 if okall else 1
         win.close()

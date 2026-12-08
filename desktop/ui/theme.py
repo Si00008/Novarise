@@ -305,20 +305,6 @@ QPushButton#CalDay[sel="true"] {{
     background: {primary}; border: 1px solid {primary}; color: #FFFFFF; font-weight: 600;
 }}
 
-/* 2026.12.08 新增：心情页月历（R166）。格子只读，日号 + 节日/节气两行 */
-QLabel#CalMonth {{ color: {text}; font-size: 14px; font-weight: 600; background: transparent; }}
-QFrame#CalCell {{ background: transparent; border: 1px solid transparent; border-radius: 8px; }}
-QFrame#CalCell[today="true"] {{ border-color: {primary}; background: {hover}; }}
-QLabel#CalNum {{ color: {text}; font-size: 12px; background: transparent; }}
-QLabel#CalNum[out="true"] {{ color: {text3}; }}
-QLabel#CalNum[today="true"] {{ color: {primary}; font-weight: 600; }}
-QLabel#CalEmo {{ font-size: 11px; background: transparent; }}
-QLabel#CalEmo[out="true"] {{ color: {text3}; }}
-QLabel#CalTag {{ color: {text3}; font-size: 9px; background: transparent; }}
-QLabel#CalTag[out="true"] {{ color: {text3}; }}
-QLabel#CalTag[kind="f"] {{ color: {primary_dark}; font-weight: 600; }}
-QLabel#CalTag[kind="t"] {{ color: {text2}; }}
-
 /* 2026.12.02 新增：确认弹窗（R38），替代 QMessageBox 的系统皮肤 */
 QFrame#ConfirmCard {{
     background: {card}; border: 1px solid {border}; border-radius: 14px;
