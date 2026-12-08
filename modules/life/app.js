@@ -271,7 +271,7 @@ const DATA_VERSION = '2.4.12';
 // 【2026.12.06 新增（R67）】网页端自己的版本号，只写这一处：
 // 设置面板「关于」与报告页脚（R88）都从这里取，不许在模板里再手写一遍。
 // 目录 2.8-多端上架 不变，本轮改动在 2.8 内 +1；将来复制出 2.9 目录时同步改成 2.9.0。
-const APP_VERSION = '2.8.12';
+const APP_VERSION = '2.8.13';
 const TODO_TYPES = ['工作', '生活', '学习', '效率', '项目', '其他'];
 
 /* ============================================
@@ -1412,6 +1412,24 @@ function submitHabitForm() {
 /* ============================================
    心情月历
    ============================================ */
+/* 【2026.12.08 新增 R166】月历上的节日 / 节气标签
+   数据在 modules/life/calendar_cn.js（window.CAL_CN），与桌面版 core/data/calendar_cn.json 同源，
+   只收大节日：除夕 / 春节 / 元宵 / 清明 / 端午 / 七夕 / 中秋 / 重阳 / 元旦 / 情人节 / 劳动节 / 国庆节 / 万圣节 / 圣诞节，
+   另加二十四节气。同一天既撞节日又撞节气（如中秋逢秋分）只显示节日，节气留在 tooltip 里。 */
+function calTagOf(ds) {
+  const y = ds.slice(0, 4), md = ds.slice(5);
+  const bag = window.CAL_CN && window.CAL_CN.years && window.CAL_CN.years[y];
+  if (!bag) return null;
+  let term = '', fest = '';
+  for (const it of bag) {
+    if (it[0] !== md) continue;
+    if (it[2] === 'f') fest = it[1];
+    else term = it[1];
+  }
+  if (fest) return { name: fest, type: 'f' };
+  if (term) return { name: term, type: 't' };
+  return null;
+}
 function renderMoodCalendar() {
   const today = new Date();
   if (calYear === undefined) {
@@ -1438,7 +1456,10 @@ function renderMoodCalendar() {
     // 【修改点】统计当天事件：待办 / 打卡 / 心情
     const todoCnt = data.todos.filter(t => t.date === ds).length;
     const checkinCnt = data.checkins.filter(c => c.countDate === ds && c.count > 0).length;
+    // 【2026.12.08 新增 R166】节日 / 节气标签
+    const tag = calTagOf(ds);
     const tips = [];
+    if (tag) tips.push(tag.name);
     if (todoCnt) tips.push(`待办 ${todoCnt}`);
     if (checkinCnt) tips.push(`打卡 ${checkinCnt}`);
     if (mood) tips.push(`心情 ${moodWordOf(mood) || mood.emoji}`);
@@ -1452,12 +1473,12 @@ function renderMoodCalendar() {
       `<span class="event-dot ${cls}" style="position:static;transform:none;"></span>`
     ).join('');
     const dotsWrap = dots
-      ? `<span class="event-dots" style="position:absolute;bottom:3px;left:50%;transform:translateX(-50%);display:flex;gap:2px;line-height:0;">${dots}</span>`
+      ? `<span class="event-dots" style="display:flex;gap:2px;line-height:0;">${dots}</span>`
       : '';
 
-    html += `<div class="cal-day ${other?'other-month':''} ${isToday?'today':''} ${isSel?'selected':''} ${mood?'has-mood':''}" data-date="${ds}"${tipTitle?` title="${escapeHtml(tipTitle)}"`:''}>
-      ${mood?`<span class="mood-emoji-small">${mood.emoji}</span>`:''}
-      <span class="day-num">${cd}</span>
+    html += `<div class="cal-day ${other?'other-month':''} ${isToday?'today':''} ${isSel?'selected':''} ${mood?'has-mood':''} ${tag?'has-tag':''}" data-date="${ds}"${tipTitle?` title="${escapeHtml(tipTitle)}"`:''}>
+      <span class="cal-top">${mood?`<span class="mood-emoji-small">${mood.emoji}</span>`:''}<span class="day-num">${cd}</span></span>
+      ${tag?`<span class="cal-tag ${tag.type==='f'?'is-fest':'is-term'}">${escapeHtml(tag.name)}</span>`:''}
       ${dotsWrap}
     </div>`;
   }

@@ -434,12 +434,12 @@ body {
   min-width: 44px; min-height: 36px;
 }
 .cal-nav:active { background: var(--primary-light); }
-.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .cal-weekday { text-align: center; font-size: 10px; color: var(--text-secondary); padding: 4px 0; font-weight: 600; }
 .cal-day {
   aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
   font-size: 12px; border-radius: 10px; cursor: pointer; transition: all 0.2s;
-  position: relative; min-height: 36px;
+  position: relative; min-height: 36px; padding: 2px 0;
 }
 .cal-day:active { background: var(--primary-light); }
 .cal-day.other-month { opacity: 0.25; }
@@ -447,7 +447,16 @@ body {
 .cal-day.selected { background: var(--primary-light); }
 .cal-day.has-mood { font-weight: 600; }
 .cal-day .mood-emoji-small { font-size: 16px; line-height: 1; }
-.cal-day .day-num { font-size: 10px; color: var(--text-secondary); }
+.cal-day .day-num { font-size: 11px; color: var(--text-secondary); }
+/* 【2026.12.08 新增 R166】日期 + emoji 一行，节日 / 节气、事件圆点各占一行 */
+.cal-day .cal-top { display: flex; align-items: center; gap: 2px; line-height: 1.1; }
+.cal-day .cal-tag { margin-top: 0; }
+.cal-day .cal-tag {
+  font-size: 9px; line-height: 1.25; max-width: 100%; padding: 0 2px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -0.2px;
+}
+.cal-day .cal-tag.is-fest { color: var(--primary-dark, #d97706); font-weight: 600; }
+.cal-day .cal-tag.is-term { color: var(--text-secondary); }
 
 /* ========== 每日一句 ========== */
 .quote-card { text-align: center; padding: 28px 20px; }
