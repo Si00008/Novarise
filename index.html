@@ -269,12 +269,15 @@
 
       <!-- 【本轮重构】快捷便签从独立卡片并入待办卡片底部：
            上面一条虚线隔开，配「📝 快捷便签」提示；原来的 card-note 整块已删除 -->
+      <!-- 【2026.12.08 改】便签整块包进 #todoNoteBlock：设置里「显示模块 · 便签」关掉时只藏这一块 -->
+      <div id="todoNoteBlock">
       <div id="todoNoteDivider" style="border-top:1px dashed var(--border,#e3e6ea);margin:14px 0 10px;"></div>
       <div id="todoNoteLabel" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;font-size:12px;color:var(--text-secondary,#777);">
         <span>📝 快捷便签 <span id="noteDateLabel">· 今天</span></span>
       </div>
       <textarea class="note-area" id="noteArea" placeholder="随手记点什么，自动保存..." maxlength="500" style="min-height:88px;"></textarea>
       <div class="note-saved" id="noteSaved">已自动保存</div>
+      </div>
     </section>
 
     <!-- 心情 -->

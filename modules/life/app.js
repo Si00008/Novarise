@@ -271,7 +271,7 @@ const DATA_VERSION = '2.4.12';
 // 【2026.12.06 新增（R67）】网页端自己的版本号，只写这一处：
 // 设置面板「关于」与报告页脚（R88）都从这里取，不许在模板里再手写一遍。
 // 目录 2.8-多端上架 不变，本轮改动在 2.8 内 +1；将来复制出 2.9 目录时同步改成 2.9.0。
-const APP_VERSION = '2.8.13';
+const APP_VERSION = '2.8.14';
 const TODO_TYPES = ['工作', '生活', '学习', '效率', '项目', '其他'];
 
 /* ============================================
@@ -1476,10 +1476,15 @@ function renderMoodCalendar() {
       ? `<span class="event-dots" style="display:flex;gap:2px;line-height:0;">${dots}</span>`
       : '';
 
+    // 【2026.12.08 改 R167】格子改成三段固定槽：日号 / 心情 emoji / 底部标签或圆点，
+    // 之前 emoji 与日号挤在一行、标签和圆点各占一行，有无记录时高低不齐
+    const foot = tag
+      ? `<span class="cal-tag ${tag.type==='f'?'is-fest':'is-term'}">${escapeHtml(tag.name)}</span>`
+      : dotsWrap;
     html += `<div class="cal-day ${other?'other-month':''} ${isToday?'today':''} ${isSel?'selected':''} ${mood?'has-mood':''} ${tag?'has-tag':''}" data-date="${ds}"${tipTitle?` title="${escapeHtml(tipTitle)}"`:''}>
-      <span class="cal-top">${mood?`<span class="mood-emoji-small">${mood.emoji}</span>`:''}<span class="day-num">${cd}</span></span>
-      ${tag?`<span class="cal-tag ${tag.type==='f'?'is-fest':'is-term'}">${escapeHtml(tag.name)}</span>`:''}
-      ${dotsWrap}
+      <span class="cal-num">${cd}</span>
+      <span class="cal-emo">${mood?mood.emoji:''}</span>
+      <span class="cal-foot">${foot}</span>
     </div>`;
   }
   grid.innerHTML = html;
@@ -2239,6 +2244,10 @@ function applyModuleVisibility() {
   });
   const checkinEl = document.getElementById('card-checkin');
   if (checkinEl) checkinEl.style.display = (data.modules.checkin || data.modules.habit) ? '' : 'none';
+  // 【2026.12.08 修】便签已并进待办卡，没有 #card-note 了：开关改管卡内那块 #todoNoteBlock，
+  // 否则点「便签」关掉后没有任何元素被隐藏，刷新后看着还是显示着
+  const noteBlock = document.getElementById('todoNoteBlock');
+  if (noteBlock) noteBlock.style.display = data.modules.note ? '' : 'none';
   document.querySelectorAll('.toggle[data-module]').forEach(el => el.classList.toggle('on', !!data.modules[el.dataset.module]));
 }
 
@@ -2748,6 +2757,9 @@ function initMoodHelp() {
 
 document.addEventListener('DOMContentLoaded', () => {
   loadData();
+  // 【2026.12.08 加】读完数据先按开关定显隐，再包裹卡片、渲染内容：
+  // 否则被关掉的卡片会先画出来再消失，刷新时看着像「信息闪一下全没了」
+  applyModuleVisibility();
   // 【11.24】习惯区的「历史日期视图」只在本次跳转内临时生效：刷新/重开页面一律回到今天，
   // 否则一进来就是一堆只读的旧习惯，容易让人以为打卡坏了
   data.checkinViewDate = '';
