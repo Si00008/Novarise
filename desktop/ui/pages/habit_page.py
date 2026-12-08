@@ -90,21 +90,102 @@ def _clip(text: str, n: int) -> str:
     return text if len(text) <= n else text[:n] + "…"
 
 
+class MarkCard(QFrame):
+    """浮窗里的一条记录（2026.12.08 三次改，1.0.1039）。
+
+    一行不够用了：现在要同时给出「标题 + 链接 + 删除」。所以拆成两行：
+    上行标题带 ＋/★ 记号，下行是链接（点一下用浏览器打开），右上角 ✕ 是删掉这条。
+    删除只动 ckMarks 这一条，不影响已经推进来的卡片——记录是「我的表态」，
+    撤表态不该顺手把内容也抽走。
+    """
+
+    ROW_H = 42
+
+    def __init__(self, rec: dict, page, parent=None):
+        super().__init__(parent)
+        self.rec = dict(rec)
+        self.page = page
+        self.setObjectName("MarkCard")
+        self.setFixedHeight(self.ROW_H)
+
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(0, 2, 0, 2)
+        lay.setSpacing(6)
+
+        kind = str(rec.get("kind") or "")
+        glyph = QLabel("＋" if kind == "多推" else "★")
+        glyph.setObjectName("MarkGlyph")
+        glyph.setFixedWidth(12)
+        lay.addWidget(glyph, 0, Qt.AlignTop)
+
+        col = QVBoxLayout()
+        col.setContentsMargins(0, 0, 0, 0)
+        col.setSpacing(2)
+        title = QLabel("")
+        title.setObjectName("MarkRow")
+        title.setFixedHeight(18)
+        self.title = title
+        self._title_text = str(rec.get("t") or "").strip() or "（没有标题）"
+        title.setText(self._title_text)          # 先放整串，resizeEvent 里再按宽度截
+        col.addWidget(title)
+        self.link = QLabel("")
+        self.link.setObjectName("MarkLink")
+        self.link.setFixedHeight(16)
+        self.link.setCursor(Qt.PointingHandCursor)
+        self._url_text = self._shown_url(str(rec.get("url") or ""))
+        self.link.setText(self._url_text)
+        self.link.setToolTip("打开原文：" + str(rec.get("url") or "（无）"))
+        self.link.mousePressEvent = self._open
+        col.addWidget(self.link)
+        lay.addLayout(col, 1)
+
+        btn = QPushButton("✕")
+        btn.setObjectName("MarkDel")
+        btn.setCursor(Qt.PointingHandCursor)
+        btn.setFixedSize(18, 18)
+        btn.setToolTip("删掉这条「%s」记录" % kind)
+        btn.clicked.connect(lambda: self.page.marks_remove(self.rec))
+        lay.addWidget(btn, 0, Qt.AlignTop)
+
+        self.setToolTip("%s · %s · %s" % (kind, str(rec.get("src") or ""), str(rec.get("ts") or "")))
+
+    @staticmethod
+    def _shown_url(url: str) -> str:
+        """显示用去掉协议头，省出几个字给域名；完整链接留给 tooltip 和打开动作。"""
+        u = url.strip()
+        for pre in ("https://", "http://"):
+            if u.startswith(pre):
+                return u[len(pre):]
+        return u or "（无链接）"
+
+    def _open(self, ev):
+        ev.accept()
+        self.page.kb_open_url(self.rec.get("url"))
+
+    def resizeEvent(self, ev):
+        """按实际宽度做省略号：QLabel 不会自己截字，硬塞只会被裁掉半个字。"""
+        super().resizeEvent(ev)
+        fm = QFontMetrics(self.font())
+        w = max(40, self.width() - 12 - 18 - 12)
+        self.title.setText(fm.elidedText(self._title_text, Qt.ElideRight, w))
+        self.link.setText(fm.elidedText(self._url_text, Qt.ElideRight, w))
+
+    def mousePressEvent(self, ev):
+        # 点在记录上（不是链接、不是 ✕）不要收起面板——否则想点链接先被收起来了
+        ev.accept()
+
+
 class MarkPanel(QFrame):
     """【2026.12.08 新增（R164）】「多推 / 喜欢」记录浮窗。
 
     位置：固定在打卡常识卡片右侧视口边上（跟着视口走，不随内容滚动）。
-    收起：点面板任意一处就收起成右侧一枚「★ N」小标，再点开。
-    为什么不做成卡片里的列表：记录是「回头看」的东西，插进流里会把
-    打卡常识挤下去；浮窗不占正文空间，又一直在原位。
-
-    2026.12.08 二次改（1.0.1038）：第一版靠 adjustSize 收高度，实机上文字被
-    上下切断、计数还跑到框外。现在改成自己算高度（行高 22 固定、最多 6 行），
-    长标题用 QFontMetrics 省略号截断——宁可自己截，也不让布局把字挤出框外。
+    收起：点头部和空白处收起成右侧一枚「★ N」小标，再点开。
+    2026.12.08 三次改（1.0.1039）：每条记录带链接与删除；正文让位后浮窗独占右侧一栏，
+    「点了记录就收起」的老毛病也一并掐掉（点在记录上不再当收起）。
     """
 
-    ROW_H = 22       # 单行固定高：让字体有完整行高，不再被布局压扁
-    MAX_ROWS = 5     # 最多摊 5 行：再多就顶到「打卡项」的加减按钮上了，宁可给个「还有 N 条」
+    ROW_H = MarkCard.ROW_H
+    MAX_ROWS = 5     # 最多摊 5 条，多的写进「还有 N 条」
     WIDTH = 236
     PAD_X = 14
     PAD_T = 12
@@ -136,10 +217,10 @@ class MarkPanel(QFrame):
         lay.addLayout(head)
 
         self.rows = QVBoxLayout()
-        self.rows.setSpacing(3)
+        self.rows.setSpacing(4)
         lay.addLayout(self.rows)
 
-        self.hint = QLabel("点一下收起")
+        self.hint = QLabel("点头部收起")
         self.hint.setObjectName("MarkHint")
         lay.addWidget(self.hint)
 
@@ -165,26 +246,16 @@ class MarkPanel(QFrame):
         if not recs:
             empty = QLabel("还没有记录")
             empty.setObjectName("MarkHint")
-            empty.setFixedHeight(self.ROW_H)
+            empty.setFixedHeight(18)
             self.rows.addWidget(empty)
-        fm = QFontMetrics(self.font())
-        avail = self.WIDTH - self.PAD_X * 2 - 4
         for r in recs:
-            kind = str(r.get("kind") or "")
-            t = str(r.get("t") or "").strip() or "（没有标题）"
-            text = "%s %s" % ("＋" if kind == "多推" else "★", t)
-            row = QLabel(fm.elidedText(text, Qt.ElideRight, avail))
-            row.setObjectName("MarkRow")
-            row.setFixedHeight(self.ROW_H)
-            row.setToolTip("%s · %s · %s" % (kind, str(r.get("src") or ""), str(r.get("ts") or "")))
-            self.rows.addWidget(row)
+            self.rows.addWidget(MarkCard(r, self.page, self))
         self.count.setText(str(total))
-        # 只摊最近几条，剩下的数就写在提示行里——不让面板长到压住「打卡项」的加减按钮
         rest = total - len(recs)
-        self.hint.setText("点一下收起" if rest <= 0 else "点一下收起 · 还有 %d 条" % rest)
+        self.hint.setText("点头部收起" if rest <= 0 else "点头部收起 · 还有 %d 条" % rest)
         n = max(1, len(recs))
         self.setFixedHeight(self.PAD_T + self.PAD_B + 18 + 6
-                            + n * self.ROW_H + (n - 1) * 3 + 6 + 14)
+                            + n * self.ROW_H + (n - 1) * 4 + 6 + 14)
 
 
 def _ym_text(ym: str) -> str:
@@ -425,10 +496,24 @@ class HabitPage(BasePage):
             self.push_more(art)
 
     def push_more(self, art: dict) -> int:
-        """「多推」的同批补充：按标签再取 3 条，接在当前视图末尾。"""
-        batch = checkin_kb.more_like(art, self._kb_seen, limit=3)
+        """「多推」的同批补充：按标签再取 3 条，接在当前视图末尾。
+
+        2026.12.08 三次改（1.0.1039）：去重口径从「历史推过的所有」改成「当前页面上有的」。
+        原来按历史集合去重，第一次多推补齐后整批进了 seen，第二次点同一个「多推」就永远
+        取不到东西、只弹「同类已经推完了」——用户看到的就是「多推重新推送失败」。
+        现在只避开屏幕上已有的卡：撤下去的、还没推到的都能再进来；真的全在屏上时，
+        提示也改成说清现状（%d 条同类都在下面），而不是假装推完了。
+        """
+        onscreen = {str(c.art.get("id") or "") for c in self._kb_cards}
+        batch = checkin_kb.more_like(art, onscreen, limit=3)
         if not batch:
-            self.ctx.toast("同类已经推完了")
+            same = [a for a in checkin_kb.ARTICLES
+                    if a.get("id") != art.get("id")
+                    and set(a.get("tags") or []) & set(art.get("tags") or [])]
+            if same:
+                self.ctx.toast("%d 条同类都已经在下面了" % len(same))
+            else:
+                self.ctx.toast("这条没有同类可推")
             return 0
         for one in batch:
             self._kb_add(one)
@@ -473,6 +558,35 @@ class HabitPage(BasePage):
             self.ctx.toast("链接已复制")
         else:
             QDesktopServices.openUrl(QUrl(url))
+
+    def kb_open_url(self, url) -> None:
+        """浮窗里点链接：直接开原文（记录里存的 url 字段就是干这个用的）。"""
+        u = str(url or "").strip()
+        if not u:
+            self.ctx.toast("这条没有链接")
+            return
+        QDesktopServices.openUrl(QUrl(u))
+
+    def marks_remove(self, rec: dict) -> None:
+        """删掉一条记录（取消喜欢 / 取消多推），只动 ckMarks，不抽走已推进来的卡。
+
+        按 (id, kind, ts) 认条：ts 精确到分钟，同一分钟里对同一条同一种再点一次
+        会被去重挡住，所以这三项足以定位，不会误删别的记录。
+        """
+        if not isinstance(rec, dict):
+            return
+        key = (str(rec.get("id") or ""), str(rec.get("kind") or ""), str(rec.get("ts") or ""))
+        marks = self.marks_list()
+        hit = [i for i, m in enumerate(marks)
+               if isinstance(m, dict)
+               and (str(m.get("id") or ""), str(m.get("kind") or ""), str(m.get("ts") or "")) == key]
+        if not hit:
+            return
+        kind = str(rec.get("kind") or "")
+        del marks[hit[-1]]
+        self.ctx.mark()
+        self.ctx.toast("已取消「%s」" % kind if kind == "喜欢" else "已删掉这条「多推」记录")
+        self.marks_refresh()
 
     def marks_refresh(self) -> None:
         """记录变了：刷新浮窗内容、小标数字与显隐。"""

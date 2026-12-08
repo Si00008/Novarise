@@ -219,6 +219,16 @@ QLabel#MarkCount {{
     color: {primary_dark}; font-size: 11px; font-weight: 700; padding: 0px 5px;
 }}
 QLabel#MarkRow {{ font-size: 11px; color: {text2}; }}
+/* 2026.12.08 三次改（1.0.1039）：记录里带链接与删除 */
+QFrame#MarkCard {{ background: transparent; border: none; }}
+QLabel#MarkGlyph {{ font-size: 11px; font-weight: 700; color: {primary_dark}; }}
+QLabel#MarkLink {{ font-size: 10px; color: {text3}; }}
+QLabel#MarkLink:hover {{ color: {primary_dark}; }}
+QPushButton#MarkDel {{
+    background: transparent; border: none; color: {text3};
+    font-size: 12px; font-weight: 700; padding: 0px;
+}}
+QPushButton#MarkDel:hover {{ color: {danger}; }}
 QLabel#MarkHint {{ font-size: 10px; color: {text3}; }}
 QPushButton#MarkTab {{
     background: {card}; border: 1px solid {border}; border-radius: 14px;

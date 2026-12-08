@@ -485,10 +485,13 @@ def selftest() -> int:
             no_self = all(a["id"] != base["id"] for a in batch)
 
             old_dir = hp.ctx.store.dir
+            old_path = hp.ctx.store.path           # 只换 dir 不够：path 是 init 时算死的，自动保存仍会写回真数据
             old_marks = hp.ctx.data.get("ckMarks")
+            marks0 = hp.marks_total()        # 真机上可能已经有用户自己的记录，收尾得按这个数回去
             tmk = tempfile.mkdtemp(prefix="nv_ckmark_")
             try:
                 hp.ctx.store.dir = tmk
+                hp.ctx.store.path = os.path.join(tmk, "data.json")   # 自检只在临时目录落盘，绝不碰用户数据
                 hp.ctx.data["ckMarks"] = []
                 card = HP.KbCard(base, hp)
                 menu = hp.kb_menu(card)
@@ -506,13 +509,20 @@ def selftest() -> int:
                 n_multi = hp.marks_total()
                 grew = hp._kb_cells - cells0
                 kinds = [str(m.get("kind") or "") for m in hp.marks_list()]
+                # 2026.12.08 三次改（1.0.1039）：再点一次「多推」必须还能推出东西来
+                # （原来按历史集合去重，第二次就永远 0 条），且同一条不能在页面上出现两次
+                more2 = hp.push_more(base)
+                ids_now = [str(c.art.get("id") or "") for c in hp._kb_cards]
+                uniq_now = len(set(ids_now)) == len(ids_now)
                 p = hp._mk_panel
-                need_h = p.PAD_T + p.PAD_B + 18 + 6 + 2 * p.ROW_H + 3 + 6 + 14
+                need_h = p.PAD_T + p.PAD_B + 18 + 6 + 2 * p.ROW_H + 4 + 6 + 14
                 rlabs = [p.rows.itemAt(i).widget() for i in range(p.rows.count())]
+                urls_ok = all((m.get("url") or "") and (m.get("id") or "") and (m.get("ts") or "")
+                              for m in hp.marks_list() if isinstance(m, dict))
                 fits = (p.height() == need_h
                         and all(w.height() == p.ROW_H for w in rlabs)
-                        and all(w.fontMetrics().horizontalAdvance(w.text()) <= p.WIDTH - p.PAD_X * 2 - 4
-                                for w in rlabs)
+                        and all(w.title.text() and w.link.text() and "http" in w.link.toolTip()
+                                and not w.link.text().startswith("http") for w in rlabs)
                         and p.count.text() == "2")
                 p_w, p_h = p.width(), p.height()
                 m_open = hp.body.contentsMargins().right()
@@ -537,9 +547,20 @@ def selftest() -> int:
                 after_cards = len(hp._kb_cards)
                 removed = before_cards - after_cards
 
-                # 落盘再读回：ckMarks 必须是 data.json 里活着的字段（不能被 migrate 抹掉）
+                # 记录里能删：删掉「多推」那条，剩 1 条「喜欢」
+                rec_del = [m for m in hp.marks_list() if isinstance(m, dict) and m.get("kind") == "多推"]
+                hp.marks_remove(rec_del[-1])
+                n_after_del = hp.marks_total()
+                count_after_del = hp._mk_panel.count.text()
+
+                # 报告里不许带 ckMarks（链接只在桌面记录里，不进导出报告的数据段）
                 import json as _json
                 from core import storage as ST
+                from core import report_html as RH
+                pay = RH.payload(hp.ctx.data)
+                nocm = "ckMarks" not in _json.dumps(pay, ensure_ascii=False)
+
+                # 落盘再读回：ckMarks 必须是 data.json 里活着的字段（不能被 migrate 抹掉）
                 dpath = os.path.join(tmk, "data.json")
                 raw_obj = _json.loads(_json.dumps(hp.ctx.data, ensure_ascii=False))
                 mig = ST.migrate_data(raw_obj)
@@ -551,9 +572,11 @@ def selftest() -> int:
                 n_reread2 = len(mig.get("ckMarks") or [])
             finally:
                 hp.ctx.store.dir = old_dir
+                hp.ctx.store.path = old_path
                 hp.ctx.data["ckMarks"] = old_marks if isinstance(old_marks, list) else []
                 hp.marks_refresh()
                 m_zero = hp.body.contentsMargins().right()
+                marks_back = hp.marks_total()   # 用户自己的记录条数必须原样回来
                 import shutil as _shm
                 _shm.rmtree(tmk, ignore_errors=True)
 
@@ -561,18 +584,21 @@ def selftest() -> int:
                       and mtexts[:4] == ["＋  多推", "★  喜欢", "－  不喜欢", "○  不感兴趣"]
                       and subtexts == ["默认浏览器打开", "复制链接"]
                       and n_like == 1 and n_dup == 1 and n_multi == 2
-                      and kinds == ["喜欢", "多推"]
-                      and grew >= 1 and fits
-                      and m_open == 268 and m_closed == 88 and m_zero == 0
+                      and kinds == ["喜欢", "多推"] and urls_ok
+                      and grew >= 1 and more2 >= 1 and uniq_now
+                      and fits and nocm
+                      and m_open == 268 and m_closed == 88
+                      and m_zero == (0 if marks0 == 0 else 268) and marks_back == marks0
                       and clip_ok
                       and panel_hidden and tab_shown and tab_text == "★ 2"
                       and panel_back
                       and n_same >= 1 and removed >= n_same
-                      and kept == 2 and n_reread == 2 and n_reread2 == 2)
-            lines.append("打卡推送右键 %s（菜单 %d 项 + 子菜单 %d 项 / 同类 %d 条 / 记录 %d→%d→%d / 多推补 %d 张 / 不喜欢撤 %d 张 / 浮窗 %dx%d 行高 %d / 让位 %d→%d→%d / 存盘读回 %d 条）" % (
+                      and n_after_del == 1 and count_after_del == "1"
+                      and kept == 1 and n_reread == 1 and n_reread2 == 1)
+            lines.append("打卡推送右键 %s（菜单 %d 项 + 子菜单 %d 项 / 同类 %d 条 / 记录 %d→%d→%d / 多推 %d+%d 张唯一 %s / 不喜欢撤 %d 张 / 删一条后 %d / 浮窗 %dx%d 行高 %d / 让位 %d→%d→%d / 报告不含 ckMarks %s / 存盘读回 %d 条）" % (
                 "可用" if okmark else "不符预期", len(mtexts), len(subtexts),
-                len(batch), n_like, n_dup, n_multi, grew, removed,
-                p_w, p_h, p.ROW_H, m_open, m_closed, m_zero, n_reread))
+                len(batch), n_like, n_dup, n_multi, grew, more2, uniq_now, removed, n_after_del,
+                p_w, p_h, p.ROW_H, m_open, m_closed, m_zero, nocm, n_reread))
         except Exception as e:
             lines.append("打卡推送右键 异常: %r" % e)
         okall = (okbp and not bad and okjs and okpay and okscore
