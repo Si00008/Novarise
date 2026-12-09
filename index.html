@@ -280,6 +280,17 @@
       </div>
     </section>
 
+    <!-- 【2026.12.09 新增】便签独立落脚卡：
+         设置里关掉「待办」、留着「便签」时，#todoNoteBlock 会被搬到这张卡里，
+         否则它跟着待办卡一起被藏掉——用户只关了待办，便签却也没了。
+         平时不显示，也不占位。 -->
+    <section class="card" id="card-note-standalone" style="display:none;">
+      <div class="card-title">
+        <span class="card-title-left"><span class="icon">📝</span>快捷便签</span>
+      </div>
+      <div id="noteStandaloneBody"></div>
+    </section>
+
     <!-- 心情 -->
     <section class="card" id="card-mood">
       <div class="card-title"><span class="card-title-left" id="moodTitle"><span class="icon">💭</span>心情记录</span><span id="moodHelp"></span></div>

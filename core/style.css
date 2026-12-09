@@ -526,6 +526,12 @@ body {
 [data-theme="dark"] #card-todo .note-area { background: rgba(var(--primary-rgb), 0.12); }
 [data-theme="dark"] #card-todo .note-area:focus { background: rgba(var(--primary-rgb), 0.17); }
 
+/* 【2026.12.09 加】待办关掉、便签独立成卡时，卡片标题已写「快捷便签」，
+   块内的虚线分隔与小标题不再重复出现。
+   小标题本身用内联 display:flex，这里必须 !important 才盖得住。 */
+#todoNoteBlock.note-standalone #todoNoteDivider { display: none !important; }
+#todoNoteBlock.note-standalone #todoNoteLabel { display: none !important; }
+
 /* ========== 坚持历程（周视图） ========== */
 .journey-date-row {
   display: flex; align-items: center; gap: 8px; margin-bottom: 14px; flex-wrap: wrap;

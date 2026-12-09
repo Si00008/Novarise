@@ -271,7 +271,7 @@ const DATA_VERSION = '2.4.12';
 // 【2026.12.06 新增（R67）】网页端自己的版本号，只写这一处：
 // 设置面板「关于」与报告页脚（R88）都从这里取，不许在模板里再手写一遍。
 // 目录 2.8-多端上架 不变，本轮改动在 2.8 内 +1；将来复制出 2.9 目录时同步改成 2.9.0。
-const APP_VERSION = '2.8.14';
+const APP_VERSION = '2.8.15';
 const TODO_TYPES = ['工作', '生活', '学习', '效率', '项目', '其他'];
 
 /* ============================================
@@ -2246,8 +2246,22 @@ function applyModuleVisibility() {
   if (checkinEl) checkinEl.style.display = (data.modules.checkin || data.modules.habit) ? '' : 'none';
   // 【2026.12.08 修】便签已并进待办卡，没有 #card-note 了：开关改管卡内那块 #todoNoteBlock，
   // 否则点「便签」关掉后没有任何元素被隐藏，刷新后看着还是显示着
+  // 【2026.12.09 再修】只关「待办」时便签被连带藏掉：便签块是 #card-todo 的子节点，
+  // 父卡一 display:none 谁也看不见。现在待办关、便签开时把整块搬到 #card-note-standalone，
+  // 待办开再搬回待办卡底部（原来就在最后一个子节点，append 回去位置不变）。
   const noteBlock = document.getElementById('todoNoteBlock');
-  if (noteBlock) noteBlock.style.display = data.modules.note ? '' : 'none';
+  const noteHome = document.getElementById('card-todo');
+  const noteShell = document.getElementById('card-note-standalone');
+  const noteBody = document.getElementById('noteStandaloneBody');
+  const todoOn = !!data.modules.todo;
+  const noteOn = !!data.modules.note;
+  if (noteBlock && noteShell && noteBody) {
+    const target = todoOn ? noteHome : noteBody;
+    if (target && noteBlock.parentElement !== target) target.appendChild(noteBlock);
+    noteBlock.classList.toggle('note-standalone', !todoOn);
+    noteShell.style.display = (noteOn && !todoOn) ? '' : 'none';
+  }
+  if (noteBlock) noteBlock.style.display = noteOn ? '' : 'none';
   document.querySelectorAll('.toggle[data-module]').forEach(el => el.classList.toggle('on', !!data.modules[el.dataset.module]));
 }
 
