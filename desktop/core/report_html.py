@@ -1,4 +1,4 @@
-# -*- coding: utf-8 -*-
+﻿# -*- coding: utf-8 -*-
 """导出报告 HTML（台账 R12 / R64 / R65 / R86 / R88 / A90 / A91）。
 
 【2026.12.06 重做（A90 + 长期口径「各端导入导出方式完全一致」）】
@@ -168,7 +168,7 @@ def _candidates():
     here = os.path.dirname(os.path.abspath(__file__))
     yield os.path.join(here, "report_web.js")
     # 开发态直接从网页版取，省得每天手动复制
-    root = os.path.dirname(os.path.dirname(here))          # 0.0.0
+    root = os.path.dirname(os.path.dirname(here))          # 源码
     proj = os.path.dirname(os.path.dirname(root))          # Novarise
     yield os.path.join(proj, "网页版", "2.8-多端上架", "core", "report.js")
 

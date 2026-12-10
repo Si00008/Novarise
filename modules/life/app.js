@@ -271,7 +271,7 @@ const DATA_VERSION = '2.4.12';
 // 【2026.12.06 新增（R67）】网页端自己的版本号，只写这一处：
 // 设置面板「关于」与报告页脚（R88）都从这里取，不许在模板里再手写一遍。
 // 目录 2.8-多端上架 不变，本轮改动在 2.8 内 +1；将来复制出 2.9 目录时同步改成 2.9.0。
-const APP_VERSION = '2.8.15';
+const APP_VERSION = '2.8.16';
 const TODO_TYPES = ['工作', '生活', '学习', '效率', '项目', '其他'];
 
 /* ============================================
@@ -2255,8 +2255,12 @@ function applyModuleVisibility() {
   const noteBody = document.getElementById('noteStandaloneBody');
   const todoOn = !!data.modules.todo;
   const noteOn = !!data.modules.note;
+  // 【2026.12.11 再修】搬回待办卡时要落进 .card-body 里，不能直接 append 到 <section>：
+  // initCollapsibleCards() 把标题之后的兄弟都收进 .card-body，折叠时只隐藏 .card-body；
+  // 若便签块挂在 card 根上，待办收起后它会留在外面，看着「不跟着收起」。
+  const foldBody = (host) => host.querySelector(':scope > .card-body') || host;
   if (noteBlock && noteShell && noteBody) {
-    const target = todoOn ? noteHome : noteBody;
+    const target = todoOn ? foldBody(noteHome) : foldBody(noteBody);
     if (target && noteBlock.parentElement !== target) target.appendChild(noteBlock);
     noteBlock.classList.toggle('note-standalone', !todoOn);
     noteShell.style.display = (noteOn && !todoOn) ? '' : 'none';

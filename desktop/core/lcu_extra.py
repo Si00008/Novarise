@@ -1,7 +1,7 @@
-# -*- coding: utf-8 -*-
+﻿# -*- coding: utf-8 -*-
 """冉星 · LCU 必做项的补充函数（独立模块，不改原 core/lcu.py）
 
-用法：放到 桌面版/0.0.0/core/lcu_extra.py，页面里 from core import lcu_extra 即可。
+用法：放到 桌面版/源码/core/lcu_extra.py，页面里 from core import lcu_extra 即可。
 依赖原模块的 _any()（它已处理多实例、404、errorCode）。
 """
 from core import lcu

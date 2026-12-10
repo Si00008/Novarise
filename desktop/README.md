@@ -1,4 +1,4 @@
-# 冉星 Novarise 桌面版 0.0.0
+﻿# 冉星 Novarise 桌面版 源码目录
 
 不套壳的 Windows 版：界面是 Qt 原生控件画的，没有 WebView，也不是把网页装进一个壳里。
 
@@ -7,16 +7,16 @@
 - 装了安装包：开始菜单 / 桌面快捷方式。默认装到 `%LOCALAPPDATA%\Programs\Novarise`，安装向导可改路径；**本机实际装在 `D:\Programs\Novarise`**，快捷方式指向那里
 - 开发态：`E:\leisure\agent\Novarise\0.1-开发工具\venv-desktop\Scripts\python.exe main.py`
 
-## 目录分两格（2026-11-28 起）
+## 目录分两格（2026-12-11 起改成语义化名字）
 
-    0.0.0\        这台机器上真正运行的东西：assets / core / ui / main.py / README / requirements
-    0.0.1\  只有打包装包时才用的：自检.py / 打包.ps1 / 生成更新清单.ps1 / Novarise.spec / 冉星安装包.iss / ChineseSimplified.isl / dist
+    源码\          这台机器上真正运行的东西：assets / core / ui / main.py / README / requirements
+    构建\    只有打包装包时才用的：自检.py / 打包.ps1 / 生成更新清单.ps1 / Novarise.spec / 冉星安装包.iss / ChineseSimplified.isl / dist
 
-判断一条文件该放哪：程序运行时会不会读它。会读的留 0.0.0，只有你打包时才碰的丢 0.0.1。
+判断一条文件该放哪：程序运行时会不会读它。会读的留 源码，只有你打包时才碰的丢 构建。
 
 ## 自检
 
-    ...\0.1-开发工具\venv-desktop\Scripts\python.exe ..\0.0.1\自检.py
+    ...\0.1-开发工具\venv-desktop\Scripts\python.exe ..\构建\自检.py
 
 27 项，覆盖：数据字段与网页版对齐 / 导出导入往返 / 坏文件被拒 / 快照回滚 / 八个页面全部能构造能刷新 / 待办增删勾选搜索 / LCU 状态查询 / `--goto` 定位。
 自检会把数据目录指到临时文件夹，**不碰你的真实数据**。退出码 0 = 全过。
@@ -63,17 +63,17 @@
 | `1.0.1000` | LCU 已成功接入，进入测试阶段 |
 | `1.0.1002` | 当前：测试阶段第 2 轮 |
 
-只改 `core\appinfo.py` 的 `VERSION`，`冉星安装包.iss` 的 `MyAppVersion` 跟着改。比较逻辑按段转数字，`1.0.1002 > 1.0.1000 > 1.0.0000`、`1.0.1002 > 1.0.2` 都成立，无需为四段制改代码。
+只改 `core\appinfo.py` 的 `VERSION`；`冉星安装包.iss` 的版本号由 `打包.ps1` 用 `/D` 注入，不用手改。比较逻辑按段转数字，`1.0.1002 > 1.0.1000 > 1.0.0000`、`1.0.1002 > 1.0.2` 都成立，无需为四段制改代码。
 
 ## 打包
 
-一条命令搞定打包 + 自检 + 编安装包（在 `0.0.1\` 目录里执行）：
+一条命令搞定打包 + 自检 + 编安装包（在 `构建\` 目录里执行）：
 
-    cd ..\0.0.1
+    cd ..\构建
     .\打包.ps1                  打包 + 自检 + 编安装包
     .\打包.ps1 -SkipInstaller   只打包 + 自检（调界面时快一些）
 
-脚本内部做的事：清 `dist` → PyInstaller 打包 → 把 `dist\Novarise\*` 展平到 `dist\` → 跑产物自检 → 编安装包。脚本用自身位置反推源码目录（`..\0.0.0`），所以从哪个目录调用都不影响。
+脚本内部做的事：清 `dist` → PyInstaller 打包 → 把 `dist\Novarise\*` 展平到 `dist\` → 跑产物自检 → 编安装包。脚本用自身位置反推源码目录（`..\源码`），所以从哪个目录调用都不影响。
 
 产物结构（**没有** 多余的 `dist\Novarise\` 那一层）：
 
@@ -90,7 +90,7 @@ build 中间物不落在项目里，统一丢到 `0.1-开发工具\pyinstaller-w
 
 ## 安装包
 
-    "%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe" ..\0.0.1\冉星安装包.iss
+    "%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe" ..\构建\冉星安装包.iss
 
 `[Files]` 的来源是 `dist\*`（不是 `dist\Novarise\*`），跟上面展平后的结构对应。
 

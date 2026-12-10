@@ -1,5 +1,5 @@
-# -*- coding: utf-8 -*-
-"""回家第一轮自检：必做 6 组逐个打印。放在 桌面版/0.0.0/ 根目录，用 venv python 运行。"""
+﻿# -*- coding: utf-8 -*-
+"""回家第一轮自检：必做 6 组逐个打印。放在 桌面版/源码/ 根目录，用 venv python 运行。"""
 import os
 import sys
 
