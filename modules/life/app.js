@@ -1506,6 +1506,19 @@ function renderMoodEditor() {
   const title = document.getElementById('moodTitle');
   if (title) title.innerHTML =
     `<span class="icon">💭</span>心情记录 <span style="font-size:11px;color:var(--text-secondary);font-weight:400">（编辑：${label}）</span>`;
+  // 【2026.12.16 增】这天到底记了什么，一直摆在输入框下面，不靠记忆
+  const nowBox = document.getElementById('moodNow');
+  if (nowBox) {
+    if (cur) {
+      const info = moodInfoOfWord(cur);
+      const extra = (m.custom || !info || !info.arousal)
+        ? '（自己写的）'
+        : (' · ' + info.arousal + '唤醒');
+      nowBox.innerHTML = `${m.emoji || MOOD_CUSTOM_EMOJI} ${label}记为「${escapeHtml(cur)}」${extra}`;
+    } else {
+      nowBox.textContent = '还没选';
+    }
+  }
 }
 // 【2026.12.02 改 R17】一排 7 个常用词（emoji + 词），不再画九宫格
 function renderMoodWords() {
@@ -1538,7 +1551,8 @@ function selectMoodCustom() {
   const inp = document.getElementById('moodCustomInput');
   if (!inp) return;
   const word = inp.value.trim().slice(0, MOOD_CUSTOM_MAX);
-  if (!word) return;
+  // 【2026.12.16 改】空着点「记下」也得给个回话，不能一点动静都没有
+  if (!word) { showToast('先写一句再点记下'); inp.focus(); return; }
   const entry = data.mood[selectedMoodDate] || { note: '' };
   entry.word = word;
   entry.valence = '';
@@ -1548,6 +1562,8 @@ function selectMoodCustom() {
   entry.custom = true;
   data.mood[selectedMoodDate] = entry;
   inp.value = '';
+  // 【2026.12.16 增】清空输入框之后，靠提示与状态行告诉用户记下了什么
+  showToast('已记下：' + word);
   saveData(); renderTodos(); renderMoodCalendar(); renderCheckins(); renderJourney();
 }
 function saveMoodNote() {

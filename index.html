@@ -305,6 +305,8 @@
                placeholder="或自己写一句，如：累但踏实" aria-label="自定义心情">
         <button type="button" id="moodCustomBtn" class="mood-custom-btn">记下</button>
       </div>
+      <!-- 【2026.12.16 增】点「记下」后清空输入框，得有地方显示到底记成了什么 -->
+      <div id="moodNow" style="margin:-4px 0 8px;font-size:12px;color:var(--text-secondary);">还没选</div>
       <p class="mood-words-tip">心情记两个维度就够：效价（好受还是难受）× 唤醒（激动还是平静），这是心理学常用的罗素环形模型。一排七个是最常用的状态，对不上就自己写一句，比硬挑一个准。</p>
       <textarea class="mood-note" id="moodNote" placeholder="写一句话记录这天的心情..." rows="2" maxlength="100"></textarea>
       <div class="mood-calendar">

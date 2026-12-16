@@ -30,7 +30,7 @@
   var ARC_KEY = 'novarise_archive_v1';
   var WD_CN = ['一', '二', '三', '四', '五', '六', '日'];
   var WEEKS = 6;                       // 心情热力 / 打卡链条统一看最近 6 周（42 天，够覆盖一个月又不会拉长）
-  var APP_V = '2.8.13';
+  var APP_V = '2.8.14';
 
   /* 可勾选的类。默认全开 = 与搬运版同内容，只是路径不同。 */
   var CATS = [
@@ -2346,6 +2346,8 @@
     });
     var tr = document.getElementById('trustRefreshBtn');
     if (tr) tr.addEventListener('click', renderTrustList);
+    var tmBtn = document.getElementById('trustManageBtn');
+    if (tmBtn) tmBtn.addEventListener('click', function () { trustManage(); });
 
     var more = document.getElementById('aboutMoreBtn');
     if (more) more.addEventListener('click', function () {

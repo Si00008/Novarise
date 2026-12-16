@@ -157,6 +157,8 @@ class MoodPage(BasePage):
         """自己写一句：没有固定情绪坐标，只记文字 + ✍️。"""
         word = self.custom_edit.text().strip()[:MW.CUSTOM_MAX]
         if not word:
+            self.pick_label.setText("先写一句再点记下")
+            self.custom_edit.setFocus()
             return
         entry = self._today_entry()
         entry["word"] = word
@@ -187,11 +189,11 @@ class MoodPage(BasePage):
             emoji = MW.emoji_of_entry(entry) or MW.CUSTOM_EMOJI
             if info.get("arousal"):
                 idx = max(1, min(3, int(info.get("intensity", 1) or 1)))
-                self.pick_label.setText("%s 今天记的是「%s」· %s唤醒 · 程度%s"
+                self.pick_label.setText("%s 今天记为「%s」 · %s唤醒 · 程度%s"
                                         % (emoji, word, info.get("arousal", ""),
                                            MW.INTENSITY_LABEL[idx - 1]))
             else:
-                self.pick_label.setText("%s 今天记的是「%s」（自己写的）" % (emoji, word))
+                self.pick_label.setText("%s 今天记为「%s」（自己写的）" % (emoji, word))
         else:
             self.pick_label.setText("还没选")
 
