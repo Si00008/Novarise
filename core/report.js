@@ -2346,6 +2346,8 @@
     });
     var tr = document.getElementById('trustRefreshBtn');
     if (tr) tr.addEventListener('click', renderTrustList);
+    var tmBtn = document.getElementById('trustManageBtn');
+    if (tmBtn) tmBtn.addEventListener('click', function () { trustManage(); });
 
     var more = document.getElementById('aboutMoreBtn');
     if (more) more.addEventListener('click', function () {
