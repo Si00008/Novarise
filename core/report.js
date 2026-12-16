@@ -1285,7 +1285,10 @@
     var raw = String(text || '');
     // 有信封段 = 加密搬运版：正文只是投影，绝不能当全量导进来（会把便签原文、心情备注清空）
     if (new RegExp('id=["\']' + ENV_ID + '["\']').test(raw)) {
-      throw new Error('这份是加密搬运版：正文已剔除便签原文与心情备注，全量在信封里。网页端还没接入信封解密，请用桌面端导入（下一版网页再开放）');
+      // 2026.12.16 改：导入入口现在会先问恢复码再解信封，正常不会走到这里；
+      // 这句留给「直接把报告当网页看」或绕过导入入口的情况，说清怎么正确处理。
+      throw new Error('这份是加密搬运版：正文已剔除便签原文与心情备注，全量在信封里。' +
+        '请在设置面板的「导入」或直接把它拖进页面（会自动问恢复码），别当普通网页打开');
     }
     var payload = null;
     // 签名段先单独抓出来：数据段坏没坏不影响先看签名在不在
@@ -2467,7 +2470,8 @@
       exportReport(opts).then(function (out) {
         closeModal();
         toast('已导出 ' + fileName(out.rep) + '（' + (uiMode === 'out' ? '外发版 ' + opts.cats.length + ' 类' : '搬运版·全部') +
-          (out.sig ? ' · 已签名' : ' · 未签名') + '）');
+          (out.sig ? ' · 已签名' : ' · 未签名') +
+          (out.dev && out.dev.list ? ' · 设备清单 ' + out.dev.list.length + ' 台' : '') + '）');
       }).catch(function (err) {
         console.warn('[report] 导出失败', err);
         toast('导出失败：' + ((err && err.message) || '浏览器拦了下载'));
