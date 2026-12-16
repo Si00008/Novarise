@@ -1448,9 +1448,7 @@
   function trustLabel(rec) {
     rec = rec || {};
     var name = String(rec.name || '').trim();
-    var fp = String(rec.fp || '').slice(0, 8);
-    if (name && fp) return name + '（' + fp + '…）';
-    return name || (fp ? fp + '…' : '未知设备');
+    return name || '未知设备';
   }
 
   function randIdx(n) {
@@ -1903,56 +1901,6 @@
       renderTrustList();
       try { box.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
     }, 80);
-  }
-
-  function trustManage() {
-    var obj = trustLoad();
-    var keys = Object.keys(obj.devices);
-    if (!keys.length) {
-      global.alert('信任列表还空着：第一次导入一份签过名的报告时，会问一句要不要认那台机器。');
-      return;
-    }
-    keys.sort(function (a, b) {
-      var A = obj.devices[a], B = obj.devices[b];
-      if (!!A.self !== !!B.self) return A.self ? -1 : 1;
-      return String(B.used || '').localeCompare(String(A.used || ''));
-    });
-    var lines = keys.map(function (k, i) {
-      var r = obj.devices[k];
-      return (i + 1) + '. ' + (r.name || '未命名') + '　' + k.slice(0, 8) + '…　' +
-        (r.deny ? '永不信任' : (r.self ? '本机' : '已信任'));
-    }).join('\n');
-    var pick = global.prompt('本机信任的设备（' + keys.length + ' 台，最多存 16 台）：\n' + lines +
-      '\n\n要动哪一台？输编号（留空或取消就退出）：', '');
-    if (!pick) return;
-    var idx = parseInt(pick, 10);
-    if (!idx || idx < 1 || idx > keys.length) {
-      global.alert('没有这台编号。');
-      return;
-    }
-    var fp = keys[idx - 1];
-    var rec = obj.devices[fp];
-    var act = global.prompt('对「' + (rec.name || '未命名') + '」做什么？\n' +
-      '输入：改名 / 移出 / 永不 / 恢复（留空取消）', '');
-    if (!act) return;
-    act = String(act).trim();
-    if (act === '改名') {
-      var nm = global.prompt('新名字：', String(rec.name || ''));
-      if (nm && String(nm).trim()) trustRename(fp, String(nm).trim());
-    } else if (act === '移出') {
-      if (global.confirm('移出之后，这台机器再导报告会重新提示陌生。继续？')) trustRemove(fp);
-    } else if (act === '永不') {
-      if (global.confirm('标成永不信任后，这台机器导出的报告会被直接拒收（连确认框都不给）。继续？')) {
-        trustDeny(fp, rec.name);
-      }
-    } else if (act === '恢复') {
-      trustTouch(fp, rec.name, rec.self);
-    } else {
-      global.alert('只认「改名 / 移出 / 永不 / 恢复」四个词。');
-      return;
-    }
-    renderCodeBox();
-    toast('信任列表已更新');
   }
 
   function buildModal() {

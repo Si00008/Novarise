@@ -166,13 +166,10 @@ def touch(fp: str, data_dir: str) -> None:
 
 
 def label(rec: dict) -> str:
-    """弹框里显示的名字：有名字用名字，没有就用指纹前八位。"""
+    """弹框里显示的名字：只认名字，没名字就说「未命名设备」。"""
     rec = rec or {}
     name = str(rec.get("name") or "").strip()
-    fp = str(rec.get("fp") or "")[:8]
-    if name and fp:
-        return "%s（%s…）" % (name, fp)
-    return name or (fp + "…" if fp else "未知设备")
+    return name or "未命名设备"
 
 
 def devices(data_dir: str) -> list:
