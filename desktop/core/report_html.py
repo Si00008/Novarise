@@ -285,7 +285,7 @@ def open_env_with_code(env, code):
         raise RuntimeError("这份报告里没有恢复码信封，只能在本机打开")
     cfp = str(env.get("codeFp") or "").upper()
     if cfp and recover.fp_of(code) != cfp:
-        raise RuntimeError("恢复码不对：和这份报告记的指纹对不上（指纹 %s…）" % cfp[:8])
+        raise RuntimeError("恢复码不对：和这份报告记的指纹对不上")
     try:
         k = envelope.env_k_with_code(env, code)
     except envelope.EnvelopeError:
@@ -428,7 +428,7 @@ def diagnose(text, data_dir="", code=""):
         if tst == _trust.KNOWN:
             r["lines"].append("来源：%s（本机信任列表里认过）" % _trust.label(rec))
         else:
-            r["lines"].append("来源：陌生设备（%s…），不在本机信任列表里" % fp[:8])
+            r["lines"].append("来源：陌生设备，不在本机信任列表里")
             r["lines"].append("陌生不等于坏，只说明这台机器你还没认过；认过之后就只报名字。")
 
     if env:
@@ -473,8 +473,8 @@ def diagnose(text, data_dir="", code=""):
     if env and code and str(env.get("codeFp") or ""):
         from core import recover
         if recover.fp_of(code) != str(env.get("codeFp")).upper():
-            r["lines"].append("注意：现在这串码和报告记的指纹不一样（报告记的是 %s…），"
-                              "旧报告得用当时那份码。" % str(env.get("codeFp"))[:8])
+            r["lines"].append("注意：现在这串码和报告记的指纹不一样，"
+                              "旧报告得用当时那份码。")
 
     if not r["title"]:
         r["title"] = "冉星报告"
@@ -678,8 +678,7 @@ def verify_report(pay, sig, env=None) -> tuple:
         return "bad", "验签出错：%s" % e
     if ok:
         when = str(sig.get("signedAt") or "")[:16].replace("T", " ")
-        note = "签名校验通过 · 签名机 %s%s" % (str(sig.get("fp") or "")[:8],
-                                          (" · " + when) if when else "")
+        note = "签名校验通过%s" % ((" · " + when) if when else "")
         if "env" in scope:
             note += " · 信封在签名范围内"
         if sig.get("ephemeral"):
@@ -751,7 +750,7 @@ def write(path, data, nickname="", mode="move", purpose="backup", cats=None,
             return False, "导出失败：自检没过（信封不在签名范围内：%s）" % why_env
         with open(path, "w", encoding="utf-8", newline="\n") as f:
             f.write(html)
-        note = ("；已签名 " + str(sig.get("fp") or "")[:8]) if sig else ("；未签名（%s）" % err)
+        note = "；已签名" if sig else ("；未签名（%s）" % err)
         if env:
             note += "；正文已剔除便签原文与心情备注，全量在信封里（同机自动解）；信封在签名范围内"
         return True, "已导出报告到 " + path + note + env_note

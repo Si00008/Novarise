@@ -1144,7 +1144,7 @@
         var when = String(parsed.sig.signedAt || '').slice(0, 16).replace('T', ' ');
         return {
           state: 'ok',
-          text: '签名校验通过 · 签名机 ' + String(parsed.sig.fp || '').slice(0, 8) +
+          text: '签名校验通过' +
             (when ? ' · ' + when : '') + ' · ' + String(parsed.sig.alg || '') +
             (parsed.sig.ephemeral
               ? '\n（签名机用的是临时密钥：这台机器每次都换一把，内容没被改能证明，"是谁签的"靠它认不了）'
@@ -1205,7 +1205,7 @@
       '<span class="chip">' + brand + ' v' + esc(rep.meta.appVersion) + '</span>' +
       '<span class="chip">数据 v' + esc(rep.meta.dataVersion || '—') + '</span>' +
       (sig
-        ? '<span class="chip">签名 <code>' + esc(String(sig.fp || '').slice(0, 8)) + '</code>' +
+        ? '<span class="chip">签名' +
           (sig.ephemeral ? ' · 临时' : '') + '</span>'
         : '<span class="chip">未签名</span>') +
       (rep.mode === 'out' && rep.omitted.length ? '<span class="chip">省略 ' + rep.omitted.length + ' 类</span>' : '') +
@@ -1604,7 +1604,7 @@
     var cfp = String(env.codeFp || '').toUpperCase();
     return codeFingerprint(code).then(function (fp) {
       if (cfp && fp && fp !== cfp) {
-        throw new Error('恢复码不对：和这份报告记的指纹对不上（指纹 ' + cfp.slice(0, 8) + '…）');
+        throw new Error('恢复码不对：和这份报告记的指纹对不上');
       }
       var salt = b64ToBytes(b.salt), wrap = b64ToBytes(b.wrap);
       var iv = b64ToBytes(env.iv), ct = b64ToBytes(env.ct), tag = b64ToBytes(env.tag);
@@ -1903,6 +1903,56 @@
     }, 80);
   }
 
+  function trustManage() {
+    var obj = trustLoad();
+    var keys = Object.keys(obj.devices);
+    if (!keys.length) {
+      global.alert('信任列表还空着：第一次导入一份签过名的报告时，会问一句要不要认那台机器。');
+      return;
+    }
+    keys.sort(function (a, b) {
+      var A = obj.devices[a], B = obj.devices[b];
+      if (!!A.self !== !!B.self) return A.self ? -1 : 1;
+      return String(B.used || '').localeCompare(String(A.used || ''));
+    });
+    var lines = keys.map(function (k, i) {
+      var r = obj.devices[k];
+      return (i + 1) + '. ' + (r.name || '未命名') + '　' +
+        (r.deny ? '永不信任' : (r.self ? '本机' : '已信任'));
+    }).join('\n');
+    var pick = global.prompt('本机信任的设备（' + keys.length + ' 台，最多存 16 台）：\n' + lines +
+      '\n\n要动哪一台？输编号（留空或取消就退出）：', '');
+    if (!pick) return;
+    var idx = parseInt(pick, 10);
+    if (!idx || idx < 1 || idx > keys.length) {
+      global.alert('没有这台编号。');
+      return;
+    }
+    var fp = keys[idx - 1];
+    var rec = obj.devices[fp];
+    var act = global.prompt('对「' + (rec.name || '未命名') + '」做什么？\n' +
+      '输入：改名 / 移出 / 永不 / 恢复（留空取消）', '');
+    if (!act) return;
+    act = String(act).trim();
+    if (act === '改名') {
+      var nm = global.prompt('新名字：', String(rec.name || ''));
+      if (nm && String(nm).trim()) trustRename(fp, String(nm).trim());
+    } else if (act === '移出') {
+      if (global.confirm('移出之后，这台机器再导报告会重新提示陌生。继续？')) trustRemove(fp);
+    } else if (act === '永不') {
+      if (global.confirm('标成永不信任后，这台机器导出的报告会被直接拒收（连确认框都不给）。继续？')) {
+        trustDeny(fp, rec.name);
+      }
+    } else if (act === '恢复') {
+      trustTouch(fp, rec.name, rec.self);
+    } else {
+      global.alert('只认「改名 / 移出 / 永不 / 恢复」四个词。');
+      return;
+    }
+    renderCodeBox();
+    toast('信任列表已更新');
+  }
+
   function buildModal() {
     var moveBox = document.getElementById('rptMoveBox');
     if (moveBox && !moveBox.getAttribute('data-built')) {
@@ -2086,8 +2136,8 @@
             sigLine += '\n来源：' + trustLabel(tst.rec) + '（本机信任列表里认过）';
             trustTouch(tfp, tst.rec && tst.rec.name, tst.rec && tst.rec.self);
           } else {
-            sigLine += '\n来源：陌生设备（' + tfp.slice(0, 8) + '…），不在本机信任列表里';
-            var yn = global.confirm('这台设备还没认过（' + tfp.slice(0, 8) + '…）。\n\n' +
+            sigLine += '\n来源：陌生设备，不在本机信任列表里';
+            var yn = global.confirm('这台设备还没认过。\n\n' +
               '是你自己的另一台设备吗？点「确定」加进信任列表，以后它导出的报告只报名字。\n' +
               '点「取消」这次照样能导，只是下次还会提示陌生。');
             if (yn) {

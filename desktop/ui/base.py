@@ -94,10 +94,10 @@ class Ctx:
             who = {"desktop": "桌面端", "web": "网页端"}.get(info.get("signer") or "", "一台设备")
             ret = QMessageBox.question(
                 parent, "这台设备还没认过",
-                "签名来自陌生设备（%s…，%s）。\n\n"
+                "签名来自陌生设备（%s）。\n\n"
                 "如果是你自己的另一台设备，点「是」加进本机信任列表，"
                 "以后它导出的报告只报名字；不是自己的就点「否」，这次照样能导。"
-                % (fp[:8], who),
+                % who,
                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
             if ret == QMessageBox.Yes:
                 from core import trust
