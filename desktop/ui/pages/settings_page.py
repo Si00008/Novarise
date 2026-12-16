@@ -13,7 +13,7 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QLabel, QLineEdit, QComboBox, QCheckBox, QColorDialog, QFileDialog, QListWidget,
-    QListWidgetItem, QHBoxLayout, QVBoxLayout, QMessageBox,
+    QListWidgetItem, QHBoxLayout, QVBoxLayout, QMessageBox, QWidget, QInputDialog,
     QDialog, QTextBrowser, QApplication, QRadioButton, QPushButton,
 )
 
@@ -192,6 +192,166 @@ class SettingsPage(BasePage):
         self.data_state.setObjectName("Dim")
         lay.addWidget(self.data_state)
 
+        # 2026.12.16 增（C1-3 恢复码）：搬运版报告的信封 B 段用这串码封，
+        # 换机器 / 换账户打不开报告时输它。码存在数据目录的 recover.json（DPAPI 加密），
+        # 平时只显示指纹，点按钮才解密显示原码。
+        self.code_state = QLabel("")
+        self.code_state.setObjectName("Dim")
+        lay.addWidget(self.code_state)
+        row2 = QHBoxLayout()
+        b_show = self.ghost_btn("查看恢复码")
+        b_show.clicked.connect(self.show_recover_code)
+        row2.addWidget(b_show)
+        b_reset = self.ghost_btn("重设恢复码")
+        b_reset.clicked.connect(self.reset_recover_code)
+        row2.addWidget(b_reset)
+        row2.addStretch(1)
+        lay.addLayout(row2)
+
+        # 2026.12.16 增（C2-1 / C2-2 信任列表）：认过的签名机，导入时只报名字；
+        # 没认过的会提示陌生，标了「永不信任」的连确认都不给。名字随时能改。
+        lay.addSpacing(10)
+        tt = QLabel("信任的设备")
+        lay.addWidget(tt)
+        self.trust_state = QLabel("")
+        self.trust_state.setObjectName("Dim")
+        self.trust_state.setWordWrap(True)
+        lay.addWidget(self.trust_state)
+        self.trust_box = QVBoxLayout()
+        self.trust_box.setContentsMargins(0, 0, 0, 0)
+        self.trust_box.setSpacing(6)
+        lay.addLayout(self.trust_box)
+
+    def show_recover_code(self):
+        from core import recover
+        try:
+            code = recover.load_code(self.ctx.store.dir)
+            fp = recover.load_fp(self.ctx.store.dir)
+        except Exception as e:
+            QMessageBox.warning(self, "恢复码", str(e))
+            return
+        if not code:
+            ret = QMessageBox.question(
+                self, "恢复码",
+                "本机还没有恢复码。现在生成一份？\n\n"
+                "生成后请抄下来存好：换机器、换账户打开搬运版报告要靠它。",
+                QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes)
+            if ret != QMessageBox.Yes:
+                return
+            try:
+                code, fp = recover.ensure_code(self.ctx.store.dir)
+            except Exception as e:
+                QMessageBox.warning(self, "恢复码", "生成失败：" + str(e))
+                return
+        QMessageBox.information(
+            self, "恢复码",
+            "恢复码（指纹 %s）：\n\n%s\n\n换机器或换账户打不开报告时，输这串就行。"
+            "大小写、连字符都不计较。" % (fp, code))
+        self.refresh()
+
+    def reset_recover_code(self):
+        from core import recover
+        ret = QMessageBox.question(
+            self, "重设恢复码",
+            "会换一份新码。之后导出的报告用新码，\n"
+            "但以前导出的报告还是只能用旧码打开（不会回头改封）。\n继续？",
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+        if ret != QMessageBox.Yes:
+            return
+        old_fp = recover.load_fp(self.ctx.store.dir)
+        try:
+            code, fp = recover.reset_code(self.ctx.store.dir)
+        except Exception as e:
+            QMessageBox.warning(self, "恢复码", "重设失败：" + str(e))
+            return
+        QMessageBox.information(
+            self, "恢复码",
+            "已重设（旧指纹 %s → 新指纹 %s）：\n\n%s\n\n旧报告还是用旧码。" % (old_fp or "-", fp, code))
+        self.refresh()
+
+    def refresh_trust(self):
+        """按名单重建「信任的设备」那几行（C2-1 / C2-2）。
+
+        每行一台：名字 + 指纹前八位 + 状态，右边三颗小按钮——改名、移出、永不相信。
+        没有设备时只说一句「还空着」，不摆空表格。
+        """
+        from core import trust
+        while self.trust_box.count():
+            item = self.trust_box.takeAt(0)
+            w = item.widget()
+            if w is not None:
+                w.deleteLater()
+        rows = trust.devices(self.ctx.store.dir)
+        self.trust_state.setText(
+            ("认过 %d 台：它们导出的报告只报名字，没认过的会提示陌生" % len(rows)) if rows else
+            "还空着：第一次导入别人的报告时会问一句要不要认这台机器")
+        for rec in rows:
+            fp = str(rec.get("fp") or "")
+            box = QWidget()
+            h = QHBoxLayout(box)
+            h.setContentsMargins(0, 0, 0, 0)
+            h.setSpacing(8)
+            state = ("永不信任" if rec.get("deny") else ("本机" if rec.get("self") else "已信任"))
+            used = str(rec.get("used") or "").replace("T", " ")[:16]
+            lab = QLabel("%s　%s%s" % (rec.get("name") or "未命名", state,
+                                             ("　" + used) if used else ""))
+            lab.setObjectName("Dim" if rec.get("deny") else "")
+            h.addWidget(lab, 1)
+            b_rename = self.ghost_btn("改名")
+            b_rename.clicked.connect(lambda _=False, f=fp: self.trust_rename(f))
+            h.addWidget(b_rename)
+            b_del = self.ghost_btn("移出")
+            b_del.clicked.connect(lambda _=False, f=fp: self.trust_remove(f))
+            h.addWidget(b_del)
+            b_deny = self.ghost_btn("恢复信任" if rec.get("deny") else "永不相信")
+            b_deny.clicked.connect(lambda _=False, f=fp, d=bool(rec.get("deny")): self.trust_toggle(f, d))
+            h.addWidget(b_deny)
+            self.trust_box.addWidget(box)
+
+    def trust_rename(self, fp: str):
+        from core import trust
+        old = ""
+        for rec in trust.devices(self.ctx.store.dir):
+            if str(rec.get("fp")) == fp:
+                old = str(rec.get("name") or "")
+        name, okk = QInputDialog.getText(self, "改名", "给这台设备起个名字：",
+                                         QLineEdit.Normal, old)
+        if not okk or not str(name).strip():
+            return
+        if trust.rename(fp, str(name).strip(), self.ctx.store.dir):
+            self.refresh_trust()
+
+    def trust_remove(self, fp: str):
+        from core import trust
+        ret = QMessageBox.question(
+            self, "移出信任列表",
+            "移出之后，这台机器再导出报告会被当成陌生设备重新提示。\n继续？",
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+        if ret != QMessageBox.Yes:
+            return
+        trust.remove(fp, self.ctx.store.dir)
+        self.refresh_trust()
+
+    def trust_toggle(self, fp: str, denied: bool):
+        from core import trust
+        if denied:
+            trust.add(fp, "", self.ctx.store.dir, note="恢复信任")
+            self.refresh_trust()
+            return
+        ret = QMessageBox.question(
+            self, "标为永不信任",
+            "这台机器以后导出的报告会被直接拒收，连确认框都不给。\n"
+            "（它自己的数据不受影响，只是本机不收。）继续？",
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+        if ret != QMessageBox.Yes:
+            return
+        name = ""
+        for rec in trust.devices(self.ctx.store.dir):
+            if str(rec.get("fp")) == fp:
+                name = str(rec.get("name") or "")
+        trust.deny(fp, self.ctx.store.dir, name)
+        self.refresh_trust()
+
     def change_data_dir(self):
         path = QFileDialog.getExistingDirectory(self, "选择数据目录", self.ctx.store.dir)
         if not path:
@@ -225,9 +385,11 @@ class SettingsPage(BasePage):
         data = dict(self.ctx.data)
         data["themeColor"] = str(self.ctx.config.get("theme_color") or "#6CB4EE")
         data["darkMode"] = bool(self.ctx.config.get("dark"))
+        # 【2026.12.16 新增】带上数据目录：签名密钥就存在那（report_key.json）
         ok, msg = report_html.write(path, data,
                                     str(self.ctx.data.get("nickname") or ""),
-                                    mode=mode, purpose=purpose, cats=cats)
+                                    mode=mode, purpose=purpose, cats=cats,
+                                    data_dir=getattr(self.ctx.store, "dir", ""))
         self.data_state.setText(msg)
         self.ctx.toast(msg if ok else "导出失败")
 
@@ -238,16 +400,8 @@ class SettingsPage(BasePage):
             "冉星报告 / 备份 (*.html *.htm *.json);;所有文件 (*)")
         if not path:
             return
-        is_html = path.lower().endswith((".html", ".htm"))
-        tip = ("会把报告里的数据写回当前数据（外发版省略的类保持不动）。"
-               if is_html else "会整份覆盖当前数据。")
-        ret = QMessageBox.question(
-            self, "确认导入",
-            tip + "\n导入前会自动留一份快照，可回滚。\n继续？",
-            QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
-        if ret != QMessageBox.Yes:
-            return
-        ok, msg = self.ctx.apply_import(path)
+        # 2026.12.16 改（C1-4）：风险说明与确认统一由 ctx.apply_import 的体检弹框来问
+        ok, msg = self.ctx.apply_import(path, parent=self)
         self.data_state.setText(msg)
         if ok:
             self.refresh()
@@ -648,6 +802,12 @@ class SettingsPage(BasePage):
             len(self.ctx.data.get("checkins", [])),
             len(self.ctx.data.get("mood", {})),
         ))
+        from core import recover
+        fp = recover.load_fp(self.ctx.store.dir)
+        self.code_state.setText(
+            ("恢复码指纹 %s（换机器开报告时输码）" % fp) if fp else
+            "还没有恢复码：导出搬运版时会自动生成一份，请在「查看恢复码」里抄下存好")
+        self.refresh_trust()
 
 
 class ReportDialog(QDialog):

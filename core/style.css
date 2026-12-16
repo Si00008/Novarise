@@ -494,6 +494,14 @@ body {
 }
 .note-area:focus { border-color: var(--primary); }
 .note-saved { font-size: 11px; color: var(--text-secondary); text-align: right; margin-top: 6px; }
+/* 【2026.12.16 新增】便签标题行上的小按钮：复制 / 回今天 */
+.note-mini-btn {
+  font: inherit; font-size: 11px; line-height: 1;
+  padding: 4px 8px; border-radius: 6px;
+  border: 1px solid var(--border); background: transparent;
+  color: var(--text-secondary); cursor: pointer;
+}
+.note-mini-btn:hover { border-color: var(--primary); color: var(--primary); }
 
 /* ==================================================================
    ========== 【本轮】待办卡内嵌便签：浅底、无边框 ==========

@@ -29,6 +29,10 @@ from core.appinfo import VERSION, DATA_VERSION
 RPT_SCHEMA = "novarise.report"
 RPT_VERSION = "1.1"
 DATA_ID = "nv-report-data"
+# 【2026.12.16 新增】签名段，与网页 core/report.js 的 SIGN_ID 同名
+SIGN_ID = "nv-report-sign"
+# 【2026.12.16 新增】信封段（搬运版整段加密），与网页端的 ENV_ID 同名
+ENV_ID = "nv-report-env"
 
 # 与网页 core/report.js 的 CATS 逐项一致（id 和顺序都不能改，导入是按 id 认的）
 CATS = [
@@ -155,6 +159,329 @@ def payload(data, nickname="", mode="move", purpose="backup", cats=None,
     }
 
 
+# ---------------- 搬运版的投影与信封（2026.12.16 新增，18.5 的 C1-2） ----------------
+
+def preview_payload(pay):
+    """报告正文用的投影：便签原文与心情备注一律清空，其余照原样。
+
+    正文是明文（双击就能看），所以只放视图层数据；原文全量在信封段里，
+    同机或持恢复码才解得开。字段名一个不动，清空后 report.js 渲染成「今天这格还没写」。
+    """
+    p = json.loads(json.dumps(pay, ensure_ascii=False))
+    d = p.get("data")
+    if isinstance(d, dict):
+        if "notes" in d:
+            d["notes"] = {}
+        if "note" in d:
+            d["note"] = ""
+        mo = d.get("mood")
+        if isinstance(mo, dict):
+            for v in mo.values():
+                if isinstance(v, dict) and v.get("note"):
+                    v["note"] = ""
+    return p
+
+
+def _kek_path(data_dir):
+    return os.path.join(str(data_dir), "report_kek.json")
+
+
+def load_kek(data_dir):
+    """读本机信封 KEK；没有返回 None。KEK 用 DPAPI 加密存盘，换账户即失效。"""
+    if not data_dir:
+        return None
+    p = _kek_path(data_dir)
+    if not os.path.exists(p):
+        return None
+    from core.sign import _unprotect, unb64u
+    try:
+        with open(p, "r", encoding="utf-8") as f:
+            rec = json.load(f)
+        raw = _unprotect(unb64u(rec.get("k_enc")))
+    except Exception as e:
+        raise RuntimeError("本机信封钥匙读不出来：%s" % e)
+    if len(raw) != 32:
+        raise RuntimeError("本机信封钥匙长度不对（%d 字节）" % len(raw))
+    return raw
+
+
+def load_or_create_kek(data_dir):
+    raw = load_kek(data_dir)
+    if raw:
+        return raw
+    import secrets
+    from core.sign import _protect, _unprotect, b64u, unb64u
+    k = secrets.token_bytes(32)
+    body = {"v": 1, "enc": "dpapi", "k_enc": b64u(_protect(k)), "madeAt": _now()}
+    p = _kek_path(data_dir)
+    tmp = p + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(body, f, ensure_ascii=False, indent=2)
+    # 回读校验：解得回来才替换，免得写出一把谁都开不了的钥匙
+    with open(tmp, "r", encoding="utf-8") as f:
+        rec = json.load(f)
+    if _unprotect(unb64u(rec.get("k_enc"))) != k:
+        try:
+            os.remove(tmp)
+        except Exception:
+            pass
+        raise RuntimeError("本机信封钥匙写入后校验不一致，已放弃覆盖")
+    os.replace(tmp, p)
+    return k
+
+
+def write_env(pay, data_dir):
+    """把全量数据段封成信封段（搬运版才有）。
+
+    A 段用本机 KEK（同机自动解），B 段用恢复码（换机器/换账户时解）。
+    信封里只记恢复码的指纹 codeFp，不记码本身。
+    """
+    from core import envelope, recover
+    text = json.dumps(pay, ensure_ascii=False)
+    code, cfp = "", ""
+    try:
+        code, cfp = recover.ensure_code(data_dir)
+    except Exception:
+        # 恢复码存不下不拦导出：这时只剩 A 段，同机照样能解
+        code, cfp = "", ""
+    env, _k = envelope.make_env(text, local_kek=load_or_create_kek(data_dir),
+                                recover_code=code or None)
+    env["codeFp"] = cfp
+    return env
+
+
+def read_env(text):
+    return _json_block(text, ENV_ID)
+
+
+def open_env(env, data_dir, code=""):
+    """解信封段，返回全量 payload。解不开抛 RuntimeError，消息直接给人看。
+
+    顺序：先本机 A 段（有就用，快且不用输码），再恢复码 B 段（给了码才走）。
+    """
+    from core import envelope
+    kek = load_kek(data_dir) if data_dir else None
+    if kek:
+        try:
+            k = envelope.env_k_with_local(env, kek)
+            return json.loads(envelope.env_decrypt(env, k))
+        except envelope.EnvelopeError as e:
+            if not (code and (env.get("k") or {}).get("b")):
+                if (env.get("k") or {}).get("b"):
+                    raise RuntimeError("本机钥匙开不了：%s。可以改用恢复码打开" % e)
+                raise RuntimeError("本机钥匙开不了：%s" % e)
+    if code:
+        return open_env_with_code(env, code)
+    raise RuntimeError("本机没有这份报告的信封钥匙（换过账户或换过机器），得用恢复码打开")
+
+
+def open_env_with_code(env, code):
+    """只用恢复码解信封段（不给本机钥匙机会，跨端、换机时用）。"""
+    from core import envelope, recover
+    if not recover.norm(code):
+        raise RuntimeError("恢复码是空的")
+    b = (env.get("k") or {}).get("b")
+    if not b:
+        raise RuntimeError("这份报告里没有恢复码信封，只能在本机打开")
+    cfp = str(env.get("codeFp") or "").upper()
+    if cfp and recover.fp_of(code) != cfp:
+        raise RuntimeError("恢复码不对：和这份报告记的指纹对不上（指纹 %s…）" % cfp[:8])
+    try:
+        k = envelope.env_k_with_code(env, code)
+    except envelope.EnvelopeError:
+        raise RuntimeError("恢复码不对：信封解不开")
+    return json.loads(envelope.env_decrypt(env, k))
+
+
+# ---------------- 导入前的体检（2026.12.16 新增，18.5 的 C1-4） ----------------
+# 只读不写：告诉人「这是份什么报告、能不能开、导入之后会发生什么」。
+# 口径：能开的不拦人，只把后果说清；开不了的当场拦住，别让人导一半才发现。
+
+def diagnose(text, data_dir="", code=""):
+    """体检一份报告。返回 dict，字段固定：
+
+      kind        report-enc / report-plain / legacy-json / unknown
+      level       safe / warn / risk / block
+      title       一句话结论
+      lines       逐条后果说明（人话，直接展示）
+      need_code   True 表示缺恢复码，问一句再试（此时一个字没写）
+      importable  能不能继续导入
+      mode        move / out
+      sig_state   ok / nosig / bad
+      cats        正文里带着的类
+    """
+    r = {"kind": "unknown", "level": "block", "title": "", "lines": [],
+         "need_code": False, "importable": False, "mode": "", "sig_state": "nosig",
+         "cats": []}
+    raw = str(text or "")
+    pay = read_payload(raw)
+    env = read_env(raw)
+    sig = read_sig(raw)
+
+    if not pay and not env:
+        low = raw.lower()
+        if "<html" in low or "<!doctype" in low:
+            r["title"] = "这是一份只有展示、没有数据段的旧报告"
+            r["lines"].append("HTML 里没有 #nv-report-data，读不回来任何数据。")
+        else:
+            r["title"] = "认不出这个文件"
+            r["lines"].append("既不是冉星报告，也不是旧版备份。")
+        return r
+
+    # 旧版 JSON 备份 / 档案：明文、无签名
+    if pay and pay.get("schema") != RPT_SCHEMA and (
+            pay.get("todos") is not None or pay.get("checkins") is not None
+            or pay.get("mood") is not None):
+        r.update({"kind": "legacy-json", "level": "risk", "importable": True, "mode": "move",
+                  "title": "旧版 JSON 备份（明文、无签名）"})
+        r["lines"].append("早期备份格式，整份覆盖当前数据，不是按类合并。")
+        r["lines"].append("没有签名也没有信封：谁拿到都能读，也看不出有没有被改过。")
+        r["lines"].append("导入前会自动留一份快照，导错了可回滚。")
+        return r
+
+    if pay and pay.get("schema") == "novarise.archive":
+        r.update({"kind": "legacy-json", "level": "warn", "importable": True, "mode": "move",
+                  "title": "旧版游戏档案（明文、无签名）"})
+        r["lines"].append("只会并进游戏档案，不动生活数据。")
+        r["lines"].append("没有签名：内容有没有被改过看不出来。")
+        return r
+
+    if pay and pay.get("schema") != RPT_SCHEMA:
+        r["title"] = "不是冉星报告（schema=%s）" % pay.get("schema")
+        r["lines"].append("数据段自述格式对不上，不敢往库里写。")
+        return r
+
+    # 永不信任的机器：连信封都不用解，门都不开（2026.12.16 增，C2-1）
+    from core import trust as _t0
+    _fp0 = str((sig or {}).get("fp") or "").upper() if isinstance(sig, dict) else ""
+    if _fp0 and data_dir:
+        _st0, _rec0 = _t0.state(_fp0, data_dir)
+        if _st0 == _t0.DENIED:
+            r.update({"level": "block", "importable": False, "signer_fp": _fp0,
+                      "signer": str((sig or {}).get("signer") or ""), "trust": _st0,
+                      "title": "这台签名机被你标过「永不信任」"})
+            r["lines"].append("来源：%s" % _t0.label(_rec0))
+            r["lines"].append("名单里写着永不信任，签名再对也不收。要改主意就去设置页删掉这一条。")
+            return r
+
+    # 有信封：先把全量解出来。签名盖的是全量那份，拿投影去验必然对不上。
+    if env:
+        r["kind"] = "report-enc"
+        ver = env.get("v")
+        alg = str(env.get("alg") or "")
+        if ver not in (1, None) or alg not in ("A256GCM+A256KW", ""):
+            r["title"] = "信封版本不认识（v=%s / %s）" % (ver, alg or "无算法")
+            r["lines"].append("用更新版本的冉星打开，或让对方重导一份。")
+            return r
+        try:
+            pay2 = open_env(env, data_dir, code=code) if code else open_env(env, data_dir)
+        except RuntimeError as e:
+            if (env.get("k") or {}).get("b"):
+                r.update({"need_code": True, "level": "warn",
+                          "title": "加密搬运版，要一句恢复码"})
+                r["lines"].append("正文里只有视图概览：便签原文与心情备注都在信封里，现在看不到。")
+                r["lines"].append("本机钥匙打不开：%s。" % str(e))
+                r["lines"].append("输对恢复码就能开（设置页「查看恢复码」，或你手抄的那份）。")
+                return r
+            r["title"] = "加密搬运版，但这台机器打不开"
+            r["lines"].append(str(e))
+            r["lines"].append("信封里没有恢复码那段，只能在导出的那台机器上开。")
+            return r
+        pay = pay2
+
+    if not isinstance(pay, dict):
+        r["title"] = "数据段解出来不是对象，读不了"
+        return r
+
+    # 签名：用最终这份数据段验
+    if sig is None:
+        r["sig_state"] = "nosig"
+    elif sig.get("broken"):
+        r["sig_state"] = "bad"
+        r["_sig_note"] = "签名段读不出来，文件八成被改过"
+    else:
+        st, note = verify_report(pay, sig, env=env)
+        r["sig_state"] = st if st in ("ok", "bad") else "nosig"
+        r["_sig_note"] = note
+
+    if r["sig_state"] == "bad":
+        r.update({"level": "block", "importable": False, "title": "签名对不上，导入被拒"})
+        r["lines"].append(str(r.get("_sig_note") or "数据段和签名不一致。"))
+        r["lines"].append("改过的数据一旦写进库里就收不回来，所以这里直接停。")
+        return r
+
+    # 信任列表（2026.12.16 增，C2-1）：签名机是不是自己人。三态：已知 / 陌生 / 永不信任
+    from core import trust as _trust
+    fp = str(sig.get("fp") or "").upper() if isinstance(sig, dict) else ""
+    r["signer_fp"] = fp
+    r["signer"] = str((sig or {}).get("signer") or "") if isinstance(sig, dict) else ""
+    r["trust"] = ""
+    if fp and r["sig_state"] == "ok" and data_dir:
+        tst, rec = _trust.state(fp, data_dir)
+        r["trust"] = tst
+        if tst == _trust.DENIED:
+            r.update({"level": "block", "importable": False,
+                      "title": "这台签名机被你标过「永不信任」"})
+            r["lines"].append("来源：%s" % _trust.label(rec))
+            r["lines"].append("名单里写着永不信任，签名再对也不收。要改主意就去设置页删掉这一条。")
+            return r
+        if tst == _trust.KNOWN:
+            r["lines"].append("来源：%s（本机信任列表里认过）" % _trust.label(rec))
+        else:
+            r["lines"].append("来源：陌生设备（%s…），不在本机信任列表里" % fp[:8])
+            r["lines"].append("陌生不等于坏，只说明这台机器你还没认过；认过之后就只报名字。")
+
+    if env:
+        r["importable"] = True
+        r["level"] = "safe" if r["sig_state"] == "ok" else "warn"
+        r["title"] = ("加密搬运版（签名通过）" if r["sig_state"] == "ok"
+                      else "加密搬运版（没有签名）")
+        r["lines"].append("已解开：便签原文与心情备注会一起写回。")
+        if r["sig_state"] != "ok":
+            r["lines"].append("信封能开，但没有签名段：内容有没有被改过无从判断。")
+    else:
+        r["kind"] = "report-plain"
+        r["importable"] = True
+        if r["sig_state"] == "ok":
+            r.update({"level": "warn", "title": "明文搬运版（签名通过）"})
+            r["lines"].append("这份没有信封：便签原文、心情备注、凭据在正文里都是明文，"
+                              "谁拿到文件都能直接看。")
+            r["lines"].append("签名只证明「签完之后没被改」，盖不住内容本身是明文。")
+        else:
+            r.update({"level": "risk", "title": "明文搬运版（无签名）"})
+            r["lines"].append("既没有信封也没有签名：内容明文，被改过也看不出来。")
+            r["lines"].append("只建议导入自己导出的文件；别人发来的先问清来源。")
+
+    mode = pay.get("mode") or "move"
+    r["mode"] = mode
+    cats = [c for c in (pay.get("cats") or []) if isinstance(c, str)]
+    r["cats"] = cats
+    labels = {c[0]: c[1] for c in CATS}
+    if mode == "out":
+        r["lines"].append("这是外发版：只带 %d 类（%s）。省略的类导入后保持原样，不能当完整恢复用。"
+                          % (len(cats), "、".join(labels.get(c, c) for c in cats) or "无"))
+        r["lines"].append("外发版本来就不带凭据与部分设置，导进来也不会补上。")
+    else:
+        arc = pay.get("archive") if isinstance(pay.get("archive"), dict) else None
+        panels = (arc or {}).get("panels")
+        n_panel = len(panels) if isinstance(panels, dict) else 0
+        r["lines"].append("搬运版按类合并：文件里带了的类覆盖本机，没带的保持不动。")
+        if n_panel:
+            r["lines"].append("游戏档案带 %d 个板块，会并进本机（同名板块以这份为准）。" % n_panel)
+
+    # 换过恢复码：旧报告会开不了，提前说一声
+    if env and code and str(env.get("codeFp") or ""):
+        from core import recover
+        if recover.fp_of(code) != str(env.get("codeFp")).upper():
+            r["lines"].append("注意：现在这串码和报告记的指纹不一样（报告记的是 %s…），"
+                              "旧报告得用当时那份码。" % str(env.get("codeFp"))[:8])
+
+    if not r["title"]:
+        r["title"] = "冉星报告"
+    r["importable"] = True
+    return r
+
+
 # ---------------- 网页版 report.js（打包时同步，运行时不依赖网页版目录） ----------------
 
 _WEB_JS_CACHE = None
@@ -198,14 +525,21 @@ def has_web_js() -> bool:
 
 
 def build_html(data, nickname="", mode="move", purpose="backup", cats=None,
-               app_version=None, exported_at=None) -> str:
-    """导出用的自包含 HTML：数据段 + 网页 report.js + 渲染引导。"""
+               app_version=None, exported_at=None, sign_block=None,
+               pay=None, view_payload=None, env_block=None) -> str:
+    """导出用的自包含 HTML：数据段 + 网页 report.js + 渲染引导。
+
+    view_payload：正文段用哪份数据渲染（搬运版传投影，便签/心情原文已清空）
+    env_block：信封段（搬运版才有），全量数据在它里面
+    """
     d = data or {}
     name = nickname or d.get("nickname") or "未设置"
-    pay = payload(d, nickname=name, mode=mode, purpose=purpose, cats=cats,
-                  app_version=app_version, exported_at=exported_at)
+    if pay is None:
+        pay = payload(d, nickname=name, mode=mode, purpose=purpose, cats=cats,
+                      app_version=app_version, exported_at=exported_at)
+    view = view_payload if view_payload is not None else pay
     # < 一律转义，避免数据里出现 </script> 把文档截断（与网页端一致）
-    blob = json.dumps(pay, ensure_ascii=False).replace("<", "\\u003c")
+    blob = json.dumps(view, ensure_ascii=False).replace("<", "\\u003c")
     js = web_js()
     if not js:
         raise RuntimeError("找不到网页版 report.js（core/report_web.js），先重新打包")
@@ -222,15 +556,27 @@ def build_html(data, nickname="", mode="move", purpose="backup", cats=None,
         "})();" % DATA_ID
     )
 
+    sig_html = ""
+    if sign_block:
+        sig_html = ('<script type="application/json" id="%s">%s</script>'
+                    % (SIGN_ID, json.dumps(sign_block, ensure_ascii=False).replace("<", "\\u003c")))
+
+    env_html = ""
+    if env_block:
+        env_html = ('<script type="application/json" id="%s">%s</script>'
+                    % (ENV_ID, json.dumps(env_block, ensure_ascii=False).replace("<", "\\u003c")))
+
     return (
         '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
         '<title>冉星报告 · %s · %s</title></head><body>'
         '<script type="application/json" id="%s">%s</script>'
+        '%s'
+        '%s'
         '<script>%s</script>'
         '<script>%s</script>'
         '</body></html>'
-    ) % (esc(name), esc(_date_of(pay)), DATA_ID, blob, js, boot)
+    ) % (esc(name), esc(_date_of(pay)), DATA_ID, blob, sig_html, env_html, js, boot)
 
 
 def _date_of(pay: dict) -> str:
@@ -244,10 +590,29 @@ def file_name(mode="move", day="") -> str:
 
 def read_payload(text: str):
     """从导出的 HTML 里取数据段。取不到返回 None（旧版报告没有数据段）。"""
-    key = 'id="%s"' % DATA_ID
+    return _json_block(text, DATA_ID)
+
+
+def read_sig(text: str):
+    """取签名段。没有返回 None；有但读坏了返回 {"broken": True}。"""
+    obj = _json_block(text, SIGN_ID)
+    if obj is None:
+        # 区分「没有这一段」和「有但空/坏」
+        key = 'id="%s"' % SIGN_ID
+        if key in text or ("id='%s'" % SIGN_ID) in text:
+            return {"broken": True}
+        return None
+    return obj
+
+
+def _json_block(text: str, block_id: str):
+    key = 'id="%s"' % block_id
     i = text.find(key)
     if i < 0:
-        return None
+        key2 = "id='%s'" % block_id
+        i = text.find(key2)
+        if i < 0:
+            return None
     j = text.find(">", i)
     k = text.find("</script>", j)
     if j < 0 or k < 0:
@@ -260,10 +625,135 @@ def read_payload(text: str):
     return obj if isinstance(obj, dict) else None
 
 
-def write(path, data, nickname="", mode="move", purpose="backup", cats=None) -> tuple:
+def sign_for(data, nickname="", mode="move", purpose="backup", cats=None,
+             app_version=None, exported_at=None, data_dir="", pay=None, env=None) -> tuple:
+    """签这份报告。返回 (签名段 or None, 没签成的原因 or None)。
+
+    签的对象必须和网页端一模一样，2026.12.16 起签的是「数据段 + 信封」：
+      {"pay": <整份 pay>, "env": <信封段>}
+    这样换掉/移走信封就会验不过（C2-3 的验收），而只签数据段时信封是可以被替身的。
+    """
+    if not data_dir:
+        return None, "没有数据目录，密钥没处放"
+    from core import canonical, sign  # 放函数里，避免模块级循环引用
+    if pay is None:
+        pay = payload(data or {}, nickname=nickname, mode=mode, purpose=purpose, cats=cats,
+                      app_version=app_version, exported_at=exported_at)
+    target = {"pay": pay, "env": env} if env else pay
     try:
+        sg = sign.sign_text(canonical.canonical(target), data_dir)
+        sg["dataFp"] = canonical.fingerprint(pay)
+        sg["scope"] = "pay+env" if env else "pay"
+        sg["appVersion"] = str(pay.get("appVersion") or "")
+        return sg, None
+    except Exception as e:
+        return None, str(e)
+
+
+def verify_report(pay, sig, env=None) -> tuple:
+    """验报告。返回 (state, 人话)：state ∈ ok / nosig / bad。
+
+    信封在签名范围内（scope = pay+env）时，信封段没了或被换过都会验不过——
+    这正是 C2-3 要的那一条。旧报告 scope 为空，仍按「只签数据段」的老口径验。
+    """
+    if not sig:
+        return "nosig", "来源未验证：这份没有签名段（旧版报告，或导出时没签成）"
+    if sig.get("broken"):
+        return "bad", "签名段读不出来，文件八成被改过"
+    from core import canonical, sign
+    scope = str(sig.get("scope") or "")
+    if "env" in scope:
+        if env is None:
+            return "bad", "信封段不见了，但签名写的是「数据段 + 信封」——这份被拆过，不能认"
+        target = {"pay": pay, "env": env}
+    else:
+        target = pay
+    try:
+        text = canonical.canonical(target)
+    except Exception as e:
+        return "bad", "数据段结构异常，连规范化都做不了：%s" % e
+    try:
+        ok = sign.verify_text(text, sig.get("sig"), sig.get("pub"))
+    except Exception as e:
+        return "bad", "验签出错：%s" % e
+    if ok:
+        when = str(sig.get("signedAt") or "")[:16].replace("T", " ")
+        note = "签名校验通过 · 签名机 %s%s" % (str(sig.get("fp") or "")[:8],
+                                          (" · " + when) if when else "")
+        if "env" in scope:
+            note += " · 信封在签名范围内"
+        if sig.get("ephemeral"):
+            note += "。签名方用的是临时密钥（每次开会换一把），能证明内容没被改，认不了是谁签的"
+        return "ok", note
+    return "bad", "签名校验不通过：数据段和签名对不上 —— 内容被改过，或者签名机不认识"
+
+
+def check_env_scoped(html: str, data_dir: str = "") -> tuple:
+    """导出自检的一条：信封段存在时，签名范围必须含它。返回 (ok, 人话)。
+
+    签的是「全量数据段 + 信封」，所以验的时候要先把信封解开（导出端本机有钥匙，解得开）。
+    解不开就不算过——一份自己都开不了的报告，等于没签。
+    """
+    sig = read_sig(html)
+    env = read_env(html)
+    scoped = "env" in str((sig or {}).get("scope") or "")
+    if env is None:
+        # 签名说含信封、文件里却没有 → 信封被拆掉了，这条也算不过
+        if scoped:
+            return False, "签名写的是「数据段 + 信封」，但文件里没有信封段——信封被移走了"
+        return True, "没有信封段，这项不适用"
+    if not sig or sig.get("broken"):
+        return False, "有信封但没有签名段，信封不在签名范围内"
+    if "env" not in str(sig.get("scope") or ""):
+        return False, "签名只盖了数据段，信封可被替换"
+    try:
+        pay = open_env(env, data_dir) if data_dir else read_payload(html)
+    except Exception as e:
+        return False, "信封解不开，没法联验：%s" % e
+    try:
+        st, note = verify_report(pay, sig, env=env)
+    except Exception as e:
+        return False, "联验出错：%s" % e
+    if st != "ok":
+        return False, note
+    return True, note
+
+
+def write(path, data, nickname="", mode="move", purpose="backup", cats=None,
+          data_dir="") -> tuple:
+    name = nickname or (data or {}).get("nickname") or "未设置"
+    # 整份数据段只算一次：签名和正文用的是同一份，导出时间不会跨分钟对不上
+    pay = payload(data or {}, nickname=name, mode=mode, purpose=purpose, cats=cats)
+    # 2026.12.16 改（C2-3）：先信封、后签名。签的对象是「数据段 + 信封」，
+    # 所以信封得先站好位置，不能像原来那样签完再补——那样签不到它。
+    env = None
+    view = None
+    env_note = ""
+    if mode != "out":
+        # 搬运版：全量进信封，正文只放投影（便签原文与心情备注已清空）
+        if not data_dir:
+            env_note = "；没有数据目录，正文只能写明文"
+        else:
+            try:
+                env = write_env(pay, data_dir)
+                view = preview_payload(pay)
+            except Exception as e:
+                return False, "导出失败：信封封不起来（%s）" % e
+    sig, err = sign_for(data, nickname=name, mode=mode, purpose=purpose, cats=cats,
+                        data_dir=data_dir, pay=pay, env=env)
+    try:
+        html = build_html(data, nickname=name, mode=mode, purpose=purpose, cats=cats,
+                          sign_block=sig, pay=pay, view_payload=view, env_block=env)
+        # 2026.12.16 增（C2-3 导出前自检）：信封必须在签名范围内。
+        # 这一条不过就不落盘——一份信封能被替身的报告，签了等于没签。
+        ok_env, why_env = check_env_scoped(html, data_dir)
+        if not ok_env:
+            return False, "导出失败：自检没过（信封不在签名范围内：%s）" % why_env
         with open(path, "w", encoding="utf-8", newline="\n") as f:
-            f.write(build_html(data, nickname, mode=mode, purpose=purpose, cats=cats))
-        return True, "已导出报告到 " + path
+            f.write(html)
+        note = ("；已签名 " + str(sig.get("fp") or "")[:8]) if sig else ("；未签名（%s）" % err)
+        if env:
+            note += "；正文已剔除便签原文与心情备注，全量在信封里（同机自动解）；信封在签名范围内"
+        return True, "已导出报告到 " + path + note + env_note
     except Exception as e:
         return False, "导出失败：" + str(e)

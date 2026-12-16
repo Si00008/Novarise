@@ -22,11 +22,15 @@
   var RPT_SCHEMA = 'novarise.report';
   var RPT_VERSION = '1.1';
   var DATA_ID = 'nv-report-data';
+  // 【2026.12.16 新增】签名段：签的是数据段的规范化串，不是页面上的字（改版面不影响验签）
+  var SIGN_ID = 'nv-report-sign';
+  // 【2026.12.16 新增】信封段：搬运版全量数据在里面，正文段只是投影（便签原文/心情备注已清空）
+  var ENV_ID = 'nv-report-env';
   var LIFE_KEY = 'Novarise_data';
   var ARC_KEY = 'novarise_archive_v1';
   var WD_CN = ['一', '二', '三', '四', '五', '六', '日'];
   var WEEKS = 6;                       // 心情热力 / 打卡链条统一看最近 6 周（42 天，够覆盖一个月又不会拉长）
-  var APP_V = '2.8.9';
+  var APP_V = '2.8.13';
 
   /* 可勾选的类。默认全开 = 与搬运版同内容，只是路径不同。 */
   var CATS = [
@@ -1032,7 +1036,133 @@
     }).join('') + '</div>';
   }
 
-  function buildHTML(rep) {
+  /* ---------------- 签名段（2026.12.16 第一步：规范化 + 签名 + 结构自检） ----------------
+     只做三件事，做成什么样就停在哪：
+       1. 数据段按 JCS 规范化，签这个串（NvCanonical + NvSign，见两个 core 文件）；
+       2. 签名单独成一段，页面渲染区怎么改都不影响验签；
+       3. 导出前自检：数据段恰好一个、能原样读回来、规范化串一致、签名自己验得过。
+     不做：口令加密、信封、恢复码（用户说过分两步走，这些放第二步）。 */
+
+  function signJSON(sig) {
+    return JSON.stringify(sig).replace(/</g, '\\u003c');
+  }
+
+  function countOcc(hay, needle) { return String(hay).split(needle).length - 1; }
+
+  function canonOf(payload) {
+    if (!global.NvCanonical) throw new Error('这一端没有规范化层（core/canonical.js 没加载）');
+    return global.NvCanonical.canonicalize(payload);
+  }
+
+  // 结构自检：不看签名，先看数据段本身像不像一份冉星报告
+  function selfCheckPayload(payload) {
+    var bad = [];
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return ['数据段不是对象'];
+    if (payload.schema !== RPT_SCHEMA) bad.push('schema 是 ' + String(payload.schema) + '，不是 ' + RPT_SCHEMA);
+    var d = payload.data;
+    if (d !== undefined && d !== null && (typeof d !== 'object' || Array.isArray(d))) bad.push('data 不是对象');
+    d = d || {};
+    ['todos', 'checkins'].forEach(function (k) {
+      if (d[k] === undefined) return;
+      if (!Array.isArray(d[k])) { bad.push(k + ' 不是数组'); return; }
+      d[k].forEach(function (it, i) {
+        if (!it || typeof it !== 'object' || Array.isArray(it)) { bad.push(k + '[' + i + '] 不是对象'); return; }
+        if (it.date !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(String(it.date))) bad.push(k + '[' + i + '].date 不是 YYYY-MM-DD');
+      });
+    });
+    if (d.notes !== undefined && (typeof d.notes !== 'object' || Array.isArray(d.notes))) bad.push('notes 不是按日期存的键值对');
+    return bad;
+  }
+
+  // 导出前自检：读回来的数据段必须与写进去的一字不差，签名必须自己验得过
+  function checkBuilt(html, rep, sig, env) {
+    var bad = [];
+    if (countOcc(html, 'id="' + DATA_ID + '"') !== 1) bad.push('数据段不是恰好一个');
+    if (sig && countOcc(html, 'id="' + SIGN_ID + '"') !== 1) bad.push('签名段不是恰好一个');
+    if (!sig && countOcc(html, 'id="' + SIGN_ID + '"') !== 0) bad.push('没签却写了签名段');
+    if (env && countOcc(html, 'id="' + ENV_ID + '"') !== 1) bad.push('信封段不是恰好一个');
+    if (!env && countOcc(html, 'id="' + ENV_ID + '"') !== 0) bad.push('没信封却写了信封段');
+    if (env && !((env.k || {}).b)) bad.push('信封里没有恢复码那段，换机就打不开了');
+
+    var m = html.match(new RegExp('<script[^>]*id=["\']' + DATA_ID + '["\'][^>]*>([\\s\\S]*?)<\\/script>', 'i'));
+    if (!m) { bad.push('数据段没找到'); return Promise.resolve(bad); }
+    var back = null;
+    try { back = JSON.parse(m[1]); } catch (e) { bad.push('数据段读不回来：' + e.message); return Promise.resolve(bad); }
+
+    if (env && !sig) bad.push('有信封却没有签名，信封不在签名范围内');
+    if (env && sig && String(sig.scope || '').indexOf('env') < 0) bad.push('信封不在签名范围内（签名只盖了数据段）');
+
+    var fullCanon, canonWrote, canonBack;
+    try {
+      // 签的是全量；写进正文的是投影（有信封时才投影），所以回读比的是投影
+      fullCanon = canonOf(signTarget(payloadOf(rep), env));
+      canonWrote = env ? canonOf(previewPayload(payloadOf(rep))) : fullCanon;
+      canonBack = canonOf(back);
+    } catch (e) { bad.push('规范化失败：' + e.message); return Promise.resolve(bad); }
+    if (canonWrote !== canonBack) bad.push('写进去的数据段读回来对不上（规范化串不一致）');
+
+    var sc = selfCheckPayload(back);
+    if (sc.length) bad.push('结构 ' + sc.length + ' 处异常：' + sc.slice(0, 3).join('；'));
+
+    if (!sig) return Promise.resolve(bad);
+    if (!global.NvSign) { bad.push('没有签名层，验不了自己写的签名'); return Promise.resolve(bad); }
+    return global.NvSign.verifyText(fullCanon, sig.sig, sig.pub).then(function (ok) {
+      if (!ok) bad.push('自己写的签名自己验不过');
+      return bad;
+    }, function (e) {
+      bad.push('验签抛错：' + e.message);
+      return bad;
+    });
+  }
+
+  /* 报告里的签名状态：ok / nosig / bad，外加一句给人看的话
+   * 2026.12.16 改（C2-3）：签名可能盖的是「数据段 + 信封」，所以要把信封段传进来；
+   * 签名说含信封而没有信封，就等于被人拆过，直接判 bad。 */
+  function sigState(parsed, env) {
+    if (!parsed.sig) {
+      return Promise.resolve({
+        state: 'nosig',
+        text: '来源未验证：这份没有签名段（旧版导出，或导出时本机拿不到能长期存的密钥）'
+      });
+    }
+    if (parsed.sig.broken) return Promise.resolve({ state: 'bad', text: '签名段读不出来，文件八成被改过' });
+    if (!global.NvSign || !parsed.payload) {
+      return Promise.resolve({ state: 'nosig', text: '这一端没法验签，来源未验证' });
+    }
+    var scoped = String(parsed.sig.scope || '').indexOf('env') >= 0;
+    if (scoped && !env) {
+      return Promise.resolve({
+        state: 'bad',
+        text: '信封段不见了，但这台的签名写的是「数据段 + 信封」——这份被拆过，不能认'
+      });
+    }
+    var canon;
+    try { canon = canonOf(signTarget(parsed.payload, scoped ? env : null)); }
+    catch (e) { return Promise.resolve({ state: 'bad', text: '数据段结构异常，连规范化都做不了：' + e.message }); }
+    return global.NvSign.verifyText(canon, parsed.sig.sig, parsed.sig.pub).then(function (ok) {
+      if (ok) {
+        var when = String(parsed.sig.signedAt || '').slice(0, 16).replace('T', ' ');
+        return {
+          state: 'ok',
+          text: '签名校验通过 · 签名机 ' + String(parsed.sig.fp || '').slice(0, 8) +
+            (when ? ' · ' + when : '') + ' · ' + String(parsed.sig.alg || '') +
+            (parsed.sig.ephemeral
+              ? '\n（签名机用的是临时密钥：这台机器每次都换一把，内容没被改能证明，"是谁签的"靠它认不了）'
+              : '')
+        };
+      }
+      return {
+        state: 'bad',
+        text: '签名校验不通过：数据段和签名对不上 —— 内容被改过，或者签名机不是这台机器认得的'
+      };
+    }, function (e) {
+      return { state: 'bad', text: '验签抛错：' + e.message };
+    });
+  }
+
+  function buildHTML(rep, sig, env) {
+    // 有信封（搬运版）：正文只放投影，全量在 env 里。便签原文与心情备注不进明文。
+    if (env) rep = previewRep(rep);
     var name = (rep.life && rep.life.nickname) || '未设置';
     // 客户端名：桌面端导出时 source='desktop'，同一套版式只换这个名字（其它逐字一致）
     var brand = rep.meta && rep.meta.source === 'desktop' ? '冉星桌面' : '冉星网页';
@@ -1074,6 +1204,10 @@
     h += '<div class="chips"><span class="chip hl">' + esc(modeText) + '</span>' +
       '<span class="chip">' + brand + ' v' + esc(rep.meta.appVersion) + '</span>' +
       '<span class="chip">数据 v' + esc(rep.meta.dataVersion || '—') + '</span>' +
+      (sig
+        ? '<span class="chip">签名 <code>' + esc(String(sig.fp || '').slice(0, 8)) + '</code>' +
+          (sig.ephemeral ? ' · 临时' : '') + '</span>'
+        : '<span class="chip">未签名</span>') +
       (rep.mode === 'out' && rep.omitted.length ? '<span class="chip">省略 ' + rep.omitted.length + ' 类</span>' : '') +
       '</div>';
 
@@ -1106,6 +1240,14 @@
 
     h += overlayHTML(rep);
     h += '<script type="application/json" id="' + DATA_ID + '">' + json + '</script>';
+    if (env) {
+      h += '<script type="application/json" id="' + ENV_ID + '">' +
+        JSON.stringify(env).replace(/</g, '\\u003c') + '</script>';
+    }
+    if (sig) {
+      h += '<script type="application/json" id="' + SIGN_ID + '">' +
+        signJSON(sig) + '</script>';
+    }
     var hscript = (global.NvArchive && typeof global.NvArchive.HELP_SCRIPT === 'string')
       ? global.NvArchive.HELP_SCRIPT : HELP_SCRIPT;
     h += '<script>' + hscript + '</script>';
@@ -1118,7 +1260,17 @@
 
   function parse(text) {
     var raw = String(text || '');
+    // 有信封段 = 加密搬运版：正文只是投影，绝不能当全量导进来（会把便签原文、心情备注清空）
+    if (new RegExp('id=["\']' + ENV_ID + '["\']').test(raw)) {
+      throw new Error('这份是加密搬运版：正文已剔除便签原文与心情备注，全量在信封里。网页端还没接入信封解密，请用桌面端导入（下一版网页再开放）');
+    }
     var payload = null;
+    // 签名段先单独抓出来：数据段坏没坏不影响先看签名在不在
+    var sig = null;
+    var sm = raw.match(new RegExp('<script[^>]*id=["\']' + SIGN_ID + '["\'][^>]*>([\\s\\S]*?)<\\/script>', 'i'));
+    if (sm) {
+      try { sig = JSON.parse(sm[1]); } catch (e) { sig = { broken: true }; }
+    }
     var m = raw.match(new RegExp('<script[^>]*id=["\']' + DATA_ID + '["\'][^>]*>([\\s\\S]*?)<\\/script>', 'i'));
     if (m) {
       try { payload = JSON.parse(m[1]); }
@@ -1135,23 +1287,368 @@
     }
     // 旧版 novarise-backup-*.json：整份就是生活数据
     if (!payload.schema && (payload.todos || payload.checkins || payload.mood)) {
-      return { kind: 'legacy-life', data: payload, archive: null, meta: { mode: 'move', cats: [], omitted: [] } };
+      return { kind: 'legacy-life', data: payload, archive: null, sig: null, payload: payload, meta: { mode: 'move', cats: [], omitted: [] } };
     }
     // 旧版 冉星档案-*.json
     if (payload.schema === 'novarise.archive') {
-      return { kind: 'legacy-archive', data: null, archive: payload, meta: { mode: 'move', cats: ['games'], omitted: [] } };
+      return { kind: 'legacy-archive', data: null, archive: payload, sig: null, payload: payload, meta: { mode: 'move', cats: ['games'], omitted: [] } };
     }
     if (payload.schema !== RPT_SCHEMA) throw new Error('认不出这个文件：schema 不是 ' + RPT_SCHEMA);
     return {
       kind: 'report',
       data: payload.data || null,
       archive: payload.archive || null,
+      sig: sig,
+      payload: payload,          // 验签要的是整份数据段的规范化串，不是拆出来的 data
       meta: {
         mode: payload.mode || 'move',
         cats: payload.cats || [],
         omitted: payload.omitted || [],
         appVersion: payload.appVersion || '',
         exportedAt: payload.exportedAt || ''
+      }
+    };
+  }
+
+  /* ---------------- 信封（2026.12.16 新增，C1-3 恢复码） ----------------
+     搬运版把全量数据封在 #nv-report-env：正文只是投影，便签原文与心情备注在信封里。
+     A 段是本机钥匙（桌面端才有），B 段是恢复码。网页端没有本机钥匙，只能靠码。
+     与桌面端同一套参数：AES-GCM(A256) + AES-KW + HKDF-SHA256(info=novarise-envelope-v1)。 */
+
+  function readEnvBlock(text) {
+    var m = String(text || '').match(new RegExp('<script[^>]*id=["\']' + ENV_ID + '["\'][^>]*>([\\s\\S]*?)<\\/script>', 'i'));
+    if (!m) return null;
+    try { return JSON.parse(m[1]); }
+    catch (e) { throw new Error('信封段读不出来，文件可能被改过'); }
+  }
+
+  function b64ToBytes(s) {
+    var t = String(s || '').replace(/-/g, '+').replace(/_/g, '/');
+    while (t.length % 4) t += '=';
+    if (typeof Buffer !== 'undefined') return new Uint8Array(Buffer.from(t, 'base64'));
+    var bin = global.atob ? global.atob(t) : '';
+    var out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  function normCode(code) {
+    return String(code || '').replace(/[^0-9A-Za-z]/g, '').toUpperCase();
+  }
+
+  /* ---------------- 网页端自己的恢复码（C1-3：各端自管） ----------------
+     桌面端把码存 recover.json（DPAPI 加密）；网页端存 localStorage，只在这个浏览器里有效。
+     码本身要留着：每导出一次就要拿它封信封 B 段。界面上只显示指纹。 */
+
+  var CODE_KEY = 'Novarise_recover_code';
+  var CODEFP_KEY = 'Novarise_recover_fp';
+  var CODE_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+
+  function localGet(k) {
+    try { return String(global.localStorage.getItem(k) || ''); } catch (e) { return ''; }
+  }
+
+  function localSet(k, v) {
+    try { global.localStorage.setItem(k, String(v)); } catch (e) {}
+  }
+
+  /* ---------- 本机信任列表（2026.12.16 增，C2-1 / C2-2 网页端） ----------
+   * 与桌面 trustlist.json 一一对应的三态：known 认过 / stranger 陌生 / denied 永不信任。
+   * 只存公钥指纹、名字、时间，没有任何私钥材料，所以明文放 localStorage；
+   * 被改也无所谓——签名照样要过 ECDSA，验签仍是那道门。上限 16 台，按最近使用淘汰。 */
+  var TRUST_KEY = 'Novarise_trust';
+  var TRUST_MAX = 16;
+
+  function trustNow() {
+    var d = new Date();
+    function p(n) { return (n < 10 ? '0' : '') + n; }
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' +
+      p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+  }
+
+  function trustLoad() {
+    var raw = localGet(TRUST_KEY);
+    var obj = null;
+    try { obj = raw ? JSON.parse(raw) : null; } catch (e) { obj = null; }
+    if (!obj || typeof obj !== 'object' || typeof obj.devices !== 'object' || !obj.devices) {
+      obj = { v: 1, devices: {} };
+    }
+    return obj;
+  }
+
+  function trustSave(obj) {
+    // 超上限就淘汰最久没用的；本机自己那条不淘汰
+    var keys = Object.keys(obj.devices);
+    if (keys.length > TRUST_MAX) {
+      var others = keys.filter(function (k) { return !obj.devices[k].self; });
+      others.sort(function (a, b) {
+        return String(obj.devices[a].used || '').localeCompare(String(obj.devices[b].used || ''));
+      });
+      others.slice(0, Math.max(0, keys.length - TRUST_MAX)).forEach(function (k) {
+        delete obj.devices[k];
+      });
+    }
+    localSet(TRUST_KEY, JSON.stringify(obj));
+  }
+
+  function trustState(fp) {
+    var key = String(fp || '').toUpperCase();
+    if (!key) return { state: 'stranger', rec: null };
+    var rec = trustLoad().devices[key] || null;
+    if (!rec) return { state: 'stranger', rec: null };
+    if (rec.deny) return { state: 'denied', rec: rec };
+    return { state: 'known', rec: rec };
+  }
+
+  function trustTouch(fp, name, isSelf) {
+    var key = String(fp || '').toUpperCase();
+    if (!key) return;
+    var obj = trustLoad();
+    var rec = obj.devices[key] || {};
+    rec.fp = key;
+    rec.name = String(name || rec.name || '一台设备');
+    rec.used = trustNow();
+    rec.deny = false;
+    if (!rec.added) rec.added = rec.used;
+    if (isSelf) rec.self = true;
+    obj.devices[key] = rec;
+    trustSave(obj);
+  }
+
+  function trustDeny(fp, name) {
+    var key = String(fp || '').toUpperCase();
+    if (!key) return;
+    var obj = trustLoad();
+    var rec = obj.devices[key] || { fp: key, added: trustNow() };
+    rec.name = String(name || rec.name || '一台设备');
+    rec.deny = true;
+    rec.used = trustNow();
+    obj.devices[key] = rec;
+    trustSave(obj);
+  }
+
+  function trustRemove(fp) {
+    var key = String(fp || '').toUpperCase();
+    var obj = trustLoad();
+    if (!obj.devices[key]) return;
+    delete obj.devices[key];
+    trustSave(obj);
+  }
+
+  function trustRename(fp, name) {
+    var key = String(fp || '').toUpperCase();
+    var obj = trustLoad();
+    var rec = obj.devices[key];
+    if (!rec) return;
+    rec.name = String(name || rec.name || '');
+    rec.used = trustNow();
+    trustSave(obj);
+  }
+
+  function trustLabel(rec) {
+    rec = rec || {};
+    var name = String(rec.name || '').trim();
+    var fp = String(rec.fp || '').slice(0, 8);
+    if (name && fp) return name + '（' + fp + '…）';
+    return name || (fp ? fp + '…' : '未知设备');
+  }
+
+  function randIdx(n) {
+    // 拒绝采样：256 不是 n 的整数倍时，把落在外面的那几个数丢掉，免得字符分布偏
+    var limit = Math.floor(256 / n) * n;
+    var c = global.crypto;
+    if (c && c.getRandomValues) {
+      var b = new Uint8Array(1);
+      do { c.getRandomValues(b); } while (b[0] >= limit);
+      return b[0] % n;
+    }
+    return Math.floor(Math.random() * n);
+  }
+
+  function makeRecoverCode() {
+    var s = '';
+    for (var i = 0; i < 20; i++) s += CODE_ABC.charAt(randIdx(CODE_ABC.length));
+    return s;
+  }
+
+  function formatCode(code) {
+    var s = normCode(code), out = [];
+    for (var i = 0; i < s.length; i += 5) out.push(s.slice(i, i + 5));
+    return out.join('-');
+  }
+
+  function webCodeFp() { return localGet(CODEFP_KEY); }
+
+  function setWebCode(code) {
+    var norm = normCode(code);
+    localSet(CODE_KEY, norm);
+    return codeFingerprint(norm).then(function (fp) {
+      localSet(CODEFP_KEY, fp);
+      return norm;
+    });
+  }
+
+  function ensureWebCode() {
+    var c = localGet(CODE_KEY);
+    if (c) return Promise.resolve(c);
+    return setWebCode(makeRecoverCode());
+  }
+
+  function resetWebCode() { return setWebCode(makeRecoverCode()); }
+
+  function bytesToB64(u8) {
+    if (typeof Buffer !== 'undefined') {
+      return Buffer.from(u8).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+    var s = '';
+    for (var i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]);
+    return global.btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
+  // 正文投影：与桌面端 preview_payload 同一口径，字段名一个不动，只清空原文
+  function previewPayload(pay) {
+    var p = JSON.parse(JSON.stringify(pay));
+    var d = p.data;
+    if (d) {
+      if ('notes' in d) d.notes = {};
+      if ('note' in d) d.note = '';
+      if (d.mood) {
+        Object.keys(d.mood).forEach(function (k) {
+          var v = d.mood[k];
+          if (v && v.note) v.note = '';
+        });
+      }
+    }
+    return p;
+  }
+
+  function previewRep(rep) {
+    var p = JSON.parse(JSON.stringify(rep));
+    if (p.life) {
+      if ('notes' in p.life) p.life.notes = {};
+      if ('note' in p.life) p.life.note = '';
+      if (p.life.mood) {
+        Object.keys(p.life.mood).forEach(function (k) {
+          var v = p.life.mood[k];
+          if (v && v.note) v.note = '';
+        });
+      }
+    }
+    return p;
+  }
+
+  /* 用恢复码把全量数据段封成信封段（与桌面端同参数：AES-GCM A256 + AES-KW + HKDF-SHA256）。
+     网页端没有本机钥匙，所以只有 B 段；A 段留空，桌面端打开时照样走「输恢复码」。 */
+  function webMakeEnv(rep, code) {
+    var sub = global.crypto && global.crypto.subtle;
+    if (!sub) return Promise.reject(new Error('这个环境没有 WebCrypto，做不出信封'));
+    var aad = new TextEncoder().encode('novarise.report.enc-v1');
+    var iv = new Uint8Array(12);
+    var salt = new Uint8Array(16);
+    global.crypto.getRandomValues(iv);
+    global.crypto.getRandomValues(salt);
+    var pt = new TextEncoder().encode(JSON.stringify(payloadOf(rep)));
+    var hk = null;
+    return sub.importKey('raw', new TextEncoder().encode(normCode(code)), 'HKDF', false, ['deriveBits'])
+      .then(function (k) { hk = k; return sub.deriveBits({
+        name: 'HKDF', hash: 'SHA-256', salt: salt,
+        info: new TextEncoder().encode('novarise-envelope-v1')
+      }, hk, 256); })
+      .then(function (bits) { return sub.importKey('raw', new Uint8Array(bits), 'AES-KW', false, ['wrapKey']); })
+      .then(function (kek) {
+        return sub.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt']).then(function (dk) {
+          return sub.encrypt({ name: 'AES-GCM', iv: iv, additionalData: aad, tagLength: 128 }, dk, pt)
+            .then(function (cipher) {
+              return sub.wrapKey('raw', dk, kek, { name: 'AES-KW' }).then(function (wrapped) {
+                return { cat: new Uint8Array(cipher), wrapped: new Uint8Array(wrapped) };
+              });
+            });
+        });
+      })
+      .then(function (r) {
+        var cat = r.cat;
+        var ct = cat.slice(0, cat.length - 16);
+        var tag = cat.slice(cat.length - 16);
+        return codeFingerprint(code).then(function (fp) {
+          return {
+            v: 1,
+            alg: 'A256GCM+A256KW',
+            aad: 'novarise.report.enc-v1',
+            iv: bytesToB64(iv),
+            ct: bytesToB64(ct),
+            tag: bytesToB64(tag),
+            k: { a: null, b: { salt: bytesToB64(salt), wrap: bytesToB64(r.wrapped) } },
+            codeFp: fp,
+            madeAt: nowStr()
+          };
+        });
+      });
+  }
+
+  // 指纹口径与桌面端一致：SHA-256(规范化码) 前 8 字节，大写十六进制
+  function codeFingerprint(code) {
+    var sub = global.crypto && global.crypto.subtle;
+    if (!sub) return Promise.resolve('');
+    return sub.digest('SHA-256', new TextEncoder().encode(normCode(code))).then(function (buf) {
+      var b = new Uint8Array(buf).slice(0, 8), h = '';
+      for (var i = 0; i < b.length; i++) h += (b[i] < 16 ? '0' : '') + b[i].toString(16);
+      return h.toUpperCase();
+    });
+  }
+
+  function decryptEnv(env, code) {
+    var sub = global.crypto && global.crypto.subtle;
+    if (!sub) return Promise.reject(new Error('这个浏览器环境没有 WebCrypto，解不开加密搬运版'));
+    var b = (env && env.k) || {};
+    b = b.b;
+    if (!b) return Promise.reject(new Error('这份报告没有恢复码信封，只能在导出的那台电脑上打开'));
+    if (!normCode(code)) return Promise.reject(new Error('恢复码是空的'));
+    var cfp = String(env.codeFp || '').toUpperCase();
+    return codeFingerprint(code).then(function (fp) {
+      if (cfp && fp && fp !== cfp) {
+        throw new Error('恢复码不对：和这份报告记的指纹对不上（指纹 ' + cfp.slice(0, 8) + '…）');
+      }
+      var salt = b64ToBytes(b.salt), wrap = b64ToBytes(b.wrap);
+      var iv = b64ToBytes(env.iv), ct = b64ToBytes(env.ct), tag = b64ToBytes(env.tag);
+      var cat = new Uint8Array(ct.length + tag.length);
+      cat.set(ct, 0); cat.set(tag, ct.length);
+      var aad = new TextEncoder().encode(String(env.aad || 'novarise.report.enc-v1'));
+      return sub.importKey('raw', new TextEncoder().encode(normCode(code)), 'HKDF', false, ['deriveBits'])
+        .then(function (hk) {
+          return sub.deriveBits({
+            name: 'HKDF', hash: 'SHA-256', salt: salt,
+            info: new TextEncoder().encode('novarise-envelope-v1')
+          }, hk, 256);
+        })
+        .then(function (bits) { return sub.importKey('raw', new Uint8Array(bits), 'AES-KW', false, ['unwrapKey']); })
+        .then(function (kek) {
+          return sub.unwrapKey('raw', wrap, kek, { name: 'AES-KW', length: 256 },
+            { name: 'AES-GCM' }, false, ['decrypt']);
+        })
+        .then(function (dk) {
+          return sub.decrypt({ name: 'AES-GCM', iv: iv, additionalData: aad, tagLength: 128 }, dk, cat);
+        })
+        .then(function (pt) { return JSON.parse(new TextDecoder().decode(pt)); });
+    });
+  }
+
+  // 解开的全量数据段，组装成和 parse() 一样的结果，后面的导入流程原样复用
+  function parsedFromPayload(pay, text) {
+    var sig = null;
+    var sm = String(text || '').match(new RegExp('<script[^>]*id=["\']' + SIGN_ID + '["\'][^>]*>([\\s\\S]*?)<\\/script>', 'i'));
+    if (sm) { try { sig = JSON.parse(sm[1]); } catch (e) { sig = { broken: true }; } }
+    return {
+      kind: 'report',
+      data: pay.data || null,
+      archive: pay.archive || null,
+      sig: sig,
+      payload: pay,
+      meta: {
+        mode: pay.mode || 'move',
+        cats: pay.cats || [],
+        omitted: pay.omitted || [],
+        appVersion: pay.appVersion || '',
+        exportedAt: pay.exportedAt || ''
       }
     };
   }
@@ -1177,11 +1674,73 @@
     setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
   }
 
+  /* 签名：只要有 WebCrypto 就签。
+     密钥存进了 IndexedDB 就是长期身份；file:// 下存不了，只能在这次会话里有一把，
+     这种签名照样能证明「签完之后内容没被改」，只是不能拿来认「这是谁签的」，
+     所以 sig.ephemeral=true 如实写进签名段，导入端照实说。 */
+  function signTarget(pay, env) {
+    // 【2026.12.16 增（C2-3）】签的是「数据段 + 信封」：换掉或移走信封就会验不过。
+    // 桌面端 core\report_html.py 的 sign_for 用同一个形状，两端必须一致。
+    return env ? { pay: pay, env: env } : pay;
+  }
+
+  function signRep(rep, env) {
+    if (!global.NvSign || !global.NvCanonical) return Promise.resolve(null);
+    return global.NvSign.identity().then(function (id) {
+      var payload = payloadOf(rep);
+      return global.NvSign.signText(canonOf(signTarget(payload, env))).then(function (s) {
+        return {
+          v: 1,
+          alg: s.alg,
+          canon: s.canon,
+          sig: s.sig,
+          pub: s.pub,
+          fp: s.fp,
+          signedAt: s.signedAt,
+          signer: 'web',
+          ephemeral: !!id.ephemeral,
+          appVersion: rep.meta.appVersion,
+          scope: env ? 'pay+env' : 'pay',
+          dataFp: global.NvCanonical.fingerprint(payload)
+        };
+      });
+    }).catch(function (e) {
+      console.warn('[report] 签名没做成，按未签名导出', e);
+      return null;
+    });
+  }
+
   function exportReport(opts) {
+    // 【2026.12.16 修】先把便签输入框里没落库的字存下来，再收集。
+    // 原来导出只读 localStorage，防抖没存进去的最后一段字不会进报告。
+    try { if (global.NvLife && global.NvLife.flushNote) global.NvLife.flushNote(); } catch (e) {}
     var rep = collect(opts);
-    var html = buildHTML(rep);
-    download(fileName(rep), html);
-    return { rep: rep, html: html };
+    // 【2026.12.16 增（C1-3）】搬运版顺手封一封：全量进信封，正文只留投影。
+    // 网页端没有本机钥匙，所以只封 B 段（恢复码）；做不出信封时按明文导出，不拦人。
+    var envP = Promise.resolve(null);
+    if (rep.mode !== 'out') {
+      envP = ensureWebCode()
+        .then(function (code) { return webMakeEnv(rep, code); })
+        .catch(function (e) {
+          console.warn('[report] 信封没做成，这份按明文导出', e);
+          return null;
+        });
+    }
+    return envP.then(function (env) {
+      return signRep(rep, env).then(function (sig) {
+        var html = buildHTML(rep, sig, env);
+        return checkBuilt(html, rep, sig, env).then(function (bad) {
+          // 自检没过就不给下载：一份自己都读不回来的报告，拿出去只是埋雷
+          if (bad.length) {
+            var e = new Error('导出前自检没过：' + bad.join('；'));
+            e.code = 'NVCHECK';
+            throw e;
+          }
+          download(fileName(rep), html);
+          return { rep: rep, html: html, sig: sig, env: env };
+        });
+      });
+    });
   }
 
   /* ---------------- 设置面板：关于 / 导出弹窗 / 导入（R64 / R65 / R67 / R89） ---------------- */
@@ -1221,10 +1780,179 @@
     }
     if (moveBox) moveBox.style.display = uiMode === 'move' ? '' : 'none';
     if (outBox) outBox.style.display = uiMode === 'out' ? '' : 'none';
+    renderCodeBox();
     var segs = document.querySelectorAll('#rptSeg button');
     for (var i = 0; i < segs.length; i++) {
       segs[i].classList.toggle('on', segs[i].getAttribute('data-mode') === uiMode);
     }
+  }
+
+  /* 搬运版这一栏多一行「恢复码」：只在搬运版显示。
+     网页端的码存在本浏览器，界面上只给指纹；要原文就点「查看」，重设要二次确认。 */
+  function renderCodeBox() {
+    var box = document.getElementById('rptCodeBox');
+    if (!box) return;
+    if (uiMode !== 'move') { box.style.display = 'none'; return; }
+    box.style.display = '';
+    var fp = webCodeFp();
+    box.innerHTML = '<p class="rpt-note">换机器 / 换账户打开这份报告要用的恢复码：' +
+      (fp ? '指纹 <b>' + esc(fp) + '</b>' : '点导出时自动生成一份') +
+      ' · <a href="#" id="rptCodeShow">查看恢复码</a> · <a href="#" id="rptCodeReset">重设</a>' +
+      ' · <a href="#" id="rptTrust">信任的设备</a></p>';
+    var trustLink = document.getElementById('rptTrust');
+    if (trustLink) trustLink.addEventListener('click', function (e) {
+      e.preventDefault();
+      openTrustSettings();
+    });
+    var show = document.getElementById('rptCodeShow');
+    if (show) show.addEventListener('click', function (e) {
+      e.preventDefault();
+      ensureWebCode().then(function (c) {
+        // 用 prompt 而不是 toast：这串东西要抄下来，得能选中复制
+        global.prompt('恢复码（换机器或换账户开报告时输这串，大小写与连字符都不计较）：', formatCode(c));
+      });
+    });
+    var reset = document.getElementById('rptCodeReset');
+    if (reset) reset.addEventListener('click', function (e) {
+      e.preventDefault();
+      if (!global.confirm('重设会换一份新码。之后导出的报告用新码，\n但以前导出的报告还是只能用旧码打开。继续？')) return;
+      resetWebCode().then(function (c) {
+        global.prompt('已重设恢复码（旧报告还是用旧码）：', formatCode(c));
+        renderCodeBox();
+      });
+    });
+  }
+
+  /* 信任名单列表（2026.12.16 增，设置面板里那一块）：
+   * 名字 + 指纹前八位 + 状态 + 最近使用；右边三颗按钮：改名 / 移出 / 永不相信。
+   * 网页端没有设置页 historically，这块是设置面板里的第一处「设备」信息。 */
+  function renderTrustList() {
+    var box = document.getElementById('trustList');
+    var desc = document.getElementById('trustDesc');
+    if (!box) return;
+    var obj = trustLoad();
+    var keys = Object.keys(obj.devices);
+    if (!keys.length) {
+      box.innerHTML = '';
+      if (desc) desc.textContent = '还空着：第一次导入签名报告时会问一句要不要认';
+      return;
+    }
+    keys.sort(function (a, b) {
+      var A = obj.devices[a], B = obj.devices[b];
+      if (!!A.self !== !!B.self) return A.self ? -1 : 1;
+      return String(B.used || '').localeCompare(String(A.used || ''));
+    });
+    if (desc) desc.textContent = '认过 ' + keys.length + ' 台（最多 16 台）：它们导出的报告只报名字，没认过的会提示陌生';
+    box.innerHTML = keys.map(function (k) {
+      var r = obj.devices[k];
+      var state = r.deny ? '永不信任' : (r.self ? '本机' : '已信任');
+      var when = String(r.used || '').replace('T', ' ').slice(0, 16);
+      return '<div class="trust-row" data-fp="' + esc(k) + '" ' +
+        'style="display:flex;align-items:center;gap:6px;padding:9px 0;border-bottom:1px dashed var(--border);">' +
+        '<div style="flex:1;min-width:0;font-size:13px;line-height:1.5;">' +
+        '<span>' + esc(r.name || '未命名') + '</span>' +
+        '<span style="color:var(--text-secondary);font-size:11px;">　' + state +
+        (when ? '　' + esc(when) : '') + '</span></div>' +
+        '<button class="btn btn-ghost btn-sm" data-trust-act="rename" type="button">改名</button>' +
+        '<button class="btn btn-ghost btn-sm" data-trust-act="remove" type="button">移出</button>' +
+        '<button class="btn btn-ghost btn-sm" data-trust-act="deny" type="button">' +
+        (r.deny ? '恢复' : '永不相信') + '</button>' +
+        '</div>';
+    }).join('');
+
+    if (box.getAttribute('data-bound')) return;
+    box.setAttribute('data-bound', '1');
+    box.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('button[data-trust-act]') : null;
+      if (!b) return;
+      var row = b.closest('.trust-row');
+      var fp = row ? row.getAttribute('data-fp') : '';
+      if (!fp) return;
+      doTrustAction(fp, b.getAttribute('data-trust-act'));
+    });
+  }
+
+  function doTrustAction(fp, act) {
+    var rec = trustLoad().devices[fp] || {};
+    if (act === 'rename') {
+      var nm = global.prompt('给它起个名字：', String(rec.name || ''));
+      if (!nm || !String(nm).trim()) return;
+      trustRename(fp, String(nm).trim());
+    } else if (act === 'remove') {
+      if (!global.confirm('移出之后，这台机器再导报告会重新提示陌生。继续？')) return;
+      trustRemove(fp);
+    } else if (act === 'deny') {
+      if (rec.deny) { trustTouch(fp, rec.name, rec.self); }
+      else {
+        if (!global.confirm('标成永不信任后，这台机器导出的报告会被直接拒收（连确认框都不给）。继续？')) return;
+        trustDeny(fp, rec.name);
+      }
+    }
+    renderTrustList();
+    toast('信任列表已更新');
+  }
+
+  /* 从导出弹窗那颗「信任的设备」跳到设置面板里的那一块 */
+  function openTrustSettings() {
+    closeModal();
+    var sb = document.getElementById('settingsBtn');
+    if (sb) sb.click();
+    setTimeout(function () {
+      var box = document.getElementById('trustList');
+      if (!box) return;
+      renderTrustList();
+      try { box.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
+    }, 80);
+  }
+
+  function trustManage() {
+    var obj = trustLoad();
+    var keys = Object.keys(obj.devices);
+    if (!keys.length) {
+      global.alert('信任列表还空着：第一次导入一份签过名的报告时，会问一句要不要认那台机器。');
+      return;
+    }
+    keys.sort(function (a, b) {
+      var A = obj.devices[a], B = obj.devices[b];
+      if (!!A.self !== !!B.self) return A.self ? -1 : 1;
+      return String(B.used || '').localeCompare(String(A.used || ''));
+    });
+    var lines = keys.map(function (k, i) {
+      var r = obj.devices[k];
+      return (i + 1) + '. ' + (r.name || '未命名') + '　' + k.slice(0, 8) + '…　' +
+        (r.deny ? '永不信任' : (r.self ? '本机' : '已信任'));
+    }).join('\n');
+    var pick = global.prompt('本机信任的设备（' + keys.length + ' 台，最多存 16 台）：\n' + lines +
+      '\n\n要动哪一台？输编号（留空或取消就退出）：', '');
+    if (!pick) return;
+    var idx = parseInt(pick, 10);
+    if (!idx || idx < 1 || idx > keys.length) {
+      global.alert('没有这台编号。');
+      return;
+    }
+    var fp = keys[idx - 1];
+    var rec = obj.devices[fp];
+    var act = global.prompt('对「' + (rec.name || '未命名') + '」做什么？\n' +
+      '输入：改名 / 移出 / 永不 / 恢复（留空取消）', '');
+    if (!act) return;
+    act = String(act).trim();
+    if (act === '改名') {
+      var nm = global.prompt('新名字：', String(rec.name || ''));
+      if (nm && String(nm).trim()) trustRename(fp, String(nm).trim());
+    } else if (act === '移出') {
+      if (global.confirm('移出之后，这台机器再导报告会重新提示陌生。继续？')) trustRemove(fp);
+    } else if (act === '永不') {
+      if (global.confirm('标成永不信任后，这台机器导出的报告会被直接拒收（连确认框都不给）。继续？')) {
+        trustDeny(fp, rec.name);
+      }
+    } else if (act === '恢复') {
+      trustTouch(fp, rec.name, rec.self);
+    } else {
+      global.alert('只认「改名 / 移出 / 永不 / 恢复」四个词。');
+      return;
+    }
+    renderCodeBox();
+    toast('信任列表已更新');
   }
 
   function buildModal() {
@@ -1364,27 +2092,70 @@
     if (!file) return;
     var r = new FileReader();
     r.onload = function (ev) {
-      var parsed = null;
-      try { parsed = parse(String(ev.target.result)); }
-      catch (err) {
-        toast('导入失败：' + ((err && err.message) || '文件读不出来'));
-        return;
-      }
-      var cats = parsed.meta.cats || [];
-      var omitted = parsed.meta.omitted || [];
-      var what = [];
-      if (parsed.data) what.push('生活数据（' + (cats.length ? cats.map(catLabel).join('、') : '全部') + '）');
-      if (parsed.archive) what.push('游戏档案');
-      var warn = '';
-      if (parsed.meta.mode === 'out') {
-        warn = '\n\n注意：这份是外发版，省略了 ' + omitted.length + ' 类（' +
-          omitted.map(catLabel).join('、') + '）。导入后这些类的现有内容保持不动，不算完整恢复。';
-      }
-      if (!global.confirm('将导入：' + (what.join('；') || '文件里的内容') +
-        '。\n导入前会自动留一份快照，可回滚。继续？' + warn)) return;
+      var text = String(ev.target.result);
+      function afterParsed(parsed) {
+      // 先验签 + 结构自检，再问用户要不要写。三种结果说三句话，不混成一句「校验失败」
+      sigState(parsed, env).then(function (st) {
+        var sc = (parsed.kind === 'report' && parsed.payload) ? selfCheckPayload(parsed.payload) : [];
+        var cats = parsed.meta.cats || [];
+        var omitted = parsed.meta.omitted || [];
+        var what = [];
+        if (parsed.data) what.push('生活数据（' + (cats.length ? cats.map(catLabel).join('、') : '全部') + '）');
+        if (parsed.archive) what.push('游戏档案');
+        var warn = '';
+        if (parsed.meta.mode === 'out') {
+          warn = '\n\n注意：这份是外发版，省略了 ' + omitted.length + ' 类（' +
+            omitted.map(catLabel).join('、') + '）。导入后这些类的现有内容保持不动，不算完整恢复。';
+        }
+        var sigLine = '\n\n' + st.text;
+        if (sc.length) sigLine += '\n结构自检 ' + sc.length + ' 处异常：' + sc.slice(0, 3).join('；');
+        // 【2026.12.16 增（C1-4 对齐桌面）】没信封的明文版，把「正文看得见」这件事说在前面
+        if (!env) {
+          if (st.state === 'ok') {
+            sigLine += '\n\n注意：这份没有信封，便签原文与心情备注在正文里是明文，' +
+              '谁拿到文件都能直接看。签名只证明签完之后没被改，盖不住内容是明文。';
+          } else if (st.state !== 'bad') {
+            sigLine += '\n\n注意：这份既没有信封也没有签名，内容明文，被改过也看不出来。' +
+              '只建议导入自己导出的文件；别人发来的先问清来源。';
+          }
+        }
 
-      try { if (global.NvLife && global.NvLife.snapshotNow) global.NvLife.snapshotNow(true); } catch (e) {}
-      arcSnapshot();
+        if (st.state === 'bad') {
+          if (!global.confirm('⚠ ' + st.text + '\n\n这份报告不建议导入。仍要按原样导入吗？')) return;
+          if (!global.confirm('再确认一次：签名对不上，导入后数据可能已经被人改过。确定继续？')) return;
+        }
+
+        // 信任三态（C2-1 网页端）：认过的只报名字，陌生的问一句，永不信任的直接拒
+        var tfp = String((parsed.sig && parsed.sig.fp) || '').toUpperCase();
+        if (st.state === 'ok' && tfp) {
+          var tst = trustState(tfp);
+          if (tst.state === 'denied') {
+            toast('拒收：这台签名机被标了「永不信任」（' + trustLabel(tst.rec) +
+              '）。要改主意，去「信任的设备」里删掉这一条');
+            return;
+          }
+          if (tst.state === 'known') {
+            sigLine += '\n来源：' + trustLabel(tst.rec) + '（本机信任列表里认过）';
+            trustTouch(tfp, tst.rec && tst.rec.name, tst.rec && tst.rec.self);
+          } else {
+            sigLine += '\n来源：陌生设备（' + tfp.slice(0, 8) + '…），不在本机信任列表里';
+            var yn = global.confirm('这台设备还没认过（' + tfp.slice(0, 8) + '…）。\n\n' +
+              '是你自己的另一台设备吗？点「确定」加进信任列表，以后它导出的报告只报名字。\n' +
+              '点「取消」这次照样能导，只是下次还会提示陌生。');
+            if (yn) {
+              var nm = global.prompt('给它起个名字（留空就叫「网页端 · 月-日」）：', '');
+              nm = String(nm || '').trim() || ('网页端 · ' + trustNow().slice(5, 10));
+              trustTouch(tfp, nm, false);
+              sigLine += '\n已加进信任列表：' + nm;
+            }
+          }
+        }
+
+        if (!global.confirm('将导入：' + (what.join('；') || '文件里的内容') +
+          '。\n导入前会自动留一份快照，可回滚。继续？' + sigLine + warn)) return;
+
+        try { if (global.NvLife && global.NvLife.snapshotNow) global.NvLife.snapshotNow(true); } catch (e) {}
+        arcSnapshot();
 
       var lifeKeys = [];
       if (parsed.data && global.NvLife && global.NvLife.applyImported) {
@@ -1407,7 +2178,46 @@
       }).length : 0;
       if (setN) msg.push('设置 ' + setN + ' 项（主题/头像/模块）');
       if (parsed.archive) msg.push('游戏档案 ' + (updated ? updated + ' 个板块' : '无更新'));
-      toast('已导入：' + (msg.join('，') || '没有可写的内容'));
+      toast('已导入：' + (msg.join('，') || '没有可写的内容') + (st.state === 'ok' ? ' · 签名通过' : ''));
+      }, function (e) {
+        console.warn('[report] 验证失败', e);
+        toast('导入前校验出错：' + ((e && e.message) || '验签没跑起来'));
+      });
+      }
+
+      // 加密搬运版：网页端没有本机钥匙，只能要一句恢复码；解开了才进后面的导入流程
+      var env = null;
+      try { env = readEnvBlock(text); }
+      catch (err) { toast('导入失败：' + ((err && err.message) || '信封段读不出来')); return; }
+      // 【2026.12.16 增（C1-4 对齐桌面）】信封版本不认识就别硬解，报了再停
+      if (env && env.v && env.v !== 1) {
+        toast('导入失败：这份的信封版本不认识（v=' + env.v + '），用更新版本的冉星打开');
+        return;
+      }
+      if (env) {
+        // 先拿本浏览器自己的恢复码试（自己导出的自己导入，不打扰）；
+        // 不行再要一句码（换机器、换浏览器的时候）
+        var mine = localGet(CODE_KEY);
+        var first = mine ? decryptEnv(env, mine).then(function (p) { return p; },
+          function () { return null; }) : Promise.resolve(null);
+        first.then(function (pay) {
+          if (pay) { afterParsed(parsedFromPayload(pay, text)); return; }
+          var code = global.prompt('这份是加密搬运版：正文已剔除便签原文与心情备注，全量在信封里。\n\n' +
+            '请输入恢复码（形如 ABCDE-FGHJK-MNPQR-STUVW，大小写与连字符都不计较）：', '');
+          if (!code) { toast('没输恢复码，什么都没导入'); return; }
+          decryptEnv(env, code).then(function (p2) { afterParsed(parsedFromPayload(p2, text)); },
+            function (e) { toast('打开失败：' + ((e && e.message) || e)); });
+        });
+        return;
+      }
+
+      var parsed = null;
+      try { parsed = parse(text); }
+      catch (err) {
+        toast('导入失败：' + ((err && err.message) || '文件读不出来'));
+        return;
+      }
+      afterParsed(parsed);
     };
     r.onerror = function () { toast('导入失败：文件读不出来，换一个再试'); };
     r.readAsText(file);
@@ -1425,12 +2235,39 @@
     SCHEMA: RPT_SCHEMA,
     VERSION: RPT_VERSION,
     DATA_ID: DATA_ID,
+    SIGN_ID: SIGN_ID,
     CATS: CATS,
     appVersion: (global.NvLife && global.NvLife.appVersion) || APP_V,
     collect: collect,
     buildHTML: buildHTML,
     payloadOf: payloadOf,
     parse: parse,
+    // 【2026.12.16 增】信封：读段、认码、解密（导入加密搬运版时用，node 自检也用它）
+    readEnvBlock: readEnvBlock,
+    decryptEnv: decryptEnv,
+    codeFingerprint: codeFingerprint,
+    parsedFromPayload: parsedFromPayload,
+    // 【2026.12.16 增】网页端自己的恢复码与信封（导出搬运版时用；node 自检也用它）
+    ensureWebCode: ensureWebCode,
+    resetWebCode: resetWebCode,
+    webCodeFp: webCodeFp,
+    formatCode: formatCode,
+    webMakeEnv: webMakeEnv,
+    previewPayload: previewPayload,
+    // 【2026.12.16 增】信任列表三态（C2-1 网页端；桌面同名逻辑在 core/trust.py）
+    trustState: trustState,
+    trustTouch: trustTouch,
+    trustDeny: trustDeny,
+    trustRemove: trustRemove,
+    trustRename: trustRename,
+    trustLabel: trustLabel,
+    trustDevices: function () { return trustLoad().devices; },
+    renderTrustList: renderTrustList,
+    openTrustSettings: openTrustSettings,
+    sigState: sigState,
+    signRep: signRep,
+    selfCheckPayload: selfCheckPayload,
+    checkBuilt: checkBuilt,
     fileName: fileName,
     exportReport: exportReport,
     // 给 node 侧自检与样板用：直接把外部数据灌进来，不碰浏览器存储
@@ -1484,14 +2321,14 @@
     if (doBtn) doBtn.addEventListener('click', function () {
       var opts = { mode: uiMode, purpose: uiPurpose, cats: catsOn() };
       if (uiMode === 'out' && !opts.cats.length) { toast('外发版至少留一类，不然后面什么都没有'); return; }
-      try {
-        var out = exportReport(opts);
+      exportReport(opts).then(function (out) {
         closeModal();
-        toast('已导出 ' + fileName(out.rep) + '（' + (uiMode === 'out' ? '外发版 ' + opts.cats.length + ' 类' : '搬运版·全部') + '）');
-      } catch (err) {
+        toast('已导出 ' + fileName(out.rep) + '（' + (uiMode === 'out' ? '外发版 ' + opts.cats.length + ' 类' : '搬运版·全部') +
+          (out.sig ? ' · 已签名' : ' · 未签名') + '）');
+      }).catch(function (err) {
         console.warn('[report] 导出失败', err);
         toast('导出失败：' + ((err && err.message) || '浏览器拦了下载'));
-      }
+      });
     });
 
     var imp = document.getElementById('importReportFile');
@@ -1502,6 +2339,15 @@
 
     // 【2026.12.07 增（拖入导入）】按钮之外，拖进窗口也能导
     bindDropImport();
+
+    // 【2026.12.16 增（信任名单展示）】每次打开设置都把名单刷一遍，
+    // 名单可能刚在导入流程里被认过一台，进来要看到新的。
+    var sb = document.getElementById('settingsBtn');
+    if (sb) sb.addEventListener('click', function () {
+      setTimeout(renderTrustList, 0);
+    });
+    var tr = document.getElementById('trustRefreshBtn');
+    if (tr) tr.addEventListener('click', renderTrustList);
 
     var more = document.getElementById('aboutMoreBtn');
     if (more) more.addEventListener('click', function () {

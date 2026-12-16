@@ -146,6 +146,10 @@ def migrate_data(raw) -> dict:
     return out
 
 
+class NeedCode(Exception):
+    """导入时缺恢复码：上层弹一句输入框，拿到码再重试一次。此时一个字都没写。"""
+
+
 class Store(QObject):
     """一个数据对象 + 自动保存。所有页面共用一个实例。"""
 
@@ -229,43 +233,94 @@ class Store(QObject):
         except Exception as e:
             return False, "导出失败：" + str(e)
 
-    def import_from(self, path: str) -> tuple:
+    def peek_import(self, path: str, code: str = "") -> dict:
+        """导入前的体检：这是什么文件、能不能开、开了会怎样。只读，一个字都不写。
+
+        2026.12.16 新增（C1-4）：导入是不可逆动作，先把后果摊开再动手。
+        """
+        from core import report_html  # 放函数里，避免模块级循环引用
+        p = str(path or "")
+        blank = {"kind": "unknown", "level": "block", "title": "", "lines": [],
+                 "need_code": False, "importable": False, "mode": "", "sig_state": "nosig",
+                 "cats": []}
+        if p.lower().endswith((".html", ".htm")):
+            try:
+                with open(p, "r", encoding="utf-8", errors="replace") as f:
+                    text = f.read()
+            except Exception as e:
+                blank["title"] = "文件读不出来"
+                blank["lines"] = [str(e)]
+                return blank
+            try:
+                return report_html.diagnose(text, self.dir, code=code)
+            except Exception as e:
+                blank["title"] = "体检没跑起来"
+                blank["lines"] = [str(e)]
+                return blank
+
+        # 其余后缀：按 JSON 备份看
+        try:
+            raw = self._read_json(p)
+        except Exception as e:
+            blank["title"] = "文件读不出来，可能不是 JSON"
+            blank["lines"] = [str(e)]
+            return blank
+        if not isinstance(raw, dict):
+            blank["title"] = "这个文件不是冉星的备份（顶层不是对象）"
+            return blank
+        if "todos" not in raw and "checkins" not in raw and "mood" not in raw:
+            blank["title"] = "不像冉星备份（没有待办 / 打卡 / 心情字段）"
+            blank["lines"] = ["导进去只会把现有数据冲乱，所以这里就停。"]
+            return blank
+        return {"kind": "legacy-json", "level": "risk", "importable": True, "mode": "move",
+                "sig_state": "nosig", "cats": [], "need_code": False,
+                "title": "旧版 JSON 备份（明文、无签名）",
+                "lines": ["整份覆盖当前数据，不是按类合并。",
+                          "没有签名也没有信封：谁拿到都能读，也看不出有没有被改过。",
+                          "导入前会自动留一份快照，导错了可回滚。"]}
+
+    def import_from(self, path: str, code: str = "") -> tuple:
         """导入。两种文件都认（台账 A90，口径：各端导入导出方式完全一致）：
 
           · 新版「冉星报告 .html」——先从 #nv-report-data 取数据段，按类合并
           · 老备份 .json / 网页旧备份 —— 整份覆盖（原来的行为不变）
 
         导入前先给现状留一份快照，可后悔。
+        返回 (ok, msg, need_code)：need_code=True 时什么都没写，只等一句恢复码再试。
         """
         # HTML 报告：只改文件里带了的类，外发版省略的类保持现状
         if str(path).lower().endswith((".html", ".htm")):
-            return self._import_report_html(path)
+            try:
+                ok, msg = self._import_report_html(path, code=code)
+            except NeedCode as e:
+                return False, str(e), True
+            return ok, msg, False
 
         try:
             raw = self._read_json(path)
         except Exception as e:
-            return False, "文件读不出来，可能不是 JSON：" + str(e)
+            return False, "文件读不出来，可能不是 JSON：" + str(e), False
 
         try:
             new_data = migrate_data(raw)
         except Exception as e:
-            return False, "数据结构无法识别：" + str(e)
+            return False, "数据结构无法识别：" + str(e), False
 
         if not isinstance(raw, dict):
-            return False, "这个文件不是冉星的备份（顶层不是对象）"
+            return False, "这个文件不是冉星的备份（顶层不是对象）", False
 
         # 明显不像备份的，直接拒绝，别把用户数据冲掉
         if "todos" not in raw and "checkins" not in raw and "mood" not in raw:
-            return False, "这个 JSON 里没有待办 / 打卡 / 心情字段，不像冉星备份，已拒绝导入"
+            return False, "这个 JSON 里没有待办 / 打卡 / 心情字段，不像冉星备份，已拒绝导入", False
 
         self.snapshot(force=True, reason="导入前")
         self.data = new_data
         self.save_now()
         self.changed.emit()
         return True, "导入成功：%d 条待办、%d 个打卡项" % (
-            len(self.data.get("todos", [])), len(self.data.get("checkins", [])))
+            len(self.data.get("todos", [])), len(self.data.get("checkins", [])), False)
 
-    def _import_report_html(self, path: str) -> tuple:
+    def _import_report_html(self, path: str, code: str = "") -> tuple:
         """导入新版报告 HTML：数据段在 #nv-report-data，按类回填。"""
         from core import report_html  # 放函数里，避免模块级循环引用
         try:
@@ -274,12 +329,33 @@ class Store(QObject):
         except Exception as e:
             return False, "文件读不出来：" + str(e)
 
-        pay = report_html.read_payload(text)
-        if not pay:
-            return False, ("这份 HTML 里没有数据段（旧版报告只含展示），"
-                           "用新版导出的「冉星报告」再试")
+        # 【2026.12.16 新增】搬运版正文只是投影，全量在信封段里：有信封段就必须解信封，
+        # 解不开直接拒，绝不拿投影当全量导进去（那会把便签原文与心情备注清空）
+        env = report_html.read_env(text)
+        if env:
+            try:
+                pay = report_html.open_env(env, self.dir, code=code)
+            except Exception as e:
+                msg = "这份是加密搬运版，本机打不开：" + str(e)
+                # 信封里有恢复码那段 = 输一句码就能开，交给上层弹输入框再试；
+                # 没有那段就只能在本机开，直接拒
+                if (env.get("k") or {}).get("b"):
+                    raise NeedCode(msg)
+                return False, msg
+        else:
+            pay = report_html.read_payload(text)
+            if not pay:
+                return False, ("这份 HTML 里没有数据段（旧版报告只含展示），"
+                               "用新版导出的「冉星报告」再试")
         if pay.get("schema") != "novarise.report":
             return False, "不是冉星报告（schema=%s）" % pay.get("schema")
+
+        # 【2026.12.16 新增】先验签再写：没签名段的照常导入（旧报告），
+        # 验不过的直接拒，别把改过的数据写进本机
+        sig = report_html.read_sig(text)
+        sig_state, sig_note = report_html.verify_report(pay, sig, env=env)
+        if sig_state == "bad":
+            return False, "导入被拒：" + sig_note
 
         life = pay.get("data") if isinstance(pay.get("data"), dict) else {}
         keys = [k for k in ("todos", "checkins", "checkinLog", "mood", "notes", "quote")
@@ -365,6 +441,7 @@ class Store(QObject):
                     len(omitted), "、".join(labels.get(x, x) for x in omitted))
         if not snap_ok:
             msg += "。注意：导入前的快照没写成功"
+        msg += "。" + sig_note
         return True, msg
 
     # ---------- 换数据目录 ----------

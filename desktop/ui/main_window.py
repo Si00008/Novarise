@@ -508,16 +508,9 @@ class MainWindow(QMainWindow):
         if size > self.DROP_MAX_BYTES:
             self.toast("文件偏大（%d KB），报告一般只有几十 KB" % round(size / 1024))
             return
-        is_html = path.lower().endswith((".html", ".htm"))
-        tip = ("会把报告里的数据写回当前数据（外发版省略的类保持不动）。"
-               if is_html else "会整份覆盖当前数据。")
-        ret = QMessageBox.question(
-            self, "确认导入",
-            "%s\n\n文件：%s\n导入前会自动留一份快照，可回滚。\n继续？" % (tip, name),
-            QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
-        if ret != QMessageBox.Yes:
-            return
-        ok, msg = self.ctx.apply_import(path)
+        # 2026.12.16 改（C1-4）：确认与风险说明统一由 ctx.apply_import 的体检弹框来问，
+        # 这里不再自己问一遍，免得同一个动作弹两次。
+        ok, msg = self.ctx.apply_import(path, parent=self)
         self.toast(msg if ok else "导入失败")
         QMessageBox.information(self, "导入", msg)
 

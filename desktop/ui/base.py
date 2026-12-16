@@ -9,7 +9,7 @@
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QWidget, QFrame, QLabel, QVBoxLayout, QHBoxLayout, QPushButton,
-    QScrollArea, QSizePolicy,
+    QScrollArea, QSizePolicy, QMessageBox,
 )
 
 
@@ -38,16 +38,90 @@ class Ctx:
         if self.toast_fn:
             self.toast_fn(msg)
 
-    def apply_import(self, path: str) -> tuple:
+    def diag_text(self, info: dict, path: str = "") -> str:
+        """把体检结果拼成一段给人看的话。"""
+        import os
+        lines = []
+        if path:
+            lines.append("文件：%s" % os.path.basename(path))
+        if info.get("title"):
+            lines.append("【%s】" % info["title"])
+        for x in info.get("lines") or []:
+            lines.append("· " + str(x))
+        return "\n".join(lines)
+
+    def ask_code(self, parent, reason: str) -> tuple:
+        """弹一句恢复码输入框。返回 (码, 是否确认)。用户取消 = 什么都没改。"""
+        from PySide6.QtWidgets import QInputDialog, QLineEdit
+        code, ok = QInputDialog.getText(
+            parent, "这份报告要恢复码",
+            reason + "\n\n恢复码形如 ABCDE-FGHJK-MNPQR-STUVW，大小写与连字符都不计较。",
+            QLineEdit.Normal, "")
+        return str(code or "").strip(), bool(ok)
+
+    def apply_import(self, path: str, parent=None) -> tuple:
         """导入一份报告 / 备份，成功后刷新全部页面、把设置写回，返回 (ok, msg)。
 
         2026.12.07 加（拖入导入）：这五步原来只写在设置页 do_import 里，
         现在「拖文件进窗口」也要走同一套。抽到 Ctx 上，两条入口共用，
         以后加第三条（比如命令行）也不会各写一遍、行为分叉。
+
+        2026.12.16 改（C1-4）：导入前先体检（只读），把「这是什么、开了会怎样、
+        有什么风险」摊在人面前再动手；体检不过就直接停，一个字都不写。
+        恢复码最多问三次，取消或三次都不对就原样退出。
         """
-        ok, msg = self.store.import_from(path)
+        info = self.store.peek_import(path)
+        tries = 0
+        used = ""
+        while info.get("need_code") and tries < 3:
+            code, entered = self.ask_code(parent, self.diag_text(info, path))
+            if not entered:
+                return False, "没输恢复码，本机数据一个字没动"
+            tries += 1
+            used = code
+            info = self.store.peek_import(path, code=code)
+        if info.get("need_code"):
+            return False, "恢复码连试 %d 次都不对，先停在这，本机数据没动。\n\n%s" % (
+                tries, self.diag_text(info, path))
+        if not info.get("importable"):
+            return False, self.diag_text(info, path)
+
+        text = self.diag_text(info, path)
+        # 陌生设备：问一句要不要认（2026.12.16 增，C2-1）。
+        # 不肯认也能导，只是下次还提示陌生——「陌生」是提示，不是门禁。
+        if parent is not None and info.get("trust") == "stranger" and info.get("signer_fp"):
+            fp = info["signer_fp"]
+            who = {"desktop": "桌面端", "web": "网页端"}.get(info.get("signer") or "", "一台设备")
+            ret = QMessageBox.question(
+                parent, "这台设备还没认过",
+                "签名来自陌生设备（%s…，%s）。\n\n"
+                "如果是你自己的另一台设备，点「是」加进本机信任列表，"
+                "以后它导出的报告只报名字；不是自己的就点「否」，这次照样能导。"
+                % (fp[:8], who),
+                QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+            if ret == QMessageBox.Yes:
+                from core import trust
+                name = "%s · %s" % (who, __import__("time").strftime("%m-%d"))
+                trust.add(fp, name, self.store.dir, note="导入时认得")
+                text += "\n\n已把这台加进信任列表：%s" % name
+        if parent is not None:
+            ret = QMessageBox.question(
+                parent, "确认导入",
+                text + "\n\n导入前会自动留一份快照，可回滚。继续？",
+                QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+            if ret != QMessageBox.Yes:
+                return False, "已取消，本机数据没动"
+
+        ok, msg, need = self.store.import_from(path, code=used)
+        if need:
+            # 体检那一步已经问过码了，走到这里说明文件在中间变了，不再反复问
+            return False, msg
         if not ok:
             return ok, msg
+        # 认过的设备记一次使用时间，淘汰时按它排序
+        if info.get("signer_fp") and info.get("trust") == "known":
+            from core import trust
+            trust.touch(info["signer_fp"], self.store.dir)
         reload_all = getattr(self, "reload_all_fn", None)
         if reload_all:
             reload_all()

@@ -174,6 +174,28 @@ def selftest() -> int:
                     "可回读" if okpay else "回读失败", len(page), len(got.get("omitted") or [])))
             except Exception as e:
                 lines.append("报告数据段 异常: %r" % e)
+            # 2026.12.16 增（C2-3）：信封必须在签名范围内。
+            # 除了「正常导出要过」，还得故意把信封段抠掉——必须判不过，
+            # 不然这条自检本身就是摆设。
+            try:
+                import re as _re
+                import shutil as _sh
+                _d = tempfile.mkdtemp(prefix="nv_env_")
+                try:
+                    _p = os.path.join(_d, "s.html")
+                    _okk, _m = R.write(_p, sample, nickname="自检", mode="move", data_dir=_d)
+                    with open(_p, "r", encoding="utf-8") as _f:
+                        _h = _f.read()
+                    _ok1, _w1 = R.check_env_scoped(_h, _d)
+                    _cut = _re.sub(r'<script[^>]*id="%s"[^>]*>[\s\S]*?</script>' % R.ENV_ID,
+                                   "", _h)
+                    _ok2, _w2 = R.check_env_scoped(_cut, _d)
+                    lines.append("信封在签名范围内 %s（正常导出=%s / 抠掉信封=%s）" % (
+                        "可用" if (_okk and _ok1 and not _ok2) else "异常", _ok1, _ok2))
+                finally:
+                    _sh.rmtree(_d, ignore_errors=True)
+            except Exception as e:
+                lines.append("信封在签名范围内 异常: %r" % e)
         # 2026.12.06（A53 加）：单场评分纯函数。分数只影响「看趋势」，算错了界面不会报错，
         # 所以把边界场次写死在这里：满分局必须 10.0/S，空场必须 0.0/C，
         # 没有时长的一场不能被 0 除拖成 C，脏数据（字符串/None）不能抛异常。

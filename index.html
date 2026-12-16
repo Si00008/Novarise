@@ -274,6 +274,10 @@
       <div id="todoNoteDivider" style="border-top:1px dashed var(--border,#e3e6ea);margin:14px 0 10px;"></div>
       <div id="todoNoteLabel" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;font-size:12px;color:var(--text-secondary,#777);">
         <span>📝 快捷便签 <span id="noteDateLabel">· 今天</span></span>
+        <span style="display:flex;gap:8px;align-items:center;">
+          <button type="button" id="noteCopyBtn" class="note-mini-btn">复制</button>
+          <button type="button" id="noteBackToday" class="note-mini-btn" style="display:none;">回今天</button>
+        </span>
       </div>
       <textarea class="note-area" id="noteArea" placeholder="随手记点什么，自动保存..." maxlength="500" style="min-height:88px;"></textarea>
       <div class="note-saved" id="noteSaved">已自动保存</div>
@@ -521,6 +525,18 @@
     <div class="setting-row"><span class="setting-label">📝 便签</span><div class="toggle on" data-module="note"></div></div>
     <div class="setting-row"><span class="setting-label">🌟 坚持历程</span><div class="toggle on" data-module="journey"></div></div>
 
+    <!-- 【2026.12.16 增（C2-1 展示）】信任的设备：本机认过的签名机。
+         三态：已信任 / 本机 / 永不信任；改名、移出、永不相信都在这一块里办。
+         名单只存指纹与名字，网页端放在 localStorage，桌面端是 trustlist.json。 -->
+    <div class="setting-row">
+      <div>
+        <div class="setting-label">信任的设备</div>
+        <div class="setting-desc" id="trustDesc">还空着：第一次导入签名报告时会问一句要不要认</div>
+      </div>
+      <div class="setting-control"><button class="btn btn-ghost btn-sm" id="trustRefreshBtn" type="button">刷新</button></div>
+    </div>
+    <div id="trustList" style="margin:-2px 0 12px;"></div>
+
     <!-- 数据快照：每天首次打开自动存一份，可回滚 -->
     <div class="setting-row">
       <div>
@@ -602,6 +618,7 @@
     <div class="rpt-body">
       <p class="rpt-note" id="rptNote"></p>
       <div id="rptMoveBox"></div>
+      <div id="rptCodeBox" style="display:none"></div>
       <div id="rptOutBox" style="display:none"></div>
     </div>
     <div class="rpt-ft">
@@ -809,6 +826,9 @@
 <!-- 【2026.12.08 新增】全局撤销层：必须排在业务脚本之前，先把存储入口拦住 -->
 <script src="core/undo.js"></script>
 <script src="core/archive.js"></script>
+<!-- 【2026.12.16 新增】报告保护第一步：规范化 → 签名，必须在 report.js 之前 -->
+<script src="core/canonical.js"></script>
+<script src="core/sign.js"></script>
 <script src="modules/game/game.js"></script>
 <script src="core/panel.js"></script>
 <script src="core/datepicker.js"></script>

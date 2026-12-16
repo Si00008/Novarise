@@ -271,7 +271,7 @@ const DATA_VERSION = '2.4.12';
 // 【2026.12.06 新增（R67）】网页端自己的版本号，只写这一处：
 // 设置面板「关于」与报告页脚（R88）都从这里取，不许在模板里再手写一遍。
 // 目录 2.8-多端上架 不变，本轮改动在 2.8 内 +1；将来复制出 2.9 目录时同步改成 2.9.0。
-const APP_VERSION = '2.8.16';
+const APP_VERSION = '2.8.18';
 const TODO_TYPES = ['工作', '生活', '学习', '效率', '项目', '其他'];
 
 /* ============================================
@@ -2060,23 +2060,72 @@ function getNoteText(ds) {
   if (ds === todayStr() && typeof data.note === 'string') return data.note;
   return '';
 }
+let noteDirty = false;   // 输入框里有还没落库的字（防抖 500ms 未到）
+
 function renderNote() {
   const ds = noteKey();
   const area = document.getElementById('noteArea');
-  if (area) area.value = getNoteText(ds);
+  // 【2026.12.16 修】正在输入时不覆盖输入框。
+  // 原来任何一次 refreshAll（切模块、换主题、进出设置页）都会用库里的值重写 textarea，
+  // 防抖还没到点的字就被冲掉，看着就像「便签自己没了」。
+  if (area && !noteDirty) area.value = getNoteText(ds);
   const label = document.getElementById('noteDateLabel');
   if (label) label.textContent = '· ' + (ds === todayStr() ? '今天' : formatDateCN(ds));
+  // 看的是历史某天时，给一个明确的「回今天」，避免误以为今天的便签丢了
+  const back = document.getElementById('noteBackToday');
+  if (back) back.style.display = ds === todayStr() ? 'none' : '';
+  if (!noteDirty) {
+    const saved = document.getElementById('noteSaved');
+    if (saved) {
+      const has = getNoteText(ds).trim();
+      saved.textContent = has ? '已自动保存' : '这一格还没有便签';
+    }
+  }
 }
 function saveNote() {
   const ds = noteKey();
-  const val = document.getElementById('noteArea').value;
+  const area = document.getElementById('noteArea');
+  if (!area) return;
+  const val = area.value;
   if (!data.notes || typeof data.notes !== 'object') data.notes = {};
   data.notes[ds] = val;
   // 今天这格同步写回旧字段 data.note，导出的备份里依旧能看到当天内容
   if (ds === todayStr()) data.note = val;
+  noteDirty = false;
   saveData();
   document.getElementById('noteSaved').textContent =
     '✓ 已自动保存 ' + new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'});
+}
+// 把输入框里没落库的字立刻存下来；导出报告前先调它，保证报告里的便签是最新的
+function flushNote() {
+  if (noteDirty) saveNote();
+}
+// 一键复制当前这一格便签全文（报告里的便签不好选，端里直接给个复制）
+function copyNote() {
+  const ds = noteKey();
+  const text = getNoteText(ds);
+  if (!text.trim()) { showToast('这一格没有便签可复制'); return; }
+  const done = () => showToast('已复制' + (ds === todayStr() ? '今天的便签' : formatDateCN(ds) + '的便签'));
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+  } else {
+    fallbackCopy(text, done);
+  }
+}
+function fallbackCopy(text, done) {
+  const t = document.createElement('textarea');
+  t.value = text;
+  t.style.position = 'fixed'; t.style.opacity = '0';
+  document.body.appendChild(t); t.select();
+  try { document.execCommand('copy'); done(); } catch (e) { showToast('复制失败，请手动选择文本'); }
+  t.remove();
+}
+// 从历史某天回到今天的便签
+function noteBackToday() {
+  data.noteDate = '';
+  renderNote();
+  saveData();
+  showToast('已回到今天');
 }
 
 /* ============================================
@@ -2648,7 +2697,21 @@ function bindEvents() {
   });
 
   // 便签
-  document.getElementById('noteArea').addEventListener('input', debounce(saveNote, 500));
+  const noteSaveDebounced = debounce(saveNote, 500);
+  document.getElementById('noteArea').addEventListener('input', () => {
+    noteDirty = true;
+    const saved = document.getElementById('noteSaved');
+    if (saved) saved.textContent = '正在保存…';
+    noteSaveDebounced();
+  });
+  // 【2026.12.16 新增】离开输入框 / 切后台时立刻落库，不等防抖
+  document.getElementById('noteArea').addEventListener('blur', () => { flushNote(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) flushNote(); });
+  window.addEventListener('beforeunload', () => { flushNote(); });
+  const noteCopyBtn = document.getElementById('noteCopyBtn');
+  if (noteCopyBtn) noteCopyBtn.addEventListener('click', copyNote);
+  const noteBackBtn = document.getElementById('noteBackToday');
+  if (noteBackBtn) noteBackBtn.addEventListener('click', noteBackToday);
 
   // 主题
   document.getElementById('themeToggle').addEventListener('click', () => {
@@ -2984,5 +3047,8 @@ window.NvLife = {
     return true;
   },
   snapshotNow: function (force) { return writeSnapshot(!!force); },
+  // 【2026.12.16 新增】导出报告前先把便签输入框里没落库的字存下来，
+  // 否则导出拿到的是旧值，用户以为「导完便签就没了」。
+  flushNote: function () { flushNote(); },
   listSnapshots: listSnapshots
 };
