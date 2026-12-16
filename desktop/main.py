@@ -186,12 +186,23 @@ def selftest() -> int:
                     _okk, _m = R.write(_p, sample, nickname="自检", mode="move", data_dir=_d)
                     with open(_p, "r", encoding="utf-8") as _f:
                         _h = _f.read()
-                    _ok1, _w1 = R.check_env_scoped(_h, _d)
+                    _ok1, _w1 = R.check_scoped(_h, _d)
                     _cut = _re.sub(r'<script[^>]*id="%s"[^>]*>[\s\S]*?</script>' % R.ENV_ID,
                                    "", _h)
-                    _ok2, _w2 = R.check_env_scoped(_cut, _d)
+                    _ok2, _w2 = R.check_scoped(_cut, _d)
+                    # 2026.12.16 增（方案 15.3）：设备清单也要在签名范围内。
+                    # 同上，抠掉清单必须判不过，否则这条自检就是摆设。
+                    _dev = R.read_dev(_h)
+                    _cutd = _re.sub(r'<script[^>]*id="%s"[^>]*>[\s\S]*?</script>' % R.DEV_ID,
+                                    "", _h)
+                    _ok3, _w3 = R.check_scoped(_cutd, _d)
                     lines.append("信封在签名范围内 %s（正常导出=%s / 抠掉信封=%s）" % (
                         "可用" if (_okk and _ok1 and not _ok2) else "异常", _ok1, _ok2))
+                    lines.append("设备清单在签名范围内 %s（本机「%s」·%d 台 / 抠掉清单=%s）" % (
+                        "可用" if (isinstance(_dev, dict) and _ok1 and not _ok3) else "异常",
+                        (str((_dev or {}).get("self", {}).get("name") or "-") if isinstance(_dev, dict) else "-"),
+                        len([x for x in ((_dev or {}).get("list") or []) if isinstance(x, dict)]) if isinstance(_dev, dict) else 0,
+                        _ok3))
                 finally:
                     _sh.rmtree(_d, ignore_errors=True)
             except Exception as e:

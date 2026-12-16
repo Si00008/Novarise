@@ -92,17 +92,23 @@ class Ctx:
         if parent is not None and info.get("trust") == "stranger" and info.get("signer_fp"):
             fp = info["signer_fp"]
             who = {"desktop": "桌面端", "web": "网页端"}.get(info.get("signer") or "", "一台设备")
+            # 2026.12.16 增（方案 15.2）：名字在签名范围内、改不了，就用它自己报的那个；
+            # 报告里没带名字的旧文件，退回按形态+日期起名。
+            shown = str(info.get("dev_name") or "").strip() or who
             ret = QMessageBox.question(
                 parent, "这台设备还没认过",
                 "签名来自陌生设备（%s）。\n\n"
                 "如果是你自己的另一台设备，点「是」加进本机信任列表，"
                 "以后它导出的报告只报名字；不是自己的就点「否」，这次照样能导。"
-                % who,
+                % shown,
                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
             if ret == QMessageBox.Yes:
                 from core import trust
-                name = "%s · %s" % (who, __import__("time").strftime("%m-%d"))
-                trust.add(fp, name, self.store.dir, note="导入时认得")
+                name = shown
+                if not str(info.get("dev_name") or "").strip():
+                    name = "%s · %s" % (who, __import__("time").strftime("%m-%d"))
+                trust.add(fp, name, self.store.dir, note="导入时认得",
+                          platform=str(info.get("dev_platform") or ""), by="本机")
                 text += "\n\n已把这台加进信任列表：%s" % name
         if parent is not None:
             ret = QMessageBox.question(

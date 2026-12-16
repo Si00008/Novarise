@@ -293,8 +293,12 @@ class SettingsPage(BasePage):
             h.setSpacing(8)
             state = ("永不信任" if rec.get("deny") else ("本机" if rec.get("self") else "已信任"))
             used = str(rec.get("used") or "").replace("T", " ")[:16]
-            lab = QLabel("%s　%s%s" % (rec.get("name") or "未命名", state,
-                                             ("　" + used) if used else ""))
+            # 2026.12.16 增（方案 15.2）：平台上屏，让人一眼分出桌面/网页两条
+            plat = str(rec.get("platform") or "").strip()
+            lab = QLabel("%s　%s%s%s" % (rec.get("name") or "未命名",
+                                        ("·" + plat + "　") if plat else "　",
+                                        state,
+                                        ("　" + used) if used else ""))
             lab.setObjectName("Dim" if rec.get("deny") else "")
             h.addWidget(lab, 1)
             b_rename = self.ghost_btn("改名")

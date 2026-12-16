@@ -26,11 +26,13 @@
   var SIGN_ID = 'nv-report-sign';
   // 【2026.12.16 新增】信封段：搬运版全量数据在里面，正文段只是投影（便签原文/心情备注已清空）
   var ENV_ID = 'nv-report-env';
+  // 【2026.12.16 增（方案 15.3）】设备清单段：与桌面 core\report_html.py 的 DEV_ID 同名
+  var DEV_ID = 'nv-report-dev';
   var LIFE_KEY = 'Novarise_data';
   var ARC_KEY = 'novarise_archive_v1';
   var WD_CN = ['一', '二', '三', '四', '五', '六', '日'];
   var WEEKS = 6;                       // 心情热力 / 打卡链条统一看最近 6 周（42 天，够覆盖一个月又不会拉长）
-  var APP_V = '2.8.14';
+  var APP_V = '2.8.19';
 
   /* 可勾选的类。默认全开 = 与搬运版同内容，只是路径不同。 */
   var CATS = [
@@ -1075,13 +1077,17 @@
   }
 
   // 导出前自检：读回来的数据段必须与写进去的一字不差，签名必须自己验得过
-  function checkBuilt(html, rep, sig, env) {
+  function checkBuilt(html, rep, sig, env, dev) {
     var bad = [];
     if (countOcc(html, 'id="' + DATA_ID + '"') !== 1) bad.push('数据段不是恰好一个');
     if (sig && countOcc(html, 'id="' + SIGN_ID + '"') !== 1) bad.push('签名段不是恰好一个');
     if (!sig && countOcc(html, 'id="' + SIGN_ID + '"') !== 0) bad.push('没签却写了签名段');
     if (env && countOcc(html, 'id="' + ENV_ID + '"') !== 1) bad.push('信封段不是恰好一个');
     if (!env && countOcc(html, 'id="' + ENV_ID + '"') !== 0) bad.push('没信封却写了信封段');
+    // 【2026.12.16 增（方案 15.3）】清单段必须恰好一个，且必须在签名范围内
+    if (dev && countOcc(html, 'id="' + DEV_ID + '"') !== 1) bad.push('设备清单段不是恰好一个');
+    if (!dev && countOcc(html, 'id="' + DEV_ID + '"') !== 0) bad.push('没清单却写了清单段');
+    if (dev && String((sig || {}).scope || '').indexOf('dev') < 0) bad.push('设备清单不在签名范围内（只盖了数据段）');
     if (env && !((env.k || {}).b)) bad.push('信封里没有恢复码那段，换机就打不开了');
 
     var m = html.match(new RegExp('<script[^>]*id=["\']' + DATA_ID + '["\'][^>]*>([\\s\\S]*?)<\\/script>', 'i'));
@@ -1092,10 +1098,12 @@
     if (env && !sig) bad.push('有信封却没有签名，信封不在签名范围内');
     if (env && sig && String(sig.scope || '').indexOf('env') < 0) bad.push('信封不在签名范围内（签名只盖了数据段）');
 
-    var fullCanon, canonWrote, canonBack;
+    var fullCanon, signCanon, canonWrote, canonBack;
     try {
-      // 签的是全量；写进正文的是投影（有信封时才投影），所以回读比的是投影
-      fullCanon = canonOf(signTarget(payloadOf(rep), env));
+      // 签的对象可能含信封与清单；写进正文的数据段永远只是数据段本身（有信封时是投影）。
+      // 2026.12.16 修：别拿「签名对象」的规范化串去比数据段，两者在带清单时本来就不等。
+      signCanon = canonOf(signTarget(payloadOf(rep), env, dev));
+      fullCanon = canonOf(payloadOf(rep));
       canonWrote = env ? canonOf(previewPayload(payloadOf(rep))) : fullCanon;
       canonBack = canonOf(back);
     } catch (e) { bad.push('规范化失败：' + e.message); return Promise.resolve(bad); }
@@ -1106,7 +1114,7 @@
 
     if (!sig) return Promise.resolve(bad);
     if (!global.NvSign) { bad.push('没有签名层，验不了自己写的签名'); return Promise.resolve(bad); }
-    return global.NvSign.verifyText(fullCanon, sig.sig, sig.pub).then(function (ok) {
+    return global.NvSign.verifyText(signCanon, sig.sig, sig.pub).then(function (ok) {
       if (!ok) bad.push('自己写的签名自己验不过');
       return bad;
     }, function (e) {
@@ -1118,7 +1126,7 @@
   /* 报告里的签名状态：ok / nosig / bad，外加一句给人看的话
    * 2026.12.16 改（C2-3）：签名可能盖的是「数据段 + 信封」，所以要把信封段传进来；
    * 签名说含信封而没有信封，就等于被人拆过，直接判 bad。 */
-  function sigState(parsed, env) {
+  function sigState(parsed, env, dev) {
     if (!parsed.sig) {
       return Promise.resolve({
         state: 'nosig',
@@ -1129,15 +1137,24 @@
     if (!global.NvSign || !parsed.payload) {
       return Promise.resolve({ state: 'nosig', text: '这一端没法验签，来源未验证' });
     }
-    var scoped = String(parsed.sig.scope || '').indexOf('env') >= 0;
+    var scope = String(parsed.sig.scope || '');
+    var scoped = scope.indexOf('env') >= 0;
+    var devScoped = scope.indexOf('dev') >= 0;
     if (scoped && !env) {
       return Promise.resolve({
         state: 'bad',
-        text: '信封段不见了，但这台的签名写的是「数据段 + 信封」——这份被拆过，不能认'
+        text: '信封段不见了，但这台的签名写的是「数据段 + 信封' +
+          (devScoped ? ' + 设备清单' : '') + '」——这份被拆过，不能认'
+      });
+    }
+    if (devScoped && !dev) {
+      return Promise.resolve({
+        state: 'bad',
+        text: '设备清单不见了，但这台的签名写的是「含设备清单」——这份被拆过，不能认'
       });
     }
     var canon;
-    try { canon = canonOf(signTarget(parsed.payload, scoped ? env : null)); }
+    try { canon = canonOf(signTarget(parsed.payload, scoped ? env : null, devScoped ? dev : null)); }
     catch (e) { return Promise.resolve({ state: 'bad', text: '数据段结构异常，连规范化都做不了：' + e.message }); }
     return global.NvSign.verifyText(canon, parsed.sig.sig, parsed.sig.pub).then(function (ok) {
       if (ok) {
@@ -1146,6 +1163,7 @@
           state: 'ok',
           text: '签名校验通过' +
             (when ? ' · ' + when : '') + ' · ' + String(parsed.sig.alg || '') +
+            (devScoped ? ' · 设备清单在签名范围内' : '') +
             (parsed.sig.ephemeral
               ? '\n（签名机用的是临时密钥：这台机器每次都换一把，内容没被改能证明，"是谁签的"靠它认不了）'
               : '')
@@ -1160,7 +1178,7 @@
     });
   }
 
-  function buildHTML(rep, sig, env) {
+  function buildHTML(rep, sig, env, dev) {
     // 有信封（搬运版）：正文只放投影，全量在 env 里。便签原文与心情备注不进明文。
     if (env) rep = previewRep(rep);
     var name = (rep.life && rep.life.nickname) || '未设置';
@@ -1243,6 +1261,11 @@
     if (env) {
       h += '<script type="application/json" id="' + ENV_ID + '">' +
         JSON.stringify(env).replace(/</g, '\\u003c') + '</script>';
+    }
+    // 【2026.12.16 增（方案 15.3）】设备清单单独一段，与数据段同级，随报告一起签
+    if (dev) {
+      h += '<script type="application/json" id="' + DEV_ID + '">' +
+        JSON.stringify(dev).replace(/</g, '\\u003c') + '</script>';
     }
     if (sig) {
       h += '<script type="application/json" id="' + SIGN_ID + '">' +
@@ -1400,7 +1423,7 @@
     return { state: 'known', rec: rec };
   }
 
-  function trustTouch(fp, name, isSelf) {
+  function trustTouch(fp, name, isSelf, meta) {
     var key = String(fp || '').toUpperCase();
     if (!key) return;
     var obj = trustLoad();
@@ -1411,8 +1434,93 @@
     rec.deny = false;
     if (!rec.added) rec.added = rec.used;
     if (isSelf) rec.self = true;
+    // 【2026.12.16 增（方案 15.2 / 表 22）】平台上屏、引荐来源留一层，供清单与列表复用
+    if (meta && meta.platform) rec.platform = String(meta.platform);
+    if (meta && meta.by) rec.by = String(meta.by);
+    if (meta && meta.keepName === false && meta.name) rec.name = String(meta.name);
     obj.devices[key] = rec;
     trustSave(obj);
+  }
+
+  /* ---------- 设备身份与报告里的清单（2026.12.16 增，方案 15.2 / 15.3 / 表 22） ----------
+   * 每台设备第一次导出时给个名字，默认「形态-平台」（网页-Windows / 网页-Android…）；
+   * 名字进签名范围，改一个字节就验不过。清单只列已信任设备、不含永不信任，
+   * 导出端自己排第一并标 role=export，最多 16 台，按最近使用淘汰。 */
+  function devIdOf(fp) { return String(fp || '').toUpperCase().slice(0, 8); }
+
+  function webOsTag() {
+    var ua = String((global.navigator && global.navigator.userAgent) || '');
+    if (/Android/i.test(ua)) return 'Android';
+    if (/iPhone|iPad|iPod/i.test(ua)) return 'iOS';
+    if (/Mac OS X|Macintosh/i.test(ua)) return 'Mac';
+    if (/Windows/i.test(ua)) return 'Windows';
+    if (/Linux/i.test(ua)) return 'Linux';
+    return '未知';
+  }
+
+  function webSelfName() { return '网页-' + webOsTag(); }
+
+  // 与桌面 core\trust.py 的 listing() 同一口径
+  function trustListRows() {
+    var obj = trustLoad();
+    var keys = Object.keys(obj.devices);
+    var rows = keys.filter(function (k) { return !(obj.devices[k] || {}).deny; }).map(function (k) {
+      var r = obj.devices[k] || {};
+      return {
+        id: devIdOf(r.fp || k),
+        name: String(r.name || '未命名设备'),
+        platform: String(r.platform || ''),
+        first_seen: String(r.added || ''),
+        endorsed_by: String(r.by || '本机'),
+        last_seen: String(r.used || ''),
+        role: r.self ? 'export' : 'known',
+        _self: !!r.self
+      };
+    });
+    rows.sort(function (a, b) {
+      if (a._self !== b._self) return a._self ? -1 : 1;
+      return String(b.last_seen || '').localeCompare(String(a.last_seen || ''));
+    });
+    return rows.slice(0, TRUST_MAX).map(function (r) { delete r._self; return r; });
+  }
+
+  // 本机这一段：第一次导出时才起名，之后一直用那个名字（改名走设置页）
+  function webDeviceBlock(fp) {
+    var key = String(fp || '').toUpperCase();
+    if (!key) return null;
+    var obj = trustLoad();
+    var rec = obj.devices[key] || {};
+    if (!rec.self) {
+      rec.fp = key;
+      rec.name = String(rec.name || webSelfName());
+      rec.platform = String(rec.platform || '网页');
+      rec.added = rec.added || trustNow();
+      rec.by = rec.by || '本机';
+      rec.self = true;
+    }
+    rec.used = trustNow();
+    obj.devices[key] = rec;
+    trustSave(obj);
+    var me = {
+      id: devIdOf(key),
+      name: String(rec.name || webSelfName()),
+      platform: String(rec.platform || '网页'),
+      first_seen: String(rec.added || ''),
+      endorsed_by: String(rec.by || '本机'),
+      last_seen: String(rec.used || ''),
+      role: 'export'
+    };
+    var others = trustListRows().filter(function (r) { return r.id !== me.id; });
+    return { v: 1, max: TRUST_MAX, self: me, list: [me].concat(others) };
+  }
+
+  function readDevBlock(text) {
+    var m = String(text || '').match(new RegExp('<script[^>]*id=["\']' + DEV_ID + '["\'][^>]*>([\\s\\S]*?)<\\/script>', 'i'));
+    if (!m) return null;
+    try {
+      var obj = JSON.parse(m[1]);
+      return (obj && obj.self && typeof obj.self === 'object') ? obj : null;
+    } catch (e) { return null; }
   }
 
   function trustDeny(fp, name) {
@@ -1676,17 +1784,22 @@
      密钥存进了 IndexedDB 就是长期身份；file:// 下存不了，只能在这次会话里有一把，
      这种签名照样能证明「签完之后内容没被改」，只是不能拿来认「这是谁签的」，
      所以 sig.ephemeral=true 如实写进签名段，导入端照实说。 */
-  function signTarget(pay, env) {
-    // 【2026.12.16 增（C2-3）】签的是「数据段 + 信封」：换掉或移走信封就会验不过。
-    // 桌面端 core\report_html.py 的 sign_for 用同一个形状，两端必须一致。
-    return env ? { pay: pay, env: env } : pay;
+  function signTarget(pay, env, dev) {
+    // 【2026.12.16 增（C2-3 / 15.3）】签的是「数据段 + 信封 + 设备清单」：
+    // 换掉或移走任何一段都会验不过。桌面端 core\report_html.py 的 sign_for 用同一个形状，
+    // 两端必须一致（{pay, env, dev}，JCS 按 key 排序，不与写入顺序有关）。
+    var parts = ['pay'];
+    var target = { pay: pay };
+    if (env) { target.env = env; parts.push('env'); }
+    if (dev) { target.dev = dev; parts.push('dev'); }
+    return parts.length > 1 ? target : pay;
   }
 
-  function signRep(rep, env) {
+  function signRep(rep, env, dev) {
     if (!global.NvSign || !global.NvCanonical) return Promise.resolve(null);
     return global.NvSign.identity().then(function (id) {
       var payload = payloadOf(rep);
-      return global.NvSign.signText(canonOf(signTarget(payload, env))).then(function (s) {
+      return global.NvSign.signText(canonOf(signTarget(payload, env, dev))).then(function (s) {
         return {
           v: 1,
           alg: s.alg,
@@ -1698,7 +1811,7 @@
           signer: 'web',
           ephemeral: !!id.ephemeral,
           appVersion: rep.meta.appVersion,
-          scope: env ? 'pay+env' : 'pay',
+          scope: 'pay' + (env ? '+env' : '') + (dev ? '+dev' : ''),
           dataFp: global.NvCanonical.fingerprint(payload)
         };
       });
@@ -1725,9 +1838,16 @@
         });
     }
     return envP.then(function (env) {
-      return signRep(rep, env).then(function (sig) {
-        var html = buildHTML(rep, sig, env);
-        return checkBuilt(html, rep, sig, env).then(function (bad) {
+      // 【2026.12.16 增（方案 15.3）】本机首次导出时起名并进信任名单，清单随报告签名。
+      // 拿不到身份（没有 WebCrypto）就不带清单，报告照样出。
+      var devP = (global.NvSign && typeof global.NvSign.identity === 'function')
+        ? global.NvSign.identity().then(function (id) { return webDeviceBlock(id && id.fp); })
+          .catch(function (e) { console.warn('[report] 设备清单没做成', e); return null; })
+        : Promise.resolve(null);
+      return devP.then(function (dev) {
+      return signRep(rep, env, dev).then(function (sig) {
+        var html = buildHTML(rep, sig, env, dev);
+        return checkBuilt(html, rep, sig, env, dev).then(function (bad) {
           // 自检没过就不给下载：一份自己都读不回来的报告，拿出去只是埋雷
           if (bad.length) {
             var e = new Error('导出前自检没过：' + bad.join('；'));
@@ -1735,8 +1855,9 @@
             throw e;
           }
           download(fileName(rep), html);
-          return { rep: rep, html: html, sig: sig, env: env };
+          return { rep: rep, html: html, sig: sig, env: env, dev: dev };
         });
+      });
       });
     });
   }
@@ -1845,11 +1966,14 @@
       var r = obj.devices[k];
       var state = r.deny ? '永不信任' : (r.self ? '本机' : '已信任');
       var when = String(r.used || '').replace('T', ' ').slice(0, 16);
+      // 【2026.12.16 增（方案 15.2）】平台上屏：桌面/网页两条一眼分得开
+      var plat = String(r.platform || '').trim();
       return '<div class="trust-row" data-fp="' + esc(k) + '" ' +
         'style="display:flex;align-items:center;gap:6px;padding:9px 0;border-bottom:1px dashed var(--border);">' +
         '<div style="flex:1;min-width:0;font-size:13px;line-height:1.5;">' +
         '<span>' + esc(r.name || '未命名') + '</span>' +
-        '<span style="color:var(--text-secondary);font-size:11px;">　' + state +
+        '<span style="color:var(--text-secondary);font-size:11px;">' +
+        (plat ? '　' + esc(plat) : '') + '　' + state +
         (when ? '　' + esc(when) : '') + '</span></div>' +
         '<button class="btn btn-ghost btn-sm" data-trust-act="rename" type="button">改名</button>' +
         '<button class="btn btn-ghost btn-sm" data-trust-act="remove" type="button">移出</button>' +
@@ -2093,7 +2217,7 @@
       var text = String(ev.target.result);
       function afterParsed(parsed) {
       // 先验签 + 结构自检，再问用户要不要写。三种结果说三句话，不混成一句「校验失败」
-      sigState(parsed, env).then(function (st) {
+      sigState(parsed, env, dev).then(function (st) {
         var sc = (parsed.kind === 'report' && parsed.payload) ? selfCheckPayload(parsed.payload) : [];
         var cats = parsed.meta.cats || [];
         var omitted = parsed.meta.omitted || [];
@@ -2136,16 +2260,28 @@
             sigLine += '\n来源：' + trustLabel(tst.rec) + '（本机信任列表里认过）';
             trustTouch(tfp, tst.rec && tst.rec.name, tst.rec && tst.rec.self);
           } else {
-            sigLine += '\n来源：陌生设备，不在本机信任列表里';
+            // 【2026.12.16 增（方案 15.2）】名字在签名范围内、改不了，就用它自己报的那个
+            var dSelf = (dev && dev.self) || {};
+            var dName = String(dSelf.name || '').trim();
+            var dPlat = String(dSelf.platform || '').trim();
+            sigLine += dName
+              ? '\n来源：陌生设备「' + dName + '」（报告里自己报的名字，还没认过）'
+              : '\n来源：陌生设备，不在本机信任列表里';
             var yn = global.confirm('这台设备还没认过。\n\n' +
               '是你自己的另一台设备吗？点「确定」加进信任列表，以后它导出的报告只报名字。\n' +
               '点「取消」这次照样能导，只是下次还会提示陌生。');
             if (yn) {
-              var nm = global.prompt('给它起个名字（留空就叫「网页端 · 月-日」）：', '');
-              nm = String(nm || '').trim() || ('网页端 · ' + trustNow().slice(5, 10));
-              trustTouch(tfp, nm, false);
+              var nm = dName || ('网页端 · ' + trustNow().slice(5, 10));
+              if (!dName) {
+                var ask = global.prompt('给它起个名字（留空就叫「网页端 · 月-日」）：', '');
+                nm = String(ask || '').trim() || nm;
+              }
+              trustTouch(tfp, nm, false, { platform: dPlat, by: '本机' });
               sigLine += '\n已加进信任列表：' + nm;
             }
+          }
+          if (dev && dev.list && dev.list.length) {
+            sigLine += '\n这份报告带了设备清单（' + dev.list.length + ' 台，随签名一起，改一台就验不过）。';
           }
         }
 
@@ -2185,6 +2321,8 @@
 
       // 加密搬运版：网页端没有本机钥匙，只能要一句恢复码；解开了才进后面的导入流程
       var env = null;
+      // 【2026.12.16 增（方案 15.3）】清单段与信封同级，先读出来交给验签
+      var dev = readDevBlock(text);
       try { env = readEnvBlock(text); }
       catch (err) { toast('导入失败：' + ((err && err.message) || '信封段读不出来')); return; }
       // 【2026.12.16 增（C1-4 对齐桌面）】信封版本不认识就别硬解，报了再停
@@ -2260,6 +2398,13 @@
     trustRename: trustRename,
     trustLabel: trustLabel,
     trustDevices: function () { return trustLoad().devices; },
+    // 【2026.12.16 增（方案 15.2 / 15.3）】设备身份与清单：清单段读写、本机清单、清单行
+    DEV_ID: DEV_ID,
+    readDevBlock: readDevBlock,
+    webDeviceBlock: webDeviceBlock,
+    trustListRows: trustListRows,
+    devIdOf: devIdOf,
+    webSelfName: webSelfName,
     renderTrustList: renderTrustList,
     openTrustSettings: openTrustSettings,
     sigState: sigState,

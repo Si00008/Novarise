@@ -33,6 +33,8 @@ DATA_ID = "nv-report-data"
 SIGN_ID = "nv-report-sign"
 # 【2026.12.16 新增】信封段（搬运版整段加密），与网页端的 ENV_ID 同名
 ENV_ID = "nv-report-env"
+# 【2026.12.16 新增】设备清单段（方案 15.3 表 22），与网页端的 DEV_ID 同名
+DEV_ID = "nv-report-dev"
 
 # 与网页 core/report.js 的 CATS 逐项一致（id 和顺序都不能改，导入是按 id 认的）
 CATS = [
@@ -317,6 +319,7 @@ def diagnose(text, data_dir="", code=""):
     pay = read_payload(raw)
     env = read_env(raw)
     sig = read_sig(raw)
+    dev = read_dev(raw)
 
     if not pay and not env:
         low = raw.lower()
@@ -400,7 +403,7 @@ def diagnose(text, data_dir="", code=""):
         r["sig_state"] = "bad"
         r["_sig_note"] = "签名段读不出来，文件八成被改过"
     else:
-        st, note = verify_report(pay, sig, env=env)
+        st, note = verify_report(pay, sig, env=env, dev=dev)
         r["sig_state"] = st if st in ("ok", "bad") else "nosig"
         r["_sig_note"] = note
 
@@ -410,11 +413,29 @@ def diagnose(text, data_dir="", code=""):
         r["lines"].append("改过的数据一旦写进库里就收不回来，所以这里直接停。")
         return r
 
-    # 信任列表（2026.12.16 增，C2-1）：签名机是不是自己人。三态：已知 / 陌生 / 永不信任
+    # 设备清单（2026.12.16 增，方案 15.3）：先确认它自称的设备和签名对得上
     from core import trust as _trust
     fp = str(sig.get("fp") or "").upper() if isinstance(sig, dict) else ""
     r["signer_fp"] = fp
     r["signer"] = str((sig or {}).get("signer") or "") if isinstance(sig, dict) else ""
+    r["dev_name"] = ""
+    r["dev_platform"] = ""
+    r["dev_count"] = 0
+    self_dev = {}
+    if isinstance(dev, dict):
+        self_dev = dev.get("self") if isinstance(dev.get("self"), dict) else {}
+        r["dev_name"] = str(self_dev.get("name") or "")
+        r["dev_platform"] = str(self_dev.get("platform") or "")
+        r["dev_count"] = len([x for x in (dev.get("list") or []) if isinstance(x, dict)])
+        if fp and str(self_dev.get("id") or "").upper() not in ("", fp[:8]):
+            r.update({"level": "block", "importable": False,
+                      "title": "清单自称的设备和签名对不上"})
+            r["lines"].append("清单写的是「%s」（%s），签名机却是 %s——两处打架，这份不能认。"
+                              % (r["dev_name"] or "未命名", str(self_dev.get("id") or ""),
+                                 _trust.dev_id_display(fp)))
+            return r
+
+    # 信任列表（2026.12.16 增，C2-1）：签名机是不是自己人。三态：已知 / 陌生 / 永不信任
     r["trust"] = ""
     if fp and r["sig_state"] == "ok" and data_dir:
         tst, rec = _trust.state(fp, data_dir)
@@ -427,9 +448,20 @@ def diagnose(text, data_dir="", code=""):
             return r
         if tst == _trust.KNOWN:
             r["lines"].append("来源：%s（本机信任列表里认过）" % _trust.label(rec))
+        elif r["dev_name"]:
+            # 名字在签名范围内，改不了；但陌生设备的名字只是它自己报的，认过以名单为准
+            r["lines"].append("来源：陌生设备「%s」（报告里自己报的名字，还没认过）"
+                              % r["dev_name"])
+            r["lines"].append("陌生不等于坏，只说明这台机器你还没认过；认过之后就只报名字。")
         else:
             r["lines"].append("来源：陌生设备，不在本机信任列表里")
             r["lines"].append("陌生不等于坏，只说明这台机器你还没认过；认过之后就只报名字。")
+
+    if r["dev_count"]:
+        r["lines"].append("这份报告带了设备清单（%d 台，随签名一起，改一台就验不过）。"
+                          % r["dev_count"])
+    elif isinstance(dev, dict) and "dev" not in str((sig or {}).get("scope") or ""):
+        r["lines"].append("注意：这份里的设备清单不在签名范围内，只能作参考，不能当凭证。")
 
     if env:
         r["importable"] = True
@@ -526,7 +558,7 @@ def has_web_js() -> bool:
 
 def build_html(data, nickname="", mode="move", purpose="backup", cats=None,
                app_version=None, exported_at=None, sign_block=None,
-               pay=None, view_payload=None, env_block=None) -> str:
+               pay=None, view_payload=None, env_block=None, dev_block=None) -> str:
     """导出用的自包含 HTML：数据段 + 网页 report.js + 渲染引导。
 
     view_payload：正文段用哪份数据渲染（搬运版传投影，便签/心情原文已清空）
@@ -566,6 +598,11 @@ def build_html(data, nickname="", mode="move", purpose="backup", cats=None,
         env_html = ('<script type="application/json" id="%s">%s</script>'
                     % (ENV_ID, json.dumps(env_block, ensure_ascii=False).replace("<", "\\u003c")))
 
+    dev_html = ""
+    if dev_block:
+        dev_html = ('<script type="application/json" id="%s">%s</script>'
+                    % (DEV_ID, json.dumps(dev_block, ensure_ascii=False).replace("<", "\\u003c")))
+
     return (
         '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
@@ -573,10 +610,11 @@ def build_html(data, nickname="", mode="move", purpose="backup", cats=None,
         '<script type="application/json" id="%s">%s</script>'
         '%s'
         '%s'
+        '%s'
         '<script>%s</script>'
         '<script>%s</script>'
         '</body></html>'
-    ) % (esc(name), esc(_date_of(pay)), DATA_ID, blob, sig_html, env_html, js, boot)
+    ) % (esc(name), esc(_date_of(pay)), DATA_ID, blob, sig_html, env_html, dev_html, js, boot)
 
 
 def _date_of(pay: dict) -> str:
@@ -605,6 +643,39 @@ def read_sig(text: str):
     return obj
 
 
+def read_dev(text: str):
+    """取设备清单段。没有返回 None；有但读坏了也返回 None（清单坏了按被拆过处理）。"""
+    obj = _json_block(text, DEV_ID)
+    if obj is None or not isinstance(obj.get("self"), dict):
+        return None
+    return obj
+
+
+def device_block(fp: str = "", data_dir: str = "", platform: str = "", name: str = ""):
+    """构造报告里带的设备清单（方案 15.3 表 22）。
+
+    只列已信任设备、不含「永不信任」；导出端自己排第一并标 role=export；
+    名字与平台都进签名范围，改一个字节就验不过。
+    """
+    from core import trust
+    key = str(fp or "").strip().upper()
+    if not key:
+        return None
+    plat = str(platform or trust.self_form())
+    rec = trust.ensure_self(key, data_dir, name=name, platform=plat)
+    me = {
+        "id": trust.dev_id(key),
+        "name": str((rec or {}).get("name") or name or plat),
+        "platform": str((rec or {}).get("platform") or plat),
+        "first_seen": str((rec or {}).get("added") or ""),
+        "endorsed_by": str((rec or {}).get("by") or "本机"),
+        "last_seen": str((rec or {}).get("used") or ""),
+        "role": "export",
+    }
+    others = [r for r in trust.listing(data_dir) if str(r.get("id")) != me["id"]]
+    return {"v": 1, "max": trust.MAX_DEVICES, "self": me, "list": [me] + others}
+
+
 def _json_block(text: str, block_id: str):
     key = 'id="%s"' % block_id
     i = text.find(key)
@@ -626,12 +697,13 @@ def _json_block(text: str, block_id: str):
 
 
 def sign_for(data, nickname="", mode="move", purpose="backup", cats=None,
-             app_version=None, exported_at=None, data_dir="", pay=None, env=None) -> tuple:
+             app_version=None, exported_at=None, data_dir="", pay=None, env=None,
+             dev=None) -> tuple:
     """签这份报告。返回 (签名段 or None, 没签成的原因 or None)。
 
-    签的对象必须和网页端一模一样，2026.12.16 起签的是「数据段 + 信封」：
-      {"pay": <整份 pay>, "env": <信封段>}
-    这样换掉/移走信封就会验不过（C2-3 的验收），而只签数据段时信封是可以被替身的。
+    签的对象必须和网页端一模一样。2026.12.16 起先后纳入信封与设备清单：
+      {"pay": <整份 pay>, "env": <信封段>, "dev": <设备清单>}
+    换掉/移走任何一段都会验不过（C2-3 的验收 + 方案 15.3 的清单签名）。
     """
     if not data_dir:
         return None, "没有数据目录，密钥没处放"
@@ -639,22 +711,31 @@ def sign_for(data, nickname="", mode="move", purpose="backup", cats=None,
     if pay is None:
         pay = payload(data or {}, nickname=nickname, mode=mode, purpose=purpose, cats=cats,
                       app_version=app_version, exported_at=exported_at)
-    target = {"pay": pay, "env": env} if env else pay
+    target = {"pay": pay}
+    parts = ["pay"]
+    if env:
+        target["env"] = env
+        parts.append("env")
+    if dev:
+        target["dev"] = dev
+        parts.append("dev")
+    target = target if len(parts) > 1 else pay
     try:
         sg = sign.sign_text(canonical.canonical(target), data_dir)
         sg["dataFp"] = canonical.fingerprint(pay)
-        sg["scope"] = "pay+env" if env else "pay"
+        sg["scope"] = "+".join(parts)
         sg["appVersion"] = str(pay.get("appVersion") or "")
         return sg, None
     except Exception as e:
         return None, str(e)
 
 
-def verify_report(pay, sig, env=None) -> tuple:
+def verify_report(pay, sig, env=None, dev=None) -> tuple:
     """验报告。返回 (state, 人话)：state ∈ ok / nosig / bad。
 
-    信封在签名范围内（scope = pay+env）时，信封段没了或被换过都会验不过——
-    这正是 C2-3 要的那一条。旧报告 scope 为空，仍按「只签数据段」的老口径验。
+    签名范围按 scope 逐段核对：写了 env 就必须有信封段，写了 dev 就必须有清单段，
+    少一段直接判 bad——这正是 C2-3 与方案 15.3 要的「拆一段就验不过」。
+    旧报告 scope 为空或只有 pay，仍按老口径验，不追溯。
     """
     if not sig:
         return "nosig", "来源未验证：这份没有签名段（旧版报告，或导出时没签成）"
@@ -662,12 +743,19 @@ def verify_report(pay, sig, env=None) -> tuple:
         return "bad", "签名段读不出来，文件八成被改过"
     from core import canonical, sign
     scope = str(sig.get("scope") or "")
+    target = {"pay": pay}
+    parts = ["pay"]
     if "env" in scope:
         if env is None:
             return "bad", "信封段不见了，但签名写的是「数据段 + 信封」——这份被拆过，不能认"
-        target = {"pay": pay, "env": env}
-    else:
-        target = pay
+        target["env"] = env
+        parts.append("env")
+    if "dev" in scope:
+        if dev is None:
+            return "bad", "设备清单不见了，但签名写的是「数据段 + 信封 + 清单」——这份被拆过，不能认"
+        target["dev"] = dev
+        parts.append("dev")
+    target = target if len(parts) > 1 else pay
     try:
         text = canonical.canonical(target)
     except Exception as e:
@@ -681,41 +769,55 @@ def verify_report(pay, sig, env=None) -> tuple:
         note = "签名校验通过%s" % ((" · " + when) if when else "")
         if "env" in scope:
             note += " · 信封在签名范围内"
+        if "dev" in scope:
+            note += " · 设备清单在签名范围内"
         if sig.get("ephemeral"):
             note += "。签名方用的是临时密钥（每次开会换一把），能证明内容没被改，认不了是谁签的"
         return "ok", note
     return "bad", "签名校验不通过：数据段和签名对不上 —— 内容被改过，或者签名机不认识"
 
 
-def check_env_scoped(html: str, data_dir: str = "") -> tuple:
-    """导出自检的一条：信封段存在时，签名范围必须含它。返回 (ok, 人话)。
+def check_scoped(html: str, data_dir: str = "") -> tuple:
+    """导出自检的一条：信封与设备清单都得在签名范围内。返回 (ok, 人话)。
 
-    签的是「全量数据段 + 信封」，所以验的时候要先把信封解开（导出端本机有钥匙，解得开）。
+    签的是「数据段 + 信封 + 清单」，所以验的时候要先把信封解开（导出端本机有钥匙）。
     解不开就不算过——一份自己都开不了的报告，等于没签。
     """
     sig = read_sig(html)
     env = read_env(html)
-    scoped = "env" in str((sig or {}).get("scope") or "")
+    dev = read_dev(html)
+    scope = str((sig or {}).get("scope") or "")
+
+    if dev is not None and "dev" not in scope:
+        return False, "设备清单在文件里，但不在签名范围内（可被换掉）"
+    if "dev" in scope and dev is None:
+        return False, "签名写的是「含设备清单」，但文件里没有清单段——清单被移走了"
+
     if env is None:
         # 签名说含信封、文件里却没有 → 信封被拆掉了，这条也算不过
-        if scoped:
+        if "env" in scope:
             return False, "签名写的是「数据段 + 信封」，但文件里没有信封段——信封被移走了"
         return True, "没有信封段，这项不适用"
     if not sig or sig.get("broken"):
         return False, "有信封但没有签名段，信封不在签名范围内"
-    if "env" not in str(sig.get("scope") or ""):
+    if "env" not in scope:
         return False, "签名只盖了数据段，信封可被替换"
     try:
         pay = open_env(env, data_dir) if data_dir else read_payload(html)
     except Exception as e:
         return False, "信封解不开，没法联验：%s" % e
     try:
-        st, note = verify_report(pay, sig, env=env)
+        st, note = verify_report(pay, sig, env=env, dev=dev)
     except Exception as e:
         return False, "联验出错：%s" % e
     if st != "ok":
         return False, note
     return True, note
+
+
+def check_env_scoped(html: str, data_dir: str = "") -> tuple:
+    """旧名保留：调用方还认这个名字，行为已扩到含设备清单。"""
+    return check_scoped(html, data_dir)
 
 
 def write(path, data, nickname="", mode="move", purpose="backup", cats=None,
@@ -738,19 +840,35 @@ def write(path, data, nickname="", mode="move", purpose="backup", cats=None,
                 view = preview_payload(pay)
             except Exception as e:
                 return False, "导出失败：信封封不起来（%s）" % e
+    # 【2026.12.16 增（方案 15.3）】设备清单：首次导出时给本机起名，随报告一起签
+    dev = None
+    dev_note = ""
+    if data_dir:
+        try:
+            from core import sign as _sign
+            fp = str(_sign.identity(data_dir).get("fp") or "")
+            dev = device_block(fp, data_dir=data_dir)
+        except Exception as e:
+            dev = None
+            dev_note = "；没有带上设备清单（%s）" % e
     sig, err = sign_for(data, nickname=name, mode=mode, purpose=purpose, cats=cats,
-                        data_dir=data_dir, pay=pay, env=env)
+                        data_dir=data_dir, pay=pay, env=env, dev=dev)
     try:
         html = build_html(data, nickname=name, mode=mode, purpose=purpose, cats=cats,
-                          sign_block=sig, pay=pay, view_payload=view, env_block=env)
-        # 2026.12.16 增（C2-3 导出前自检）：信封必须在签名范围内。
-        # 这一条不过就不落盘——一份信封能被替身的报告，签了等于没签。
-        ok_env, why_env = check_env_scoped(html, data_dir)
+                          sign_block=sig, pay=pay, view_payload=view, env_block=env,
+                          dev_block=dev)
+        # 2026.12.16 增（C2-3 / 15.3 导出前自检）：信封与清单都必须在签名范围内。
+        # 这一条不过就不落盘——能被替身的一段，签了等于没签。
+        ok_env, why_env = check_scoped(html, data_dir)
         if not ok_env:
-            return False, "导出失败：自检没过（信封不在签名范围内：%s）" % why_env
+            return False, "导出失败：自检没过（信封/清单不在签名范围内：%s）" % why_env
         with open(path, "w", encoding="utf-8", newline="\n") as f:
             f.write(html)
         note = "；已签名" if sig else ("；未签名（%s）" % err)
+        if dev:
+            n = len(dev.get("list") or [])
+            note += "；设备清单 %d 台（本机「%s」排第一，随签名一起）" % (n, dev["self"]["name"])
+        note += dev_note
         if env:
             note += "；正文已剔除便签原文与心情备注，全量在信封里（同机自动解）；信封在签名范围内"
         return True, "已导出报告到 " + path + note + env_note

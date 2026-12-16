@@ -352,8 +352,11 @@ class Store(QObject):
 
         # 【2026.12.16 新增】先验签再写：没签名段的照常导入（旧报告），
         # 验不过的直接拒，别把改过的数据写进本机
+        # 2026.12.16 补（方案 15.3）：签的范围可能含设备清单，验的时候要一起带上，
+        # 不然「清单被移走」会被误报成签名对不上。
         sig = report_html.read_sig(text)
-        sig_state, sig_note = report_html.verify_report(pay, sig, env=env)
+        dev = report_html.read_dev(text)
+        sig_state, sig_note = report_html.verify_report(pay, sig, env=env, dev=dev)
         if sig_state == "bad":
             return False, "导入被拒：" + sig_note
 

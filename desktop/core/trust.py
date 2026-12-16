@@ -103,7 +103,7 @@ def _trim(devices: dict) -> None:
 
 
 def add(fp: str, name: str = "", data_dir: str = "", note: str = "",
-        self_device: bool = False) -> bool:
+        self_device: bool = False, platform: str = "", by: str = "") -> bool:
     key = str(fp or "").upper()
     if not key:
         return False
@@ -115,6 +115,10 @@ def add(fp: str, name: str = "", data_dir: str = "", note: str = "",
                 "used": _now(), "deny": False})
     if self_device:
         rec["self"] = True
+    if platform:
+        rec["platform"] = str(platform)
+    if by:
+        rec["by"] = str(by)
     rec.setdefault("added", _now())
     devs[key] = rec
     _trim(devs)
@@ -170,6 +174,87 @@ def label(rec: dict) -> str:
     rec = rec or {}
     name = str(rec.get("name") or "").strip()
     return name or "未命名设备"
+
+
+def dev_id(fp: str) -> str:
+    """设备清单里的 id：公钥指纹前 8 位（对应方案 15.2「前 8 位、4-4 分组」）。"""
+    return str(fp or "").strip().upper()[:8]
+
+
+def dev_id_display(fp_or_id: str) -> str:
+    """把 8 位 id 写成 4-4 两组，给界面用。"""
+    s = dev_id(fp_or_id)
+    return (s[:4] + "-" + s[4:]) if len(s) == 8 else s
+
+
+PLATFORM_DESKTOP = "桌面"
+
+
+def _os_tag() -> str:
+    import platform as _plat
+    sysname = _plat.system() or ""
+    return {"Windows": "Windows", "Darwin": "Mac", "Linux": "Linux"}.get(sysname, sysname or "未知")
+
+
+def self_form() -> str:
+    """平台那一格（方案 15.3）：桌面 / 网页 / 小程序 / APP。"""
+    return PLATFORM_DESKTOP
+
+
+def self_platform() -> str:
+    """默认设备名，按「形态-平台」给（方案 15.2）。"""
+    return PLATFORM_DESKTOP + "-" + _os_tag()
+
+
+def ensure_self(fp: str, data_dir: str = "", name: str = "", platform: str = "") -> dict:
+    """本机这一条：首次导出时登记（方案 15.2 设备名在首次导出时生成）。
+
+    存在的就不动名字，只补平台与首次时间；名字改过就一直是改后的那个。
+    """
+    key = str(fp or "").upper()
+    if not key:
+        return {}
+    obj = load(data_dir)
+    devs = obj.setdefault("devices", {})
+    rec = devs.get(key) or {}
+    rec.setdefault("fp", key)
+    rec.setdefault("name", str(name or self_platform()))
+    rec.setdefault("platform", str(platform or self_form()))
+    rec.setdefault("added", _now())
+    rec.setdefault("by", "本机")
+    rec["self"] = True
+    rec.setdefault("deny", False)
+    rec["used"] = _now()
+    devs[key] = rec
+    _trim(devs)
+    save(data_dir, obj)
+    return rec
+
+
+def listing(data_dir: str = "") -> list:
+    """报告里带的设备清单（方案 15.3 表 22 字段）。
+
+    只列已信任设备，不列「永不信任」那条；导出端自己标 role=export；
+    上限 16 台，超出按最近一次使用淘汰——和名单本身同一套口径。
+    """
+    obj = load(data_dir)
+    rows = []
+    for k, v in (obj.get("devices") or {}).items():
+        v = v or {}
+        if v.get("deny"):
+            continue
+        rows.append({
+            "id": dev_id(k),
+            "name": str(v.get("name") or "未命名设备"),
+            "platform": str(v.get("platform") or ""),
+            "first_seen": str(v.get("added") or ""),
+            "endorsed_by": str(v.get("by") or ("本机" if v.get("self") else "")),
+            "last_seen": str(v.get("used") or ""),
+            "role": "export" if v.get("self") else "known",
+        })
+    rows.sort(key=lambda r: str(r.get("last_seen") or ""), reverse=True)
+    rows.sort(key=lambda r: 0 if r.get("role") == "export" else 1)
+    return rows[:MAX_DEVICES]
 
 
 def devices(data_dir: str) -> list:
