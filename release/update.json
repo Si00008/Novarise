@@ -1,9 +1,9 @@
 {
-  "version": "1.0.1041",
-  "url": "https://si00008.github.io/Novarise/release/Novarise-setup_1.0.1041.exe",
-  "sha256": "3ccd1449553ad07013dac7715b7cbb46aea506debc2e7d1a20cb880ac842ca09",
-  "size": 35304131,
-  "notes": "撤回桌面端心情页的月历：桌面原本就没有整月日期，按「没日期就不加」还原成右下空白，桌面临时不再有节日 / 节气展示 心情页行为回到 1.0.1039：今日心情 / 历史记录 / 右下空白，右键、删除、导出等原样 节日 / 节气只留在网页端：同一份 `calendar_cn` 数据继续由网页端引用，网页版当轮走到 2.8.13（月历标节日）与 2.8.14（格子三段重排、便签开关修好）",
+  "version": "1.0.1057",
+  "url": "https://si00008.github.io/Novarise/release/Novarise-setup_1.0.1057.exe",
+  "sha256": "2e191d9371dc5a38541d62e80247262ad69b19ed46ea465faad12a82267acd8a",
+  "size": 35414514,
+  "notes": "1.0.1057",
   "channel": "stable",
   "forced": false
 }
