@@ -350,8 +350,8 @@ class Store(QObject):
         if pay.get("schema") != "novarise.report":
             return False, "不是冉星报告（schema=%s）" % pay.get("schema")
 
-        # 【2026.12.16 新增】先验签再写：没签名段的照常导入（旧报告），
-        # 验不过的直接拒，别把改过的数据写进本机
+        # 【2026.12.16 新增】先验签再写；【2026.12.17 改】报告一律要签名——
+        # 没有签名段也不再放行（来源与完整性都无从判断），验不过的直接拒
         # 2026.12.16 补（方案 15.3）：签的范围可能含设备清单，验的时候要一起带上，
         # 不然「清单被移走」会被误报成签名对不上。
         sig = report_html.read_sig(text)
@@ -359,6 +359,9 @@ class Store(QObject):
         sig_state, sig_note = report_html.verify_report(pay, sig, env=env, dev=dev)
         if sig_state == "bad":
             return False, "导入被拒：" + sig_note
+        if sig_state == "nosig":
+            return False, ("导入被拒：这份报告没有签名段，来源和完整性都查不了。"
+                           "要导就用当时那台设备上新版重新导出一次。")
 
         life = pay.get("data") if isinstance(pay.get("data"), dict) else {}
         keys = [k for k in ("todos", "checkins", "checkinLog", "mood", "notes", "quote")

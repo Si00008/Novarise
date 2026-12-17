@@ -413,6 +413,15 @@ def diagnose(text, data_dir="", code=""):
         r["lines"].append("改过的数据一旦写进库里就收不回来，所以这里直接停。")
         return r
 
+    # 【2026.12.17 增】报告一律要签名：没有签名段也算不能认（来源、完整性都无从判断）。
+    # 只限「报告」，旧版 JSON 备份与游戏档案是另一条路（storage.peek_import 的 legacy 分支）。
+    if r["sig_state"] == "nosig":
+        r.update({"level": "block", "importable": False, "title": "没有签名，导入被拒"})
+        r["lines"].append("这份报告没有签名段：谁做的、签完之后有没有被改，都无从判断。")
+        r["lines"].append("口径是「报告必须有签名」，所以这里直接停，一个字都不写。")
+        r["lines"].append("要用这份数据，就在当时那台设备上用新版重新导出一次，再拿新的来导。")
+        return r
+
     # 设备清单（2026.12.16 增，方案 15.3）：先确认它自称的设备和签名对得上
     from core import trust as _trust
     fp = str(sig.get("fp") or "").upper() if isinstance(sig, dict) else ""
