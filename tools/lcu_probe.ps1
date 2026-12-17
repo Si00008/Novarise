@@ -1,6 +1,7 @@
 ﻿# LCU 探针（PowerShell 版，只读）
-# 读：当前阶段 / 登录账号 / 双方阵容 / 对面五人的名字与段位 / 对面近 N 场战绩 / 对局中 2999 实时数据
+# 读：当前阶段 / 登录账号 / 双方阵容（选人或对局前）/ 对面五人的名字与段位 / 对面近 N 场战绩
 # 全程只 GET，不改设置、不发操作指令。
+# 不含任何对局内实时数据（不碰 2999 端口），只在 BP 与进游戏前工作。
 #
 # 用法：
 #   powershell -NoProfile -ExecutionPolicy Bypass -File lcu_probe.ps1
@@ -146,23 +147,7 @@ if ($out.theirTeam) {
     $out.theirStats = $their
 }
 
-# ---- 6. 对局中再试 2999（实时 KDA；不通不影响上面）
-if ($out.phase -eq "InProgress") {
-    $live = (& curl.exe -s -m 6 --noproxy "*" "http://127.0.0.1:2999/liveclientdata/allgamedata") -join ""
-    if ($live) {
-        try {
-            $lj = $live | ConvertFrom-Json
-            $lv = @()
-            foreach ($p in $lj.allPlayers) {
-                $lv += [ordered]@{ team = $p.team; champion = $p.championName; level = $p.level
-                                   k = $p.scores.kills; d = $p.scores.deaths; a = $p.scores.assists
-                                   cs = $p.scores.creepScore; pos = $p.position }
-            }
-            $out.live = $lv
-            $out.gameTime = [math]::Round($lj.gameData.gameTime / 60, 1)
-        } catch { $out.liveError = "2999 返回不是 JSON" }
-    } else { $out.liveError = "2999 连不上（端口在听但请求超时），没有实时 KDA" }
-}
+# ---- 6. 到此为止：不读任何对局内实时数据
 
 $out.ok = $true
 if ($Json) { $out | ConvertTo-Json -Depth 8; exit 0 }
@@ -189,8 +174,3 @@ foreach ($s in $out.theirStats) {
     }
     if ($s.tier) { Write-Output ("       段位 " + $s.tier) }
 }
-
-if ($out.live) {
-    Write-Output ("--- 实时（" + $out.gameTime + " 分钟）")
-    foreach ($p in $out.live) { Write-Output ("  {0,-6} {1,-16} Lv{2,-3} {3}/{4}/{5} 补刀{6}" -f $p.team, $p.champion, $p.level, $p.k, $p.d, $p.a, $p.cs) }
-} elseif ($out.liveError) { Write-Output ("--- " + $out.liveError) }
