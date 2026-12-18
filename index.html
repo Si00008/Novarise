@@ -480,6 +480,8 @@
         <!-- 上传本地图片：同样是 label for，微信里点得开（JS 触发隐藏 input 会被拦） -->
         <label class="upload-btn" for="avatarFileInput">📷 上传本地图片</label>
         <input type="file" id="avatarFileInput" class="file-pick" accept="image/*">
+        <!-- 【2026.12.18 增】一行实情：原图保存 / 超线等比缩（都没裁切） -->
+        <div class="avatar-meta" id="avatarMeta"></div>
         <!-- 网络图片 URL -->
         <input type="text" class="text-input avatar-url-input" id="avatarUrlInput" placeholder="粘贴图片链接（https://...）">
       </div>
@@ -587,6 +589,7 @@
     </div>
 
     <div class="settings-actions">
+      <button class="btn btn-ghost" id="dataAuditBtn" type="button">🩺 数据体检</button>
       <button class="btn btn-ghost" id="clearCheckinsBtn">清空所有打卡项</button>
     </div>
     <!-- 【2026.12.06 改（R64/R65）】导出收敛成一颗「导出报告」，导入一颗「导入报告」；
@@ -603,6 +606,24 @@
     </div>
     <p class="set-hint">导入没反应？微信里点右上角「···」→「在浏览器打开」再试。</p>
     <input type="file" id="importReportFile" class="file-pick" accept=".html,.json,text/html,application/json,text/plain">
+  </div>
+</div>
+
+<!-- 【2026.12.18 增，台账 R194 / T151】数据体检：只读弹层。
+     列的是「数据自己跟自己矛盾」的地方（K1–K6 + F1 读源核对），只报不改，
+     不会替你动数据；规矩写在 core/audit.js 顶部。 -->
+<div class="rpt-overlay" id="auditOverlay">
+  <div class="rpt-card" role="dialog" aria-modal="true" aria-labelledby="auditTitle">
+    <div class="rpt-hd">
+      <h3 id="auditTitle">🩺 数据体检</h3>
+      <button class="settings-close" id="auditClose" type="button">✕</button>
+    </div>
+    <p class="set-hint" id="auditSummary">—</p>
+    <div id="auditList" class="audit-list"></div>
+    <div class="settings-actions">
+      <button class="btn btn-ghost" id="auditRerun" type="button">重新体检</button>
+    </div>
+    <p class="set-hint">只读：体检不会修数据、不会写库。有疑问的先导出报告备份，再决定要不要动。</p>
   </div>
 </div>
 
@@ -823,20 +844,29 @@
     <button id="aiChatSend" type="button" class="btn" style="padding:9px 14px;white-space:nowrap;">发送</button>
   </div>
 </div>
-<script src="core/errors.js?v=2.8.20"></script>
-<script src="core/shared.js?v=2.8.20"></script>
+<script src="core/errors.js?v=2.8.26"></script>
+<script src="core/shared.js?v=2.8.26"></script>
 <!-- 【2026.12.08 新增】全局撤销层：必须排在业务脚本之前，先把存储入口拦住 -->
-<script src="core/undo.js?v=2.8.20"></script>
-<script src="core/archive.js?v=2.8.20"></script>
+<script src="core/undo.js?v=2.8.26"></script>
+<script src="core/archive.js?v=2.8.26"></script>
 <!-- 【2026.12.16 新增】报告保护第一步：规范化 → 签名，必须在 report.js 之前 -->
-<script src="core/canonical.js?v=2.8.20"></script>
-<script src="core/sign.js?v=2.8.20"></script>
-<script src="modules/game/game.js?v=2.8.20"></script>
-<script src="core/panel.js?v=2.8.20"></script>
-<script src="core/datepicker.js?v=2.8.20"></script>
-<script src="modules/ai/ai.js?v=2.8.20"></script>
-<script src="modules/life/calendar_cn.js?v=2.8.20"></script>
-<script src="modules/life/app.js?v=2.8.20"></script>
-<script src="core/report.js?v=2.8.20"></script>
+    <!-- 【2026.12.18 增】点头像预览看大图：放在 body 末尾，避开设置面板的动画/滚动容器 -->
+    <div class="avatar-lightbox" id="avatarLightbox">
+      <img id="avatarLightboxImg" alt="头像大图">
+      <span>点空白处关闭</span>
+    </div>
+
+<script src="core/canonical.js?v=2.8.26"></script>
+<script src="core/sign.js?v=2.8.26"></script>
+<script src="modules/game/game.js?v=2.8.26"></script>
+<script src="core/panel.js?v=2.8.26"></script>
+<script src="core/datepicker.js?v=2.8.26"></script>
+<script src="modules/ai/ai.js?v=2.8.26"></script>
+<script src="modules/life/calendar_cn.js?v=2.8.26"></script>
+<!-- 【2026.12.18 新增】某天事实的唯一取数入口，必须排在 app.js 与 report.js 之前 -->
+<script src="core/dayfacts.js?v=2.8.26"></script>
+  <script src="core/audit.js?v=2.8.26"></script>
+<script src="modules/life/app.js?v=2.8.26"></script>
+<script src="core/report.js?v=2.8.26"></script>
 </body>
 </html>

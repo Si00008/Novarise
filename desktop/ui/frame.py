@@ -52,11 +52,18 @@ QFrame#WinRoot[max="true"] {{
 QWidget#TitleBar {{
     background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
         stop:0 {title_from}, stop:1 {title_to});
-    border-top-left-radius: {radius_in}px;
+    border-top-left-radius: 0;
     border-top-right-radius: {radius_in}px;
     border-bottom: 1px solid {border};
 }}
 QWidget#TitleBar[max="true"] {{
+    border-radius: 0;
+}}
+QFrame#Side {{
+    border-top-left-radius: {radius_in}px;
+    border-bottom-left-radius: {radius_in}px;
+}}
+QFrame#Side[max="true"] {{
     border-radius: 0;
 }}
 QLabel#TitleText {{
@@ -82,7 +89,7 @@ QPushButton#WinClose:hover {{
     color: #FFFFFF;
 }}
 QFrame#WinRoot QStatusBar {{
-    border-bottom-left-radius: {radius}px;
+    border-bottom-left-radius: 0;
     border-bottom-right-radius: {radius}px;
     padding: 1px 14px 4px 14px;
 }}
@@ -98,6 +105,10 @@ class TitleBar(QWidget):
     """标题栏：图标 + 名字 + 最小化 / 最大化 / 关闭。
 
     按钮不抢焦点（NoFocus），否则点一下最大化会把正在输入的光标弄丢。
+
+    2026-12-18：不再显示「冉星 版本号」。这一条现在只占右侧内容区的宽度，
+    左边一整条让给侧栏（侧栏顶到窗口顶部，与标题栏同一高度贯通）。
+    所以 title 传空串时，图标和文字都不建，只留拖拽区 + 三个窗口按钮。
     """
 
     def __init__(self, win, title: str = "", icon_path: str = ""):
@@ -110,16 +121,18 @@ class TitleBar(QWidget):
         lay.setContentsMargins(14, 0, 8, 0)
         lay.setSpacing(9)
 
-        if icon_path:
-            pix = QPixmap(icon_path)
-            if not pix.isNull():
-                lab = QLabel(self)
-                lab.setPixmap(pix.scaled(22, 22, Qt.KeepAspectRatio, Qt.SmoothTransformation))
-                lay.addWidget(lab)
+        self.title = None
+        if title:
+            if icon_path:
+                pix = QPixmap(icon_path)
+                if not pix.isNull():
+                    lab = QLabel(self)
+                    lab.setPixmap(pix.scaled(22, 22, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+                    lay.addWidget(lab)
 
-        self.title = QLabel(title, self)
-        self.title.setObjectName("TitleText")
-        lay.addWidget(self.title)
+            self.title = QLabel(title, self)
+            self.title.setObjectName("TitleText")
+            lay.addWidget(self.title)
         lay.addStretch(1)
 
         self.btn_min = self._btn("─", "WinMin", self.win.showMinimized)
@@ -182,15 +195,23 @@ class WinRoot(QFrame):
 
     def set_maximized(self, maxed: bool) -> None:
         self.setProperty("max", "true" if maxed else "false")
-        for w in (self, ):
-            w.style().unpolish(w)
-            w.style().polish(w)
-        if self.layout() and self.layout().itemAt(0):
-            bar = self.layout().itemAt(0).widget()
-            if isinstance(bar, TitleBar):
-                bar.style().unpolish(bar)
-                bar.style().polish(bar)
-                bar.set_max_icon(maxed)
+        self.style().unpolish(self)
+        self.style().polish(self)
+        # 2026-12-18：标题栏不再是最外层第一个控件（它现在和内容并排在右侧列里），
+        # 别再按下标去取 widget——那样拿到的是 QLayoutItem，isinstance 恒为假，
+        # 最大化图标就一直不切换。按类型找。
+        bar = self.findChild(TitleBar)
+        if bar is not None:
+            bar.setProperty("max", "true" if maxed else "false")
+            bar.style().unpolish(bar)
+            bar.style().polish(bar)
+            bar.set_max_icon(maxed)
+        # 侧栏现在通到窗口左上/左下角，最大化时也得把圆角归零，不然贴屏幕会露缝
+        side = self.findChild(QFrame, "Side")
+        if side is not None:
+            side.setProperty("max", "true" if maxed else "false")
+            side.style().unpolish(side)
+            side.style().polish(side)
         self.shadow.setEnabled(not maxed)
 
 

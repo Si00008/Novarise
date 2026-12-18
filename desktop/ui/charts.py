@@ -12,14 +12,17 @@
 items 每项是一个 dict：{"kind": "all|part|none|blank|mood-good|mood-plain|mood-bad|done|undone"}，
 可带 "today": True 让那天的日字高亮。
 """
-from PySide6.QtCore import QRectF, QSize, Qt
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
 # 与报告网页版同一套观感：浅底卡片上一组圆角方块，颜色只承担「状态」这一件事
+# 【2026.12.18 改】打卡 7 天链加 soft（点过但没全达标）：浅底 + 中央一枚 5px 淡点，
+# 与网页 .jv-cells i.soft 同形；原来的 part（至少一项达标）保留映射，老调用不炸。
 FILL = {
     "all": "#7FC8F8",
     "part": "#A9D8F5",
+    "soft": "#EDF2FA",
     "none": "#E8EEF6",
     "blank": "#F2F5FA",
     "done": "#7FC8F8",
@@ -32,6 +35,7 @@ FILL = {
 STROKE = {
     "all": "#5FB4EE",
     "part": "#8CC8EE",
+    "soft": "#D9E4F2",
     "none": "#DCE4EF",
     "blank": "#E6EBF3",
     "done": "#5FB4EE",
@@ -107,6 +111,18 @@ class ChainBar(QWidget):
                 pen2.setWidthF(1.4)
                 p.setPen(pen2)
                 p.drawRoundedRect(rect.adjusted(0.6, 0.6, -0.6, -0.6), radius, radius)
+
+            if kind == "soft":
+                # 【2026.12.18 增】点过没打满：浅底里点一枚 5px 淡点。
+                # 透明度和直径都跟网页 .jv-cells i.soft 的 ::after 对齐
+                # （5px / opacity .42），两端一眼是同一个记号。
+                # 迷你条只有 10px 高，点先不画，免得糊成一团。
+                if not self._mini:
+                    dot = QColor(self._today_color)
+                    dot.setAlphaF(0.42)
+                    p.setPen(Qt.NoPen)
+                    p.setBrush(dot)
+                    p.drawEllipse(QPointF(rect.center().x(), rect.center().y()), 2.5, 2.5)
 
         if self._labels:
             f = QFont(self.font())

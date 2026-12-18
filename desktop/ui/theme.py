@@ -67,6 +67,25 @@ QLabel#H1 {{ font-size: 20px; font-weight: 600; }}
 QLabel#H2 {{ font-size: 15px; font-weight: 600; }}
 QLabel#Muted {{ color: {text2}; }}
 QLabel#Dim {{ color: {text3}; font-size: 12px; }}
+/* 【2026.12.18 增】打卡三态：达标 / 点过未达标 / 没点（没点继续用 #Dim） */
+QLabel#Ok {{ color: {primary}; font-weight: 600; }}
+QLabel#Soft {{ color: {text2}; }}
+/* 三态那枚状态点：颜色只在这里定，深浅色与主题色切换自动跟上
+   达标=主题色实心、点过未达标=次要灰实心（相当于网页 opacity .42 的淡点）、没点=边线色空心 */
+QLabel#DotOk {{ color: {primary}; font-size: 13px; }}
+QLabel#DotSoft {{ color: {text3}; font-size: 13px; }}
+QLabel#DotNone {{ color: {border}; font-size: 13px; }}
+/* 【2026.12.18 增，台账 R198】设置页头像预览框：圆角方形 + 细边，
+   和网页端 .avatar-preview-sm 同一族观感；桌面这边多两点——点一下看大图、
+   图片可以直接拖进来。悬停只换描边，不换底色，免得像一颗按钮抢焦点 */
+QLabel#AvatarBox {{
+    background: {input};
+    border: 1px solid {border};
+    border-radius: 14px;
+    font-size: 24px;
+    font-family: "Segoe UI Emoji", "Microsoft YaHei UI";
+}}
+QLabel#AvatarBox:hover {{ border-color: {primary}; }}
 
 QFrame#Card {{
     background: {card};

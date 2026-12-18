@@ -265,18 +265,32 @@ class HomePage(BasePage):
         return [mon + datetime.timedelta(days=i) for i in range(7)]
 
     def _day_state(self, day: str, habits: list, log: dict) -> str:
-        """一天里打卡的整体状态：全达标 / 有一项 / 一项没打到 / 没有打卡项。"""
+        """一天里打卡的整体状态（2026.12.18 定的基准口径，网页端向这里对齐）。
+
+        · all  = 当天打卡项全部到目标（met == len(habits)）
+        · soft = 点过，但没打满（touched > 0 且 met < len(habits)）
+        · none = 一项都没点
+        · blank = 这天没有打卡项
+
+        【2026.12.18 定稿】用户原话「按照桌面端的（全部打满才算达标，用颜色深浅表示
+        状态）」，所以这里是基准：全打满才是深色实心；打了但没打满（哪怕只差一项）
+        落 soft，浅底带一枚淡点；一点没点留空洞。网页 modules/life/app.js 的
+        renderJourney 按同一条改（ok = hit >= total），两端逐字对应。
+        """
         if not habits:
             return "blank"
-        met = 0
+        met = touched = 0
         for h in habits:
             tgt = max(1, int(h.get("target", 1) or 1))
-            if habit_count_on(h, day, log) >= tgt:
+            c = habit_count_on(h, day, log)
+            if c >= tgt:
                 met += 1
+            if c > 0:
+                touched += 1
         if met >= len(habits):
             return "all"
-        if met > 0:
-            return "part"
+        if touched > 0:
+            return "soft"
         return "none"
 
     def render_journey(self) -> None:
@@ -302,21 +316,22 @@ class HomePage(BasePage):
         # ---- 打卡 ----
         states = [self._day_state(s, habits, log) for s in day_s]
         past = states[:elapsed]
-        met_days = sum(1 for s in past if s in ("all", "part"))
+        # 2026.12.18：all / soft 都算「这天动过」，用来数 met_days 与连击
+        met_days = sum(1 for s in past if s in ("all", "soft"))
         # 今天还没打不算断：从昨天往前数。否则每天早上一睁眼，昨日还连着 5 天的
         # 记录会先变成「还没接上」，得等今天打完才回来，读起来像断了。
         streak = 0
         i = len(past) - 1
-        if self._week_offset == 0 and i >= 0 and day_s[i] == today and past[i] not in ("all", "part"):
+        if self._week_offset == 0 and i >= 0 and day_s[i] == today and past[i] not in ("all", "soft"):
             i -= 1
-        while i >= 0 and past[i] in ("all", "part"):
+        while i >= 0 and past[i] in ("all", "soft"):
             streak += 1
             i -= 1
         big, sub = self.val_check
         big.setText("%d/%d" % (met_days, elapsed) if elapsed else "—")
         sub.setText(("连着 %d 天" % streak) if streak else ("还没开始" if not met_days else "最近断了"))
         self.bar_check.set_items(
-            [{"kind": ("done" if s in ("all", "part") else "undone")} for s in past[:elapsed]])
+            [{"kind": ("done" if s in ("all", "soft") else "undone")} for s in past[:elapsed]])
 
         # ---- 待办 ----
         week_todos = [t for t in todos if str(t.get("date") or "") in day_s]
@@ -373,7 +388,7 @@ class HomePage(BasePage):
             before = states[:i]
             streak = 0
             for s in reversed(before):
-                if s in ("all", "part"):
+                if s in ("all", "soft"):
                     streak += 1
                 else:
                     break
@@ -393,7 +408,7 @@ class HomePage(BasePage):
         breaks = [i for i, s in enumerate(states) if s == "none"]
         longest = cur = 0
         for s in states:
-            cur = cur + 1 if s in ("all", "part") else 0
+            cur = cur + 1 if s in ("all", "soft") else 0
             longest = max(longest, cur)
         if not breaks:
             return "这一周七天都接上了，最长连着 %d 天。" % longest

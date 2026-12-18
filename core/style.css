@@ -591,6 +591,56 @@ body {
 .jv-cells i.gap::after {
   content: ""; position: absolute; inset: 11px 0; border-bottom: 1px dashed var(--border);
 }
+/* 【2026.12.18 增】三态里的中间态：点过但没达标——浅底 + 一枚淡色小点，
+   与「完全没点」的虚线空洞分开，也不抢「达标」的实心主题色 */
+.jv-cells i.soft { background: #EEF2F7; }
+.jv-cells i.soft::after {
+  content: ""; position: absolute; left: 50%; top: 50%; width: 5px; height: 5px;
+  margin: -2.5px 0 0 -2.5px; border-radius: 50%; background: var(--primary); opacity: 0.42;
+}
+[data-theme="dark"] .jv-cells i.soft { background: rgba(255,255,255,0.07); }
+
+/* 【2026.12.18 新增】格子里写「情况」：日期在上、情况在下，左右居中靠底部
+   贴底但留 5px 呼吸（用户要求「不要贴底」）；日期次级灰、情况主题色
+   格子底换成主题色低透明度，这样即使当天达标也压得住字 */
+.jv-cells i[data-jvday] { cursor: pointer; }
+.jv-cells i.has-note {
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+  padding-bottom: 5px; box-sizing: border-box;
+  background: rgba(var(--primary-rgb), 0.12);
+}
+.jv-cells i.has-note::after { content: none; }
+.jv-cells i.has-note b {
+  font-size: 9px; font-weight: 500; line-height: 1.05; letter-spacing: 0.2px;
+  color: var(--text-secondary); font-style: normal;
+}
+.jv-cells i.has-note span {
+  font-size: 9.5px; font-weight: 600; line-height: 1.1; color: var(--primary);
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+[data-theme="dark"] .jv-cells i.has-note { background: rgba(var(--primary-rgb), 0.22); }
+
+/* 点格子弹出的小气泡：7 种情况 + 清除 */
+.jv-note-pop {
+  position: fixed; z-index: 130; width: 216px; padding: 8px;
+  display: grid; grid-template-columns: 1fr 1fr; gap: 2px 4px;
+  max-height: min(56vh, 360px); overflow-y: auto;
+  background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.14);
+}
+.jv-note-pop-h, .jv-note-opt.clear { grid-column: 1 / -1; }
+.jv-note-pop-h { font-size: 11px; color: var(--text-secondary); padding: 2px 6px 5px; }
+.jv-note-opt {
+  appearance: none; -webkit-appearance: none; border: none; background: transparent;
+  text-align: left; font: inherit; font-size: 12.5px; line-height: 1.2; padding: 7px 8px;
+  border-radius: 8px; color: var(--text); cursor: pointer;
+}
+.jv-note-opt:hover { background: rgba(var(--primary-rgb), 0.10); }
+.jv-note-opt.on { background: rgba(var(--primary-rgb), 0.16); color: var(--primary); font-weight: 600; }
+.jv-note-opt.clear {
+  color: var(--text-secondary); border-top: 1px solid var(--border);
+  border-radius: 0 0 8px 8px; margin-top: 3px;
+}
 
 /* 星期标注：夹在两排图中间，同时给上下两排定列 */
 .jv-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin: 6px 0 9px; }
@@ -688,6 +738,11 @@ body {
   background: var(--bg); color: var(--text); border: 1px dashed var(--border);
   border-radius: 8px; cursor: pointer;
 }
+/* 【2026.12.18 增】按下到系统文件框弹出之间那几秒的即时反馈：文字改「正在打开…」+ 置灰，
+   置灰期间再点不生效（pointer-events:none），免得开两个框 */
+.upload-btn.opening {
+  opacity: .62; pointer-events: none; border-style: solid;
+}
 .settings-actions { display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
 .settings-actions .btn { flex: 1; min-width: 120px; }
 /* 【2026.12.04 新增】导入按钮改成 label 后要保证它长得跟按钮一样、手指点得到 */
@@ -695,6 +750,25 @@ body {
   display: inline-flex; align-items: center; justify-content: center;
   text-align: center; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent;
 }
+/* 【2026.12.18 增】头像实情小字：原图 / 超线等比缩（都没裁切） */
+.avatar-meta {
+  font-size: 10.5px; line-height: 1.5; color: var(--text-secondary);
+  margin-top: 6px; word-break: break-all;
+}
+/* 点预览看大图 */
+.avatar-preview-sm { cursor: zoom-in; }
+.avatar-lightbox {
+  display: none; position: fixed; inset: 0; z-index: 200;
+  background: rgba(0,0,0,0.78); align-items: center; justify-content: center;
+  flex-direction: column; gap: 12px; padding: 24px;
+}
+.avatar-lightbox.open { display: flex; }
+.avatar-lightbox img {
+  max-width: min(80vw, 720px); max-height: 78vh; border-radius: 12px;
+  box-shadow: 0 10px 40px rgba(0,0,0,0.4); background: #fff;
+}
+.avatar-lightbox span { font-size: 11px; color: rgba(255,255,255,0.72); }
+
 /* 选文件的 input 不能 display:none（微信会拦），改成缩到 1px、透明、不占位，仍在文档流里 */
 .file-pick {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
@@ -1442,6 +1516,8 @@ body {
   display: inline-block; vertical-align: middle;
 }
 .checkin-readonly-tip { font-size: 12px; color: var(--text-secondary); }
+/* 【2026.12.18 新增】看历史日期时，那行提示改成「补记 M-D」 */
+.checkin-history-tip { font-size: 12px; color: var(--text-secondary); }
 
 /* 每日一句：搜索 + 自定义输入 + 收藏 操作栏 */
 .quote-input-row { display: flex; gap: 8px; align-items: center; margin-top: 12px; flex-wrap: wrap; }
@@ -2354,3 +2430,11 @@ body {
 .drop-box .ico { font-size: 34px; line-height: 1; margin-bottom: 10px; }
 .drop-box .t { font-size: 16px; font-weight: 600; margin-bottom: 6px; }
 .drop-box .s { font-size: 12.5px; color: rgba(255,255,255,0.78); line-height: 1.6; }
+/* 【2026.12.18 增，台账 R194】数据体检弹层里的清单：只读、按级别着色 */
+.audit-list{max-height:46vh;overflow:auto;margin-top:6px;display:flex;flex-direction:column;gap:6px}
+.audit-item{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;line-height:1.5;
+  padding:7px 9px;border-radius:8px;background:#f6f8fb;border:1px solid #e9eff6;color:#4a5563}
+.audit-item .code{flex:0 0 auto;font-size:11px;color:#8b9aab;font-variant-numeric:tabular-nums}
+.audit-item.warn{background:#fff8ed;border-color:#f6e2c3;color:#8a6320}
+.audit-item.error{background:#fdf0f0;border-color:#f3d3d3;color:#8f3b3b}
+.audit-item.ok{background:#effaf2;border-color:#d6efe0;color:#3f7d49}

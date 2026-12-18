@@ -1,9 +1,9 @@
 {
-  "version": "1.0.1057",
-  "url": "https://si00008.github.io/Novarise/release/Novarise-setup_1.0.1057.exe",
-  "sha256": "2e191d9371dc5a38541d62e80247262ad69b19ed46ea465faad12a82267acd8a",
-  "size": 35414514,
-  "notes": "1.0.1057",
+  "version": "1.0.1069",
+  "url": "https://si00008.github.io/Novarise/release/Novarise-setup_1.0.1069.exe",
+  "sha256": "3865102dff42c55679fa17535350ad5d5af44a60f2dbef4b159677d0cf8e3823",
+  "size": 35459353,
+  "notes": "**历史头像**：换下来的原图不再删，按时间记进 `data.json` 的 `avatarHistory`（最新在前，最多 20 张）。设置页「个人」多一条圆钮，点一下就把那张切回当前，当前那张套一圈主题色；张数超了淘汰最旧的一张并删掉它的文件，当前那张永远保住 **同一张不重复占盘**：按 sha256 认图，重复上传同一张只把那一条提到最前，不再复制第二份 **安装目录也留一份**：打包后 exe 所在目录的 `avatar\\current.<ext>` 固定放一张当前头像的镜像（字节一致，是复制不是转码）。写不进去就静默跳过——正本永远在数据目录，卸载重装不会真丢图",
   "channel": "stable",
   "forced": false
 }

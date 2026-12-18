@@ -32,7 +32,7 @@
   var ARC_KEY = 'novarise_archive_v1';
   var WD_CN = ['一', '二', '三', '四', '五', '六', '日'];
   var WEEKS = 6;                       // 心情热力 / 打卡链条统一看最近 6 周（42 天，够覆盖一个月又不会拉长）
-  var APP_V = '2.8.20';
+  var APP_V = '2.8.26';
 
   /* 可勾选的类。默认全开 = 与搬运版同内容，只是路径不同。 */
   var CATS = [
@@ -147,7 +147,11 @@
     return readStore(ARC_KEY);
   }
 
+  /* 【2026.12.18 改】次数口径统一到 core/dayfacts.js：页面和报告读同一份逻辑，
+     别再各留一份副本——原来这里和 app.js 各写一遍，改一边就分裂。
+     兜底分支只应付「dayfacts 没加载」这种不该发生的顺序错误，宁可退化成旧算法也不让报告空白。 */
   function habitCountOn(life, c, day) {
+    if (global.NvDayFacts) return global.NvDayFacts.countOn(life, c, day);
     if (!c) return 0;
     if (c.countDate === day) return Number(c.count) || 0;
     var log = life && life.checkinLog && life.checkinLog[day];
@@ -219,6 +223,9 @@
     if (hasCat(cats, 'checkin')) {
       out.checkins = (life && life.checkins) || [];
       out.checkinLog = (life && life.checkinLog) || {};
+      // 【2026.12.18 增】按天标的情况要跟着走，否则换设备、导一次报告就全丢
+      //（原来这里漏了它，功能做了但搬不走）。
+      out.checkinNote = (life && life.checkinNote) || {};
     }
     if (hasCat(cats, 'mood')) out.mood = (life && life.mood) || {};
     if (hasCat(cats, 'note')) { out.notes = (life && life.notes) || {}; }
@@ -356,6 +363,9 @@
     '.hrow .hs{text-align:right}',
     '.tg{font-size:10.5px;border-radius:999px;padding:1px 7px;background:#eef7fe;color:#3d7ea6}',
     '.tg.g{background:#eefaf0;color:#3f7d49}',
+    /* 【2026.12.18 增】「情况」一行：日子 + 情况词，小胶囊；正文只写实况，不写「补记/补做」 */
+    '.notes-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px;font-size:10.5px}',
+    '.notes-row .npill{background:#f4f7fb;border:1px solid #e9eff6;border-radius:999px;padding:1px 8px;color:#5b6b7c;font-variant-numeric:tabular-nums}',
     '.chain{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-top:8px;max-width:280px}',
     '.hflex{display:grid;grid-template-columns:164px minmax(0,1fr);gap:16px;align-items:start;margin-top:2px}',
     '.hstat .stats{grid-template-columns:repeat(2,minmax(0,1fr))}',
@@ -696,6 +706,20 @@
       cells += '<div class="c ' + lv + '" title="' + esc(d + ' 达标 ' + hit + '/' + checkins.length) + '"></div>';
     }
 
+    // 【2026.12.18 增】「情况」进正文：只写日子 + 实况，不写「补记 / 补做」这类纯操作词。
+    // 用户要求：事后补的那条记录也要进报告，但报告里不能看出是补的。
+    var NOTE_PLAIN_HIDE = { '补记': 1, '补做': 1 };
+    var noteMap = life.checkinNote || {};
+    var noteList = Object.keys(noteMap).filter(function (d) {
+      var k = String((noteMap[d] || {}).kind || '').trim();
+      return !!k && !NOTE_PLAIN_HIDE[k] && d <= today;
+    }).sort().slice(-6).reverse();
+    var noteHTML = noteList.length
+      ? '<div class="notes-row"><span class="muted">情况</span>' + noteList.map(function (d) {
+          return '<span class="npill">' + mdOf(d) + ' ' + esc(String((noteMap[d] || {}).kind).trim()) + '</span>';
+        }).join('') + '</div>'
+      : '';
+
     var inner = rows +
       '<div class="hflex"><div class="chain">' + weekHead() + cells + '</div>' +
       '<div class="hstat">' + statsHTML([
@@ -706,6 +730,7 @@
       ]) + '</div></div>' +
       '<div class="legend"><span><i style="background:#7fc8a9"></i>全达标</span><span><i style="background:#b7e3cf"></i>过半</span>' +
       '<span><i style="background:#e3f4ec"></i>有一项</span><span><i style="background:#f2f5f9;border:1px solid #e9eff6"></i>没达标</span></div>' +
+      noteHTML +
       '<p class="muted">链条只看「这天有没有动」，每天几个习惯分别到没到位在数据段里（checkinLog）。</p>';
     return { title: '习惯打卡', src: '损失厌恶 · 最近 ' + WEEKS + ' 周', inner: inner };
   }

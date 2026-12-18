@@ -10,13 +10,14 @@ import sys
 import time
 
 from PySide6.QtCore import QEvent, Qt, QTimer
-from PySide6.QtGui import QCloseEvent, QIcon
+from PySide6.QtGui import QCloseEvent, QIcon, QPixmap, QPainter, QPainterPath
 from PySide6.QtWidgets import (
     QMainWindow, QWidget, QFrame, QLabel, QVBoxLayout, QHBoxLayout, QMessageBox,
     QListWidget, QListWidgetItem, QStackedWidget, QPushButton, QStatusBar,
 )
 
 from core.appinfo import APP_NAME, APP_TITLE, VERSION, DATA_VERSION, data_home
+from core import avatar as AV
 from core.storage import Store
 from core.errors import ErrorHub
 from core.config import Config
@@ -177,12 +178,19 @@ class MainWindow(QMainWindow):
 
     # ---------- 界面装配 ----------
     def _build_ui(self) -> None:
-        # 透明壳 → 圆角容器 → 标题栏 / 内容 / 状态条，四层各管各的
+        # 透明壳 → 圆角容器；容器里横向分两块：左边侧栏（通到窗口顶/底），
+        # 右边一列（标题栏 / 提示条 / 页面栈 / 状态条）。
+        # 2026.12.18：标题栏不再显示「冉星 版本号」，也不再横跨整窗——
+        # 文字那条去掉后，侧栏顶到窗口顶部，与标题栏同一高度贯通。
         self.shell = GlassShell(self)
         self.setCentralWidget(self.shell)
-        self.title_bar = TitleBar(self, "%s  %s" % (APP_NAME, VERSION), _icon_path())
-        self.shell.root.lay.addWidget(self.title_bar)
+        self.title_bar = TitleBar(self, "", "")
         root = self.shell.root.lay
+
+        right = QVBoxLayout()
+        right.setContentsMargins(0, 0, 0, 0)
+        right.setSpacing(0)
+        right.addWidget(self.title_bar)
 
         # 顶部黄条：出错才出现
         self.err_bar = QFrame()
@@ -201,7 +209,7 @@ class MainWindow(QMainWindow):
         btn_close.setCursor(Qt.PointingHandCursor)
         btn_close.clicked.connect(lambda: self.err_bar.setVisible(False))
         bar.addWidget(btn_close)
-        root.addWidget(self.err_bar)
+        right.addWidget(self.err_bar)
 
         self._err_timer = QTimer(self)
         self._err_timer.setSingleShot(True)
@@ -229,29 +237,47 @@ class MainWindow(QMainWindow):
         btn_uclose.setCursor(Qt.PointingHandCursor)
         btn_uclose.clicked.connect(lambda: self.update_bar.setVisible(False))
         ubar.addWidget(btn_uclose)
-        root.addWidget(self.update_bar)
+        right.addWidget(self.update_bar)
 
         body = QHBoxLayout()
         body.setContentsMargins(0, 0, 0, 0)
         body.setSpacing(0)
-        root.addLayout(body, 1)
 
         side = QFrame()
         side.setObjectName("Side")
         side.setFixedWidth(172)
         side_lay = QVBoxLayout(side)
-        side_lay.setContentsMargins(8, 12, 8, 12)
+        side_lay.setContentsMargins(8, 0, 8, 12)
         side_lay.setSpacing(8)
 
-        brand = QLabel(APP_NAME)
-        brand.setObjectName("H1")
-        brand.setAlignment(Qt.AlignCenter)
-        side_lay.addWidget(brand)
-        sub = QLabel("v" + VERSION)
-        sub.setObjectName("Dim")
-        sub.setAlignment(Qt.AlignCenter)
-        side_lay.addWidget(sub)
-        side_lay.addSpacing(6)
+        # 2026-12-18：侧栏顶到窗口顶部。头部这一行固定 46px，和右侧标题栏同高，
+        # 左右两块在一条线上接通——这就是「顶上去做贯通」。头像与名字跟用户昵称
+        # 走；版本号不在这块显示（版本只留在右下状态栏）。
+        top_wrap = QWidget(side)
+        top_wrap.setObjectName("SideHead")
+        top_wrap.setFixedHeight(46)
+        top = QHBoxLayout(top_wrap)
+        top.setContentsMargins(6, 0, 2, 0)
+        top.setSpacing(9)
+        self.avatar = QLabel("")
+        self.avatar.setFixedSize(40, 40)
+        self.avatar.setAlignment(Qt.AlignCenter)
+        self.avatar.setStyleSheet(
+            "background: rgba(108,180,238,0.18); border-radius: 10px;"
+            " font-size: 21px; font-family: 'Segoe UI Emoji','微软雅黑';")
+        top.addWidget(self.avatar)
+
+        self.brand = QLabel(APP_NAME)
+        self.brand.setObjectName("H1")
+        self.brand.setStyleSheet("font-size: 15px; font-weight: 600;")
+        self.brand.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+        top.addWidget(self.brand, 1)
+        side_lay.addWidget(top_wrap)
+        # 头部这一行底下补一条 1px 线，正好和右侧标题栏那条底边接成一条直线
+        sep = QFrame()
+        sep.setObjectName("Sep")
+        side_lay.addWidget(sep)
+        side_lay.addSpacing(4)
 
         self.nav = QListWidget()
         self.nav.setCursor(Qt.PointingHandCursor)
@@ -260,7 +286,7 @@ class MainWindow(QMainWindow):
         body.addWidget(side)
 
         self.stack = QStackedWidget()
-        body.addWidget(self.stack, 1)
+        right.addWidget(self.stack, 1)
 
         for name, mod, cls in PAGE_REGISTRY:
             try:
@@ -291,14 +317,92 @@ class MainWindow(QMainWindow):
 
         self.status = QStatusBar()
         # 不用 QMainWindow.setStatusBar：那是挂在窗口外的独立区域，会把圆角下沿切断
-        root.addWidget(self.status)
+        right.addWidget(self.status)
         self.status.showMessage("就绪  ·  数据目录 " + data_home(), 6000)
         ver = QLabel("版本 %s  |  数据版本 %s" % (VERSION, DATA_VERSION))
         ver.setObjectName("Dim")
         self.status.addPermanentWidget(ver)
 
+        # 右侧这一列装齐了，再和左侧栏并排交给根布局（顺序反了会只剩半个窗口）
+        body.addLayout(right, 1)
+        root.addLayout(body, 1)
+
         if self.nav.count():
             self.nav.setCurrentRow(0)
+
+        # 2026-12-18：昵称/头像改了要让侧栏立刻跟上（设置页保存后回调这一条）
+        self.ctx.on_profile_changed = self.refresh_brand
+        self.refresh_brand()
+
+    def refresh_brand(self) -> None:
+        """侧栏的头像与名字：用户选过图片就显示那张图，否则回落到产品图标。
+
+        2026-12-18 改（台账 R198）：桌面端加了头像入口之后，data.avatar 可能是
+        用户自己选的 data:image（与网页端同一字段、同一套“不裁切不压缩”口径），
+        这时必须显示用户那张；空着、只是 emoji、或网页导过来的是 http 链接
+        （本机不联网取图，也不该偷偷请求别人的服务器）才回落到 assets 图标。
+        2026-12-18 再改（R199）：本机原图落盘之后，avatarFile 才是「用户那张原图」，
+        优先读它（按 96 缩着读，40×40 显示用不着整张大图）；没有文件才回落 dataURL。
+        名字仍然跟 data.nickname 走，没填就回落到 APP_NAME。
+        """
+        av = ""
+        rel = ""
+        nm = ""
+        try:
+            av = str(self.ctx.data.get("avatar") or "").strip()
+        except Exception:
+            av = ""
+        try:
+            rel = str(self.ctx.data.get("avatarFile") or "").strip()
+        except Exception:
+            rel = ""
+        try:
+            nm = str(self.ctx.data.get("nickname") or "").strip()
+        except Exception:
+            nm = ""
+
+        size = 40
+        radius = 10
+        pix = QPixmap()
+        if rel:
+            try:
+                pix = AV.pixmap_file(AV.abs_of(rel, self.ctx.store.dir), 96)
+            except Exception:
+                pix = QPixmap()
+        if pix.isNull() and AV.is_image(av):
+            try:
+                pix = AV.pixmap_of(av)
+            except Exception:
+                pix = QPixmap()
+        if pix.isNull():
+            src = _icon_path()
+            pix = QPixmap(src) if src else QPixmap()
+        if not pix.isNull():
+            scaled = pix.scaled(size, size, Qt.KeepAspectRatioByExpanding,
+                                Qt.SmoothTransformation)
+            # 按扩展比例缩放后多出来的一边取中间那块，头像才不会被拉扁
+            cx = max(0, (scaled.width() - size) // 2)
+            cy = max(0, (scaled.height() - size) // 2)
+            if scaled.width() != size or scaled.height() != size:
+                scaled = scaled.copy(cx, cy, size, size)
+            canvas = QPixmap(size, size)
+            canvas.fill(Qt.transparent)
+            painter = QPainter(canvas)
+            painter.setRenderHint(QPainter.Antialiasing, True)
+            clip = QPainterPath()
+            clip.addRoundedRect(0, 0, size, size, radius, radius)
+            painter.setClipPath(clip)
+            painter.drawPixmap(0, 0, scaled)
+            painter.end()
+            self.avatar.setText("")      # 上一次可能是 emoji 文本，别让两者叠着
+            self.avatar.setPixmap(canvas)
+        else:
+            # 只有 emoji（或什么都没有）才走文字；data:/http 的开头两个字符不能当头像
+            plain = av if av and not av.startswith(("data:", "http")) else "😊"
+            self.avatar.setText(plain[:2])
+
+        self.brand.setText(nm or APP_NAME)
+        self.brand.setToolTip("设置 → 个人 → 昵称，改这里就会跟着变")
 
     # ---------- 行为 ----------
     def _index_of(self, nav_name: str) -> int:
@@ -341,6 +445,7 @@ class MainWindow(QMainWindow):
     def _on_nav(self, idx: int) -> None:
         if idx < 0:
             return
+        self.refresh_brand()
         self.stack.setCurrentIndex(idx)
         page = self.stack.currentWidget()
         if hasattr(page, "refresh"):

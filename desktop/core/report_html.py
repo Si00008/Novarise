@@ -130,6 +130,9 @@ def payload(data, nickname="", mode="move", purpose="backup", cats=None,
     if "checkin" in on:
         life["checkins"] = d.get("checkins") or []
         life["checkinLog"] = d.get("checkinLog") or {}
+        # 【2026.12.18 增】按天标的情况也要搬：不加这一行，桌面导出的报告数据段里
+        # 就没有「情况」，导回网页后那几天的标注全丢（网页端 report.js 是带的，两端要对齐）。
+        life["checkinNote"] = d.get("checkinNote") or {}
     if "mood" in on:
         life["mood"] = d.get("mood") or {}
     if "note" in on:
@@ -561,6 +564,45 @@ def web_js() -> str:
     return ""
 
 
+# ---------------- 某天事实取数（与网页共用同一份 dayfacts.js，2026.12.18） ----------------
+# 报告里的「某天某习惯打卡几次」必须和页面用同一套口径，否则页面修好了报告还是旧算法。
+
+_FACTS_JS_CACHE = None
+
+
+def _facts_candidates():
+    base = getattr(sys, "_MEIPASS", None)
+    if base:
+        yield os.path.join(base, "core", "dayfacts.js")
+        yield os.path.join(base, "dayfacts.js")
+    here = os.path.dirname(os.path.abspath(__file__))
+    yield os.path.join(here, "dayfacts.js")
+    # 开发态直接从网页版取
+    root = os.path.dirname(os.path.dirname(here))
+    proj = os.path.dirname(os.path.dirname(root))
+    yield os.path.join(proj, "网页版", "2.8-多端上架", "core", "dayfacts.js")
+
+
+def facts_js() -> str:
+    """必须排在 report_web.js 之前内联：后者的 habitCountOn 会转调 NvDayFacts。"""
+    global _FACTS_JS_CACHE
+    if _FACTS_JS_CACHE is not None:
+        return _FACTS_JS_CACHE
+    for p in _facts_candidates():
+        try:
+            if p and os.path.exists(p):
+                with open(p, "r", encoding="utf-8") as f:
+                    src = f.read()
+                if "NvDayFacts" not in src:
+                    continue
+                _FACTS_JS_CACHE = src.replace("</script", "<\\/script")
+                return _FACTS_JS_CACHE
+        except Exception:
+            continue
+    _FACTS_JS_CACHE = ""
+    return ""
+
+
 def has_web_js() -> bool:
     return bool(web_js())
 
@@ -622,8 +664,10 @@ def build_html(data, nickname="", mode="move", purpose="backup", cats=None,
         '%s'
         '<script>%s</script>'
         '<script>%s</script>'
+        '<script>%s</script>'
         '</body></html>'
-    ) % (esc(name), esc(_date_of(pay)), DATA_ID, blob, sig_html, env_html, dev_html, js, boot)
+    ) % (esc(name), esc(_date_of(pay)), DATA_ID, blob, sig_html, env_html, dev_html,
+         facts_js(), js, boot)
 
 
 def _date_of(pay: dict) -> str:

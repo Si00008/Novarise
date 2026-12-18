@@ -3,23 +3,26 @@
 
 这一页的存在意义是「出事了有地方查、换机了有地方搬」，不是装饰。
 """
+import datetime
 import os
 import subprocess
 import sys
 import tempfile
 import urllib.parse
 
-from PySide6.QtCore import Qt, QTimer
-from PySide6.QtGui import QColor
+from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import (
     QLabel, QLineEdit, QComboBox, QCheckBox, QColorDialog, QFileDialog, QListWidget,
     QListWidgetItem, QHBoxLayout, QVBoxLayout, QMessageBox, QWidget, QInputDialog,
     QDialog, QTextBrowser, QApplication, QRadioButton, QPushButton,
+    QScrollArea, QFrame,
 )
 
 from ui.base import BasePage
 from ui.pages.todo_page import clear_layout
 from core.appinfo import VERSION, DATA_VERSION, BUILD_DATE, data_home
+from core import avatar as AV
 from core.api import health
 from core.update import (
     fetch_manifest, is_newer, download, human_size, run_installer,
@@ -41,6 +44,139 @@ ART_COLORS = [
     ("墨玉灰", "#4A5262"),
 ]
 PICK_SENTINEL = "__pick__"
+
+
+def _round_pix(pix: QPixmap, size: int, radius: int) -> QPixmap:
+    """显示用的圆角方图：按比例填满方框再取中间那块，避免被拉扁。
+
+    注意这只是「显示」的取景；存下来的原图一个像素都没被裁过，
+    设置页那行小字会如实写「未裁切」。
+    """
+    scaled = pix.scaled(size, size, Qt.KeepAspectRatioByExpanding,
+                        Qt.SmoothTransformation)
+    cx = max(0, (scaled.width() - size) // 2)
+    cy = max(0, (scaled.height() - size) // 2)
+    if scaled.width() != size or scaled.height() != size:
+        scaled = scaled.copy(cx, cy, size, size)
+    canvas = QPixmap(size, size)
+    canvas.fill(Qt.transparent)
+    painter = QPainter(canvas)
+    painter.setRenderHint(QPainter.Antialiasing, True)
+    path = QPainterPath()
+    path.addRoundedRect(0, 0, size, size, radius, radius)
+    painter.setClipPath(path)
+    painter.drawPixmap(0, 0, scaled)
+    painter.end()
+    return canvas
+
+
+class _AvatarBox(QLabel):
+    """设置页的头像预览（桌面端独有）。
+
+    网页那边是「小圆头像 + emoji 宫格 + 网址输入框」；桌面不做宫格、也不填网址，
+    改成一块能看能拖的方框：点一下弹大图看细节，图片直接拖进来就换。
+    """
+
+    clicked = Signal()
+    dropped = Signal(str)
+
+    def __init__(self):
+        super().__init__()
+        self.setObjectName("AvatarBox")
+        self.setFixedSize(64, 64)
+        self.setAlignment(Qt.AlignCenter)
+        self.setCursor(Qt.PointingHandCursor)
+        self.setAcceptDrops(True)
+        self.setAttribute(Qt.WA_Hover, True)
+        self.setToolTip("点一下看大图；也可以把图片直接拖进来")
+
+    def mouseReleaseEvent(self, e):
+        if e.button() == Qt.LeftButton:
+            self.clicked.emit()
+        super().mouseReleaseEvent(e)
+
+    def dragEnterEvent(self, e):
+        if e.mimeData().hasUrls():
+            e.acceptProposedAction()
+        else:
+            e.ignore()
+
+    def dropEvent(self, e):
+        urls = e.mimeData().urls()
+        if urls:
+            path = urls[0].toLocalFile()
+            if path:
+                self.dropped.emit(path)
+                e.acceptProposedAction()
+
+
+class _HistChip(QWidget):
+    """历史头像里的一颗圆钮（桌面独有，网页端没有这块）。
+
+    与上面那块方框保持同一套视觉：圆形、细描边、当前那张套一圈主题色；
+    悬停时描边亮起来，点一下就把这张切回当前头像。
+    """
+
+    clicked = Signal(str)
+
+    def __init__(self, rel: str, tip: str, pix: QPixmap, active: bool,
+                 theme: str, dark: bool = False):
+        super().__init__()
+        self.rel = rel
+        self._pix = pix
+        self._active = bool(active)
+        self._hover = False
+        self._dark = bool(dark)
+        self._theme = QColor(str(theme or "#6CB4EE"))
+        self.setFixedSize(56, 56)
+        self.setCursor(Qt.PointingHandCursor)
+        self.setMouseTracking(True)
+        self.setAttribute(Qt.WA_Hover, True)
+        self.setToolTip(tip or rel)
+
+    def enterEvent(self, e):
+        self._hover = True
+        self.update()
+        super().enterEvent(e)
+
+    def leaveEvent(self, e):
+        self._hover = False
+        self.update()
+        super().leaveEvent(e)
+
+    def mouseReleaseEvent(self, e):
+        if e.button() == Qt.LeftButton:
+            self.clicked.emit(self.rel)
+        super().mouseReleaseEvent(e)
+
+    def paintEvent(self, e):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing, True)
+        r = self.rect().adjusted(4, 4, -4, -4)
+        ring = QPainterPath()
+        ring.addEllipse(r)
+        p.fillPath(ring, QColor("#2A3242") if self._dark else QColor("#EEF3F8"))
+        if self._pix and not self._pix.isNull():
+            src = self._pix
+            w, h = src.width(), src.height()
+            side = min(w, h)                    # 方裁只在圆里做，原图文件不动
+            if side > 0:
+                p.save()
+                p.setClipPath(ring)
+                p.drawPixmap(r, src.copy((w - side) // 2, (h - side) // 2, side, side))
+                p.restore()
+        else:
+            p.setPen(QColor("#9AA6B8"))
+            p.drawText(r, Qt.AlignCenter, "?")
+        if self._active or self._hover:
+            col = QColor(self._theme)
+            if not self._active:
+                col.setAlpha(130)
+            pen = QPen(col)
+            pen.setWidthF(2.4 if self._active else 1.4)
+            p.setPen(pen)
+            p.setBrush(Qt.NoBrush)
+            p.drawEllipse(r.adjusted(-1, -1, 1, 1))
 
 
 class SettingsPage(BasePage):
@@ -82,6 +218,346 @@ class SettingsPage(BasePage):
         row.addWidget(self.dark)
         row.addStretch(1)
         lay.addLayout(row)
+
+        # 【2026.12.18 增，台账 R198】头像入口：桌面端补上网页端早就有的那件事。
+        #   左框能点、能拖；右侧两颗按钮 + 一行实情小字（原样还是缩过，如实写）。
+        lay.addSpacing(8)
+        av_row = QHBoxLayout()
+        av_row.setSpacing(12)
+        self.avatar_box = _AvatarBox()
+        self.avatar_box.clicked.connect(self._preview_avatar)
+        self.avatar_box.dropped.connect(self._apply_avatar_file)
+        av_row.addWidget(self.avatar_box)
+
+        av_col = QVBoxLayout()
+        av_col.setSpacing(6)
+        av_btns = QHBoxLayout()
+        av_btns.setSpacing(8)
+        b_pick = self.primary_btn("选择图片…")
+        b_pick.clicked.connect(self.pick_avatar)
+        av_btns.addWidget(b_pick)
+        b_emoji = self.ghost_btn("恢复表情 😊")
+        b_emoji.clicked.connect(self.reset_avatar)
+        av_btns.addWidget(b_emoji)
+        av_btns.addStretch(1)
+        av_col.addLayout(av_btns)
+
+        self.avatar_meta = QLabel("")
+        self.avatar_meta.setObjectName("Dim")
+        self.avatar_meta.setWordWrap(True)
+        av_col.addWidget(self.avatar_meta)
+        av_col.addWidget(self.muted(
+            "原图原样存在本机，多大都能放，不裁不压；导出报告时才另压一份带走。"
+            "方框按比例填满，图片也能直接拖进左边方框。"))
+        av_row.addLayout(av_col, 1)
+        lay.addLayout(av_row)
+
+        # 【2026.12.18 增，台账 R200】历史头像：像 QQ 那样，换下来的图都能点回去。
+        # 网页端明确不要这块，所以只出现在桌面；报告里仍然只有当前这一张。
+        lay.addSpacing(10)
+        self.hist_title = QLabel("")
+        self.hist_title.setObjectName("Dim")
+        lay.addWidget(self.hist_title)
+
+        self.hist_scroll = QScrollArea()
+        self.hist_scroll.setWidgetResizable(True)
+        self.hist_scroll.setFixedHeight(68)
+        self.hist_scroll.setFrameShape(QFrame.NoFrame)
+        self.hist_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        self.hist_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.hist_scroll.setStyleSheet(
+            "QScrollArea{background:transparent;border:none;}"
+            "QScrollBar:horizontal{height:6px;background:transparent;}"
+            "QScrollBar::handle:horizontal{background:rgba(128,140,160,0.45);"
+            "border-radius:3px;min-width:24px;}"
+            "QScrollBar::add-line:horizontal,QScrollBar::sub-line:horizontal{width:0;}")
+        self.hist_host = QWidget()
+        self.hist_host.setStyleSheet("background:transparent;")
+        self.hist_row = QHBoxLayout(self.hist_host)
+        self.hist_row.setContentsMargins(2, 2, 2, 2)
+        self.hist_row.setSpacing(8)
+        self.hist_row.addStretch(1)
+        self.hist_scroll.setWidget(self.hist_host)
+        lay.addWidget(self.hist_scroll)
+
+        self.hist_empty = self.muted(
+            "还没有历史。换过几张之后，这里会留下能点回去的旧头像（最多 20 张）。")
+        lay.addWidget(self.hist_empty)
+        self._fill_history()        # 一进来就按真实数据摆好，不用等 refresh
+
+    # ---------- 头像 ----------
+    def pick_avatar(self):
+        path, _ = QFileDialog.getOpenFileName(
+            self, "选一张头像", "", "图片 (*.png *.jpg *.jpeg *.gif *.webp *.bmp)")
+        if path:
+            self._apply_avatar_file(path)
+
+    def _apply_avatar_file(self, path: str):
+        """选图 / 拖图都走这一条：原图原样进本机，报告那份另压。
+
+        2026.12.18 改（台账 R199）：按用户口径「本机不压、多大都能存」——
+        原图先复制进 <数据目录>\\avatar\\，界面从此显示这张原图；
+        data.avatar 只留一份 ≤1.1MB 的 dataURL 供导出报告内嵌，报告不会跟着变肥。
+        大图复制 + 压报告份在主线程要一两秒，给个等待光标，别让人以为点了没反应。
+        """
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            try:
+                got = AV.add_to_history(self.ctx.data, self.ctx.store.dir, path)
+            except AV.AvatarError as e:
+                self.ctx.toast(str(e))
+                return
+            except Exception:
+                self.ctx.toast("这张图片读不出来，换一张试试")
+                return
+            saved = got["saved"]
+            try:
+                rep = AV.prepare(path)
+            except Exception:
+                # 原图已经进本机了；报告那份压不出来就把报告版的旧值清掉，
+                # 别让报告里带一张对不上的图。原图保留，界面照常显示。
+                rep = {"url": "", "kept": False, "w": saved["w"], "h": saved["h"],
+                       "bytes": saved["bytes"], "origW": saved["w"], "origH": saved["h"]}
+            self.ctx.data["avatarFile"] = got["rel"]
+            self.ctx.data["avatar"] = rep["url"] or ""
+            self.ctx.data["avatarMeta"] = {
+                "kept": True,
+                "w": saved["w"], "h": saved["h"], "bytes": saved["bytes"],
+                "origW": saved["w"], "origH": saved["h"],
+                "at": datetime.date.today().isoformat(),
+                "src": "local",
+            }
+            # 【2026.12.18 改，R200】旧原图不再删掉：留在历史里，随时能点回来（QQ 那种）。
+            # 超过 20 张时由 add_to_history 淘汰最旧的一张并删文件，当前这张永远保住。
+            self.ctx.data["avatarHistory"] = got["history"]
+            self.ctx.mark()
+            self.refresh_avatar()
+            self._fill_history()
+            self._notify_profile()
+            # 安装目录也留一份当前头像（拿不到写权限就跳过；正本在数据目录）
+            AV.mirror_current(AV.abs_of(got["rel"], self.ctx.store.dir))
+            if got["dup"]:
+                self.ctx.toast("这张已经在历史里了，直接切回它（%d×%d · %s）"
+                               % (saved["w"], saved["h"], AV.kb_of(saved["bytes"])))
+            else:
+                self.ctx.toast("原图已存到本机（%d×%d · %s）"
+                               % (saved["w"], saved["h"], AV.kb_of(saved["bytes"])))
+        finally:
+            QApplication.restoreOverrideCursor()
+
+    def reset_avatar(self):
+        old = str(self.ctx.data.get("avatarFile") or "")
+        self.ctx.data["avatar"] = "😊"
+        self.ctx.data["avatarFile"] = ""
+        self.ctx.data["avatarMeta"] = {}
+        self.ctx.mark()
+        self.refresh_avatar()
+        self._fill_history()
+        self._notify_profile()
+        # 【2026.12.18 改，R200】不再删本机那张图：恢复表情后它留在历史里，随时能点回来。
+        self.ctx.toast("头像已恢复为默认表情" + ("（旧的留在历史里，能点回）" if old else ""))
+
+    def _heal_history(self):
+        """当前头像还没记进历史就补一条（1068 升级上来的老数据、或从报告导进来的）。
+
+        只补记录不动文件；1068 时代只有单张、没有历史，不补的话老用户一进来会看到
+        「还没有历史」，而他明明有头像。补完顺手按上限淘汰。
+        """
+        data = self.ctx.data
+        rel = str(data.get("avatarFile") or "")
+        if not rel:
+            return
+        hist = AV.history_of(data)
+        if any(h["rel"] == rel for h in hist):
+            return
+        path = AV.abs_of(rel, self.ctx.store.dir)
+        if not os.path.isfile(path):
+            return
+        try:
+            w, h = AV.probe_file(path)
+        except Exception:
+            w = h = 0
+        meta = data.get("avatarMeta") if isinstance(data.get("avatarMeta"), dict) else {}
+        w = w or int(meta.get("w") or 0)
+        h = h or int(meta.get("h") or 0)
+        try:
+            size = os.path.getsize(path)
+        except OSError:
+            size = 0
+        hist.insert(0, {"rel": rel, "w": w, "h": h, "bytes": size,
+                        "at": str(meta.get("at") or "")[:19] or "早先存的",
+                        "sha": AV.sha_of(path)})
+        AV.prune(hist, self.ctx.store.dir, keep=(rel,))
+        data["avatarHistory"] = hist
+        self.ctx.mark()
+
+    def _fill_history(self):
+        """把历史头像铺成一条圆钮（最新在左，当前那张套主题色环）。
+
+        只认「文件还在」的能点；文件被挪走的照样显示，点它会如实提示。
+        """
+        hist = AV.history_of(self.ctx.data)
+        clear_layout(self.hist_row)
+        cur = str(self.ctx.data.get("avatarFile") or "")
+        theme = str(self.ctx.data.get("themeColor") or "#6CB4EE")
+        dark = bool(self.ctx.data.get("darkMode"))
+        for it in hist[:AV.MAX_HISTORY]:
+            rel = it["rel"]
+            path = AV.abs_of(rel, self.ctx.store.dir)
+            alive = os.path.isfile(path)
+            pix = AV.pixmap_file(path, 112) if alive else QPixmap()
+            tip = "%d×%d · %s · %s" % (
+                it.get("w") or 0, it.get("h") or 0,
+                AV.kb_of(it.get("bytes") or 0), it.get("at") or "")
+            if not alive:
+                tip = "原图不在本机了 · " + (it.get("at") or "")
+            chip = _HistChip(rel, tip, pix, rel == cur, theme, dark)
+            chip.clicked.connect(self._use_history)
+            self.hist_row.addWidget(chip)
+        self.hist_row.addStretch(1)
+
+        if hist:
+            self.hist_title.setText(
+                "历史头像 · %d 张（点一下切回，原图都在本机）" % len(hist))
+            self.hist_title.show()
+            self.hist_scroll.show()
+            self.hist_empty.hide()
+        else:
+            self.hist_title.hide()
+            self.hist_scroll.hide()
+            self.hist_empty.show()
+
+    def _use_history(self, rel):
+        """把历史里的某一张切回当前：报告那份重压，原图一个字节不动。"""
+        rel = str(rel or "")
+        data = self.ctx.data
+        if not rel or rel == str(data.get("avatarFile") or ""):
+            return
+        path = AV.abs_of(rel, self.ctx.store.dir)
+        if not os.path.isfile(path):
+            self.ctx.toast("这张的原图不在本机了，先重新选一张")
+            return
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            try:
+                rep = AV.prepare(path)
+            except Exception:
+                rep = {"url": "", "w": 0, "h": 0, "bytes": 0}
+            hist = AV.history_of(data)
+            row = next((h for h in hist if h["rel"] == rel), {})
+            w = int(row.get("w") or rep.get("w") or 0)
+            h = int(row.get("h") or rep.get("h") or 0)
+            data["avatarFile"] = rel
+            data["avatar"] = rep.get("url") or ""
+            data["avatarMeta"] = {
+                "kept": True, "w": w, "h": h,
+                "bytes": int(row.get("bytes") or rep.get("bytes") or 0),
+                "origW": w, "origH": h,
+                "at": datetime.date.today().isoformat(),
+                "src": "local",
+            }
+            data["avatarHistory"] = hist
+            self.ctx.mark()
+            self.refresh_avatar()
+            self._fill_history()
+            self._notify_profile()
+            AV.mirror_current(path)            # 安装目录那份镜像跟着换
+            self.ctx.toast("已切回这张（%d×%d）" % (w, h))
+        finally:
+            QApplication.restoreOverrideCursor()
+
+    def refresh_avatar(self):
+        """本机原图优先（avatarFile），没了才回落到报告那份 dataURL。"""
+        meta = self.ctx.data.get("avatarMeta")
+        if not isinstance(meta, dict):
+            meta = {}
+        rel = str(self.ctx.data.get("avatarFile") or "").strip()
+        url = str(self.ctx.data.get("avatar") or "").strip()
+
+        pix = QPixmap()
+        from_file = False
+        if rel:
+            pix = AV.pixmap_file(AV.abs_of(rel, self.ctx.store.dir), 256)
+            from_file = not pix.isNull()
+        if pix.isNull() and AV.is_image(url):
+            try:
+                pix = AV.pixmap_of(url)
+            except Exception:
+                pix = QPixmap()
+
+        if not pix.isNull():
+            self.avatar_box.setPixmap(_round_pix(pix, 64, 14))
+            self.avatar_box.setText("")
+            w = int(meta.get("w") or pix.width())
+            h = int(meta.get("h") or pix.height())
+            n = int(meta.get("bytes") or (len(url) if url else 0))
+            if from_file:
+                txt = "原图 %d×%d · %s（存在本机，没压）" % (w, h, AV.kb_of(n))
+            elif rel and url:
+                # 记录里有原图、盘上却没了（换目录/快照还原/被手动删）：
+                # 现在看到的是报告里那份压缩版，照实说，别当成原图。
+                txt = "原图不在本机了，显示的是报告里那份 %d×%d · %s" % (w, h, AV.kb_of(n))
+            elif meta.get("kept") is False:
+                # 1.0.1067 存下的压缩版：当时就是缩过的，照实说，别写成原图
+                txt = "图片 %d×%d · %s（早先缩过的一份）" % (w, h, AV.kb_of(n))
+            else:
+                # 另一台设备导过来的头像：尺寸现算，别假装知道它是原图
+                txt = "图片 %d×%d · %s（来自导入）" % (w, h, AV.kb_of(n))
+        else:
+            self.avatar_box.setPixmap(QPixmap())
+            self.avatar_box.setText("😊")
+            if rel:
+                txt = "本机那张原图找不到了，选一张新的"
+            elif not url or not url.startswith(("data:", "http")):
+                txt = "当前是默认表情头像"
+            else:
+                txt = "这张图片本机读不出来，先用默认表情显示"
+        self.avatar_meta.setText(txt)
+
+    def _preview_avatar(self):
+        meta = self.ctx.data.get("avatarMeta")
+        if not isinstance(meta, dict):
+            meta = {}
+        rel = str(self.ctx.data.get("avatarFile") or "").strip()
+        url = str(self.ctx.data.get("avatar") or "")
+        pix = QPixmap()
+        if rel:
+            pix = AV.pixmap_file(AV.abs_of(rel, self.ctx.store.dir), 720)
+        if pix.isNull() and AV.is_image(url):
+            try:
+                pix = AV.pixmap_of(url)
+            except Exception:
+                pix = QPixmap()
+        if pix.isNull():
+            self.ctx.toast("现在还是表情头像，选一张图片再看大图")
+            return
+        dlg = QDialog(self)
+        dlg.setWindowTitle("头像")
+        box = QVBoxLayout(dlg)
+        box.setContentsMargins(12, 12, 12, 12)
+        box.setSpacing(8)
+        lab = QLabel()
+        lab.setAlignment(Qt.AlignCenter)
+        w = min(720, max(1, pix.width()))
+        h = max(1, int(round(pix.height() * w / float(max(1, pix.width())))))
+        lab.setPixmap(pix.scaled(w, h, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+        box.addWidget(lab)
+        ow = int(meta.get("w") or pix.width())
+        oh = int(meta.get("h") or pix.height())
+        foot = QLabel("原图 %d×%d（这里按比例显示，没裁边）" % (ow, oh))
+        foot.setObjectName("Dim")
+        foot.setAlignment(Qt.AlignCenter)
+        box.addWidget(foot)
+        dlg.exec()
+
+    def _notify_profile(self):
+        """昵称 / 头像变了就刷一次侧栏，不用切页才看到。"""
+        cb = getattr(self.ctx, "on_profile_changed", None)
+        if callable(cb):
+            try:
+                cb()
+            except Exception:
+                pass
 
     # ---------- 主题色 ----------
     def _fill_colors(self):
@@ -143,6 +619,8 @@ class SettingsPage(BasePage):
         text = self.nick.text().strip() or "小伙伴"
         self.ctx.data["nickname"] = text
         self.ctx.mark()
+        # 2026-12-18 加：侧栏那个名字就是昵称，保存完立刻刷一次，不用切页才变
+        self._notify_profile()
         self.ctx.toast("昵称已保存")
 
     def _save_dark(self):
@@ -221,6 +699,55 @@ class SettingsPage(BasePage):
         self.trust_box.setContentsMargins(0, 0, 0, 0)
         self.trust_box.setSpacing(6)
         lay.addLayout(self.trust_box)
+
+        # 【2026.12.18 增，台账 R194 / T151】数据体检（只读）
+        #   规则在 core/audit.py，规则号与网页 core/audit.js 一一对应（K1–K6），
+        #   两端拿同一份夹具各跑一遍、逐条比对，跑偏了就是有一边写错。
+        lay.addSpacing(12)
+        lay.addWidget(QLabel("数据体检"))
+        lay.addWidget(self.muted(
+            "只查数据自己跟自己矛盾的地方：今天桶里的次数与今天日志对不上、日志里出现未来日期、"
+            "情况标在了没打卡的日子、情况词不在词表、连击天数与日志差太多、删了习惯留下的孤儿记录。"
+            "只报不改，不会动你的数据。"))
+        row3 = QHBoxLayout()
+        b_audit = self.ghost_btn("🩺 体检一下")
+        b_audit.clicked.connect(self.do_data_audit)
+        row3.addWidget(b_audit)
+        row3.addStretch(1)
+        lay.addLayout(row3)
+
+    def do_data_audit(self):
+        """只读体检：列 issue，绝不修数据、不写库。"""
+        from core import audit as AU
+        issues = AU.audit(getattr(self.ctx, "data", {}) or {})
+        dlg = QDialog(self)
+        dlg.setWindowTitle("数据体检")
+        dlg.resize(600, 440)
+        box = QVBoxLayout(dlg)
+        box.setContentsMargins(16, 14, 16, 14)
+        box.setSpacing(10)
+        if not issues:
+            head = QLabel("六条规则都没查出问题：今天桶与日志对得上、日志里没有未来日期、"
+                          "情况都落在有打卡的日子、词都在词表里、连击与日志出入不大、没有孤儿记录。")
+            head.setWordWrap(True)
+            box.addWidget(head)
+        else:
+            s = AU.summary(issues)
+            head = QLabel("%s · %d 处可疑（错误 %d / 提醒 %d / 提示 %d）· 只报不改"
+                          % (AU.today_str(), s["total"], s.get("error", 0), s.get("warn", 0), s.get("info", 0)))
+            head.setWordWrap(True)
+            box.addWidget(head)
+            tb = QTextBrowser()
+            order = sorted(issues, key=lambda x: -AU.LEVEL_ORDER.get(x.get("level") or "info", 1))
+            tb.setPlainText("\n".join("[%s] %s" % (x.get("code"), x.get("msg")) for x in order))
+            box.addWidget(tb, 1)
+        brow = QHBoxLayout()
+        brow.addStretch(1)
+        b_close = QPushButton("关闭")
+        b_close.clicked.connect(dlg.accept)
+        brow.addWidget(b_close)
+        box.addLayout(brow)
+        dlg.exec()
 
     def show_recover_code(self):
         from core import recover
@@ -784,6 +1311,9 @@ class SettingsPage(BasePage):
     # ---------- 刷新 ----------
     def refresh(self):
         self.nick.setText(str(self.ctx.data.get("nickname", "")))
+        self._heal_history()        # 1.0.1068 的老数据只有单张、没有历史，进门先补上
+        self.refresh_avatar()
+        self._fill_history()
         self.dir_label.setText(self.ctx.store.dir)
         self.dir_label.setToolTip(self.ctx.store.dir)
         self._select_color(str(self.ctx.config.get("theme_color") or "#6CB4EE"))

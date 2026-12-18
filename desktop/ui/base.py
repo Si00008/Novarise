@@ -26,6 +26,9 @@ class Ctx:
         # 注入前是 None，页面里一律 getattr + callable 兜着，不许直接调用。
         self.open_bp = None          # 切到「对局」视图
         self.open_game = None        # 切回「游戏数据」常态视图
+        # 2026-12-18 加：昵称改了要立刻刷侧栏头像与名字，由主窗口注入；
+        # 注入前是 None，页面里一律 getattr + callable 兜着。
+        self.on_profile_changed = None
 
     @property
     def data(self) -> dict:

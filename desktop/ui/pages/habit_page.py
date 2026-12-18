@@ -2,8 +2,11 @@
 """习惯打卡页。
 
 规则与网页版一致：
-  · 只有「今天」能加减，历史日期只读（避免改坏历史记录）
-  · 每次改动同时写 count / countDate / checkinLog[今天][习惯id]
+  · 今天加减：改 count / countDate / 连击，并同步写 checkinLog[今天][习惯id]
+  · 历史日期也能加减（补记）：只写 checkinLog[那天][习惯id]，
+    不动 count / countDate / 连击——2026.12.18 起两端都支持，网页 11.24 先做
+  · 按天可以标一条「情况」（补记 / 请假 / …），存在 data["checkinNote"][日期]，
+    与网页端同名同形，导出报告会一起搬走
   · 连续天数：昨天有记录就在原基础上 +1，断了就重置为 1
 """
 import datetime
@@ -290,6 +293,11 @@ class HabitPage(BasePage):
         row.addWidget(self.cat_box)
 
         row.addStretch(1)
+        # 【2026.12.18 新增】按天标情况（补记 / 请假 / …）：与网页端同一套词、同一份字段
+        self.note_btn = self.ghost_btn("情况")
+        self.note_btn.setToolTip("标这一天的状态：补记 / 请假 / 生病 …（与网页端同一套）")
+        self.note_btn.clicked.connect(self.pick_note)
+        row.addWidget(self.note_btn)
         self.tip = QLabel("")
         self.tip.setObjectName("Dim")
         row.addWidget(self.tip)
@@ -655,11 +663,70 @@ class HabitPage(BasePage):
     def _count(self, item: dict) -> int:
         return habit_count_on(item, self._day(), self.ctx.data.get("checkinLog", {}))
 
+    # ---------- 【2026.12.18 新增】按天的「情况」标注 ----------
+    # 与网页 app.js 的 JV_NOTE_KINDS 同一套词，顺序也一样；两端存的都是
+    # data["checkinNote"]["YYYY-MM-DD"] = {"kind": "..."}，导出报告会原样搬走。
+    NOTE_KINDS = ("补记", "补做", "请假", "生病", "外出", "加班",
+                  "出差", "太累", "忘了", "断了", "其他")
+
+    def _note_of(self, day: str) -> str:
+        m = self.ctx.data.get("checkinNote")
+        node = m.get(day) if isinstance(m, dict) else None
+        if isinstance(node, dict) and isinstance(node.get("kind"), str):
+            return node["kind"]
+        return ""
+
+    def set_note(self, day: str, kind: str) -> None:
+        m = self.ctx.data.get("checkinNote")
+        if not isinstance(m, dict):
+            m = self.ctx.data["checkinNote"] = {}
+        if kind:
+            m[day] = {"kind": kind}
+        else:
+            m.pop(day, None)
+        self.ctx.mark()
+        self.render_list()
+        self.ctx.toast(("已标记：%s" % kind) if kind else "已清除情况")
+
+    def pick_note(self) -> None:
+        """点「情况」弹一列固定选项：按天标，不按习惯标。"""
+        day = self._day()
+        cur = self._note_of(day)
+        menu = QMenu(self)
+        for k in self.NOTE_KINDS:
+            act = menu.addAction(k)
+            act.setCheckable(True)
+            act.setChecked(k == cur)
+            act.triggered.connect(lambda *_, x=k: self.set_note(day, x))
+        menu.addSeparator()
+        clr = menu.addAction("清除")
+        clr.setEnabled(bool(cur))
+        clr.triggered.connect(lambda *_: self.set_note(day, ""))
+        menu.exec(self.note_btn.mapToGlobal(self.note_btn.rect().bottomLeft()))
+
     def change(self, item: dict, delta: int) -> None:
+        """加减一。今天：走原来的实时计数 + 连击；历史：只补写那天的日志。
+
+        【2026.12.18 改】原来历史日期直接弹「只能看，不能改」，与网页端
+        （11.24 起支持补记）不一致。现在两端同一套分流：
+          · 今天 → 改 item.count / countDate，并同步写 checkinLog[今天]
+          · 历史 → 只写 checkinLog[那天]，不动 count / countDate / 连击
+        """
         day = self._day()
         today = today_str()
         if day != today:
-            self.ctx.toast("历史日期只能看，不能改")
+            log = self.ctx.data.get("checkinLog")
+            if not isinstance(log, dict):
+                log = self.ctx.data["checkinLog"] = {}
+            node = log.get(day)
+            if not isinstance(node, dict):
+                node = log[day] = {}
+            cur = habit_count_on(item, day, log)
+            new = max(0, cur + delta)
+            node[item.get("id")] = new
+            self.ctx.mark()
+            self.render_list()
+            self.ctx.toast("%s %s → %d 次" % (day, item.get("name", ""), new))
             return
 
         new = max(0, int(item.get("count", 0)) + delta)
@@ -754,7 +821,10 @@ class HabitPage(BasePage):
 
         day = self._day()
         is_today = day == today_str()
-        self.tip.setText("今天，可以打卡" if is_today else "历史日期，只读")
+        # 【2026.12.18 改】历史日期不再只读：可以补记（只写那天的日志，不动今天）
+        note = self._note_of(day)
+        self.tip.setText(("今天，可以打卡" if is_today else "历史日期，可补记")
+                         + (("　·　情况：" + note) if note else ""))
 
         cat = self.cat_box.currentText() or ALL_CAT
         # 【R04 改】网页端写的是 category，桌面原来读 cat，两边各写一份、互相看不见；
@@ -794,13 +864,13 @@ class HabitPage(BasePage):
             streak.setMinimumWidth(66)
             row.addWidget(streak)
 
-            if is_today:
-                minus = self._step_btn("−1")
-                minus.clicked.connect(lambda *_, x=it: self.change(x, -1))
-                row.addWidget(minus)
-                plus = self._step_btn("+1")
-                plus.clicked.connect(lambda *_, x=it: self.change(x, +1))
-                row.addWidget(plus)
+            # 【2026.12.18 改】历史日期也给加减：走 change() 的历史分支，只补写那天日志
+            minus = self._step_btn("−1")
+            minus.clicked.connect(lambda *_, x=it: self.change(x, -1))
+            row.addWidget(minus)
+            plus = self._step_btn("+1")
+            plus.clicked.connect(lambda *_, x=it: self.change(x, +1))
+            row.addWidget(plus)
 
             # 编辑 / 删除改的是「定义」，任何日期都该能改；打卡数才受今天限制
             edit = self.ghost_btn("编辑")

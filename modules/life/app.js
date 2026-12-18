@@ -271,7 +271,7 @@ const DATA_VERSION = '2.4.12';
 // 【2026.12.06 新增（R67）】网页端自己的版本号，只写这一处：
 // 设置面板「关于」与报告页脚（R88）都从这里取，不许在模板里再手写一遍。
 // 目录 2.8-多端上架 不变，本轮改动在 2.8 内 +1；将来复制出 2.9 目录时同步改成 2.9.0。
-const APP_VERSION = '2.8.20';
+const APP_VERSION = '2.8.26';
 const TODO_TYPES = ['工作', '生活', '学习', '效率', '项目', '其他'];
 
 /* ============================================
@@ -401,6 +401,8 @@ function defaultData() {
     checkinViewDate: '',
     // 【11.24 新增】打卡日志：{ 'YYYY-MM-DD': { 习惯id: 次数 } }，供历史日期回看
     checkinLog: {},
+    // 【2026.12.18 增】按天情况：{ 'YYYY-MM-DD': { kind: '补记' } }，与桌面 checkinNote 同名同形
+    checkinNote: {},
     // 【11.24 新增】分类列表（可增删改，上限 8）
     todoCats: DEFAULT_TODO_CATS.slice(),
     habitCats: DEFAULT_HABIT_CATS.slice(),
@@ -512,6 +514,9 @@ function migrateData(raw) {
   m.checkinViewDate = (typeof m.checkinViewDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(m.checkinViewDate)) ? m.checkinViewDate : '';
   // 【11.24 新增】打卡日志兜底（旧数据没有这个字段，给空对象即可）
   if (!m.checkinLog || typeof m.checkinLog !== 'object' || Array.isArray(m.checkinLog)) m.checkinLog = {};
+  // 【2026.12.18 增】按天情况（补记/请假/…）同样兜底：导入的报告或老数据里可能是数组/字符串，
+  // 不校正的话后面按日期取值会静默失效（标过的情况看着就没了）。
+  if (!m.checkinNote || typeof m.checkinNote !== 'object' || Array.isArray(m.checkinNote)) m.checkinNote = {};
   delete m.habits; delete m.water;
 
   if (!m.mood || typeof m.mood !== 'object') m.mood = {};
@@ -577,11 +582,36 @@ function loadData() {
   data = defaultData();
 }
 function saveData() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); return true; }
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    /* 【2026.12.18 增，台账 R194】写库版本号：所有写点都不用自己记，这里统一 +1。
+       刷新时用它判「渲染期间数据又被改了」（见下面的 refreshViews / core/audit.js）。 */
+    if (window.NvAudit) NvAudit.bump('save');
+    return true;
+  }
   catch(e) {
     console.warn('保存失败', e);
     if (typeof showToast === 'function') showToast('保存失败：存储空间已满，请先导出备份');
     return false;
+  }
+}
+
+/* 【2026.12.18 增，台账 R194 / T151】数据变了只调这一个：四个视图 + 卡片概览，
+   外加帧守卫（渲染前后比对 rev，渲染中又被写就再刷一次，最多两轮就停，绝不循环）。
+
+   为什么不再手写一串 render：原来 12 个写点各抄一份「4~5 个 render」的串，
+   以后加一个新视图得回头改 12 处，这正是屎山的起点；现在只改这里一行。
+   为什么不直接用 refreshAll()：那个是「启动 / 换主题」的全量刷新，会连
+   applyTheme、renderHeader（头像与问候语）、renderQuote、renderNote 一起重绘，
+   写点用它既慢又会闪。两个函数分工固定：写点 → refreshViews，启动/换主题 → refreshAll。 */
+function refreshViews(why) {
+  var A = (typeof window !== 'undefined' && window.NvAudit) ? window.NvAudit : null;
+  for (var tries = 0; ; tries++) {
+    if (A) A.beginFrame(why || '写点');
+    renderTodos(); renderCheckins(); renderMoodCalendar(); renderJourney(); updateCardOverviews();
+    if (!A) return;
+    var r = A.endFrame(['calendar', 'journey']);
+    if (!r.stale || tries >= 1) return;
   }
 }
 
@@ -881,7 +911,7 @@ function addTodo() {
   input.value = ''; input.blur();
   // 【本轮改】日期框兼作列表筛选，新增后不再重置为今天，新条目直接落在当前选中的日期里
   // 【修改点】实时刷新：新增待办后同步刷新打卡卡片与日历圆点
-  saveData(); renderTodos(); renderCheckins(); renderMoodCalendar(); renderJourney();
+  saveData(); refreshViews();
   showToast('已添加');
 }
 const debouncedAddFromBlur = debounce(() => {
@@ -899,14 +929,14 @@ function handleTodoClick(e) {
   const ck = e.target.closest('[data-todo-id]');
   if (ck) {
     const t = data.todos.find(x => String(x.id) === String(ck.dataset.todoId));
-    if (t) { t.done = !t.done; saveData(); renderTodos(); renderCheckins(); renderMoodCalendar(); renderJourney(); updateCardOverviews(); }
+    if (t) { t.done = !t.done; saveData(); refreshViews(); }
     return;
   }
   const del = e.target.closest('[data-todo-del]');
   if (del) {
     data.todos = data.todos.filter(x => String(x.id) !== String(del.dataset.todoDel));
     // 【修改点】实时刷新：待办删除后同步日历圆点
-    saveData(); renderTodos(); renderCheckins(); renderMoodCalendar(); renderJourney(); updateCardOverviews();
+    saveData(); refreshViews();
   }
 }
 function handleGroupToggle(e) {
@@ -949,7 +979,7 @@ async function clearDone() {
   if (!ok) return;
   data.todos = data.todos.filter(t => !(t.date === today && t.done));
   // 【修改点】实时刷新
-  saveData(); renderTodos(); renderCheckins(); renderMoodCalendar(); renderJourney();
+  saveData(); refreshViews();
   showToast('已清空今日已完成');
 }
 // 【本轮新增】清除按钮：只删“当前选定日期”的全部待办，其他日期不受影响；删前必须二次确认
@@ -964,7 +994,7 @@ function clearDateTodos() {
   if (!confirm(`是否确认清除 ${label} 的所有待办？`)) return;
   data.todos = data.todos.filter(t => t.date !== ds);
   saveData();
-  renderTodos(); renderCheckins(); renderMoodCalendar(); renderJourney(); updateCardOverviews();
+  refreshViews();
   showToast(`已清除 ${label} 的待办`);
 }
 
@@ -1025,14 +1055,14 @@ function batchDeleteTodos() {
   if (!confirm(`确定删除选中的 ${ids.length} 条待办吗？不可恢复。`)) return;
   data.todos = data.todos.filter(t => !ids.includes(String(t.id)));
   todoBatch.selected.clear();
-  saveData(); renderTodos(); renderCheckins(); renderMoodCalendar(); renderJourney(); updateCardOverviews();
+  saveData(); refreshViews();
   showToast(`已删除 ${ids.length} 条`);
 }
 function batchSetTodoCat(cat) {
   const ids = Array.from(todoBatch.selected);
   if (!ids.length) { showToast('先选几条待办'); return; }
   data.todos.forEach(t => { if (ids.includes(String(t.id))) t.type = cat; });
-  saveData(); renderTodos(); renderCheckins(); renderMoodCalendar(); renderJourney(); updateCardOverviews();
+  saveData(); refreshViews();
   showToast(`已改为「${cat}」`);
 }
 function bindTodoBatchEvents() {
@@ -1217,7 +1247,7 @@ function deleteCheckin(id) {
   if (confirm(`确定删除「${item.name}」吗？连续打卡记录将一并清除。`)) {
     data.checkins = data.checkins.filter(x => String(x.id) !== String(id));
     // 【修改点】实时刷新：删除后同步日历圆点
-    saveData(); renderTodos(); renderCheckins(); renderMoodCalendar(); renderJourney();
+    saveData(); refreshViews();
     showToast('已删除');
   }
 }
@@ -1225,10 +1255,13 @@ function clearAllCheckins() {
   if (!confirm('确定清空所有打卡项吗？此操作不可恢复。')) return;
   data.checkins = [];
   // 【修改点】实时刷新
-  saveData(); renderTodos(); renderCheckins(); renderMoodCalendar(); renderJourney();
+  saveData(); refreshViews();
   showToast('已清空所有打卡项');
 }
 function renderCheckins() {
+  // 【2026.12.18 说明】这里保留跨天清零是有意的：它保证 countDate 永远等于今天，
+  // 「今天读 count」才有意义；清零不伤历史，历史一律读 checkinLog。
+  // 之前真正的毛病是心情日历 / 详情弹窗按 countDate 过滤历史日期，那两处已改走 dayfacts。
   normalizeCheckins();
   const c = document.getElementById('checkinContainer');
   // 【11.24 新增】筛选栏 / 日期提示 / 分类下拉跟随存档同步
@@ -1253,21 +1286,17 @@ function viewCheckinDate() {
     ? data.checkinViewDate : todayStr();
 }
 // 【11.24 新增】按分类筛选 + 按查看日期取次数的习惯清单
-// 非今天：优先读打卡日志 checkinLog[日期][id]，没有日志则回落到 countDate 快照，
-// 都没有就按 0 处理（不虚构历史数据）
+// 【2026.12.18 改】次数口径统一走 core/dayfacts.js（NvDayFacts.countOn）：
+//   今天 = count（但 countDate 必须是今天），历史 = checkinLog[日期][id]。
+//   原来这里还有一条「回落到 countDate 快照」的分支，但 countDate 每次跨天都被
+//   normalizeCheckins() 改写成今天，那条分支在结构上永远进不去（死代码），一并删掉。
 function getVisibleCheckins() {
   const ds = viewCheckinDate();
-  const isTodayView = ds === todayStr();
   const cat = data.checkinFilterCat || ALL_CAT;
   let list = data.checkins;
   if (cat !== ALL_CAT) list = list.filter(c => (c.category || '生活') === cat);
-  const log = (data.checkinLog && typeof data.checkinLog[ds] === 'object') ? data.checkinLog[ds] : null;
   return list.map(c => {
-    let count;
-    if (isTodayView) count = c.count;
-    else if (log && typeof log[c.id] === 'number') count = log[c.id];
-    else if (c.countDate === ds) count = c.count;
-    else count = 0;
+    const count = NvDayFacts.countOn(data, c, ds);
     return { id: c.id, name: c.name, emoji: c.emoji, target: c.target, count, category: c.category, planDays: c.planDays };
   });
 }
@@ -1293,7 +1322,9 @@ function renderCheckinList(list) {
       <div class="water-bar"><div class="water-fill" style="width:${pct}%"></div></div>
       <div class="checkin-controls">
         ${readonly
-          ? '<span class="checkin-readonly-tip">历史记录只读</span>'
+          ? `<button class="btn btn-ghost" data-checkin-hminus="${item.id}" title="这一天减一次">−1</button>
+             <button class="btn" data-checkin-hadd="${item.id}" title="这一天加一次">+1</button>
+             <span class="checkin-history-tip">补记 ${mdOf(viewCheckinDate())}</span>`
           : `<button class="btn" data-checkin-add="${item.id}">+1</button>
              <button class="btn btn-ghost" data-checkin-minus="${item.id}">-1</button>
              <button class="checkin-remove" data-checkin-del="${item.id}" title="删除">✕</button>`}
@@ -1308,7 +1339,7 @@ function renderCheckinStack(list) {
   const pct = totalTarget ? Math.min(100, totalCount/totalTarget*100) : 0;
   const tags = list.map(item => {
     const done = item.count >= item.target;
-    return `<span class="checkin-tag ${done?'done':''}"${readonly?'':` data-tag-id="${item.id}"`}>${item.emoji} ${escapeHtml(item.name)} ${item.count}/${item.target}</span>`;
+    return `<span class="checkin-tag ${done?'done':''}" data-tag-id="${item.id}">${item.emoji} ${escapeHtml(item.name)} ${item.count}/${item.target}</span>`;
   }).join('');
   return `<div class="water-summary">
       <div class="water-summary-count">${totalCount}</div>
@@ -1316,7 +1347,7 @@ function renderCheckinStack(list) {
     </div>
     <div class="water-bar"><div class="water-fill" style="width:${pct}%"></div></div>
     <div class="checkin-tags">${tags}</div>
-    <div style="font-size:11px;color:var(--text-secondary);text-align:center;margin-top:6px">${readonly ? '历史记录只读' : '点击标签展开操作'}</div>`;
+    <div style="font-size:11px;color:var(--text-secondary);text-align:center;margin-top:6px">${readonly ? '点标签可以改这一天的次数（补记）' : '点击标签展开操作'}</div>`;
 }
 function checkinAdd(id) {
   const item = data.checkins.find(x => String(x.id) === String(id));
@@ -1327,7 +1358,7 @@ function checkinAdd(id) {
   // 【11.24 新增】同步写入当天打卡日志，供「跳转至当日」回看历史
   recordCheckinLog(item.id, todayStr(), item.count);
   // 【修改点】实时刷新：打卡变化同步更新日历圆点
-  saveData(); renderTodos(); renderCheckins(); renderMoodCalendar(); renderJourney();
+  saveData(); refreshViews();
 }
 function checkinMinus(id) {
   const item = data.checkins.find(x => String(x.id) === String(id));
@@ -1338,8 +1369,23 @@ function checkinMinus(id) {
   // 【11.24 新增】同步写入当天打卡日志
   recordCheckinLog(item.id, todayStr(), item.count);
   // 【修改点】实时刷新
-  saveData(); renderTodos(); renderCheckins(); renderMoodCalendar(); renderJourney();
+  saveData(); refreshViews();
 }
+/* 【2026.12.18 新增】加减一次，按「当前正在看的日期」分流：
+   今天 → 走原来的 checkinAdd / checkinMinus（连击判定、countDate 都照旧）；
+   历史 → 只写 checkinLog[那天]，不动 item.count / countDate，也不碰连击，
+          免得改昨天把今天的进度写坏。 */
+function checkinApply(id, delta) {
+  const ds = viewCheckinDate();
+  if (ds === todayStr()) { if (delta > 0) checkinAdd(id); else checkinMinus(id); return; }
+  const item = data.checkins.find(x => String(x.id) === String(id));
+  if (!item) return;
+  const next = Math.max(0, habitCountOn(item, ds) + delta);
+  recordCheckinLog(id, ds, next);
+  saveData();
+  refreshViews();
+}
+
 function editTarget(id) {
   const item = data.checkins.find(x => String(x.id) === String(id));
   if (!item) return;
@@ -1349,7 +1395,7 @@ function editTarget(id) {
   if (isNaN(n) || n < 1 || n > 50) { showToast('请输入 1-50 的数字'); return; }
   item.target = n;
   // 【修改点】实时刷新
-  saveData(); renderTodos(); renderCheckins(); renderMoodCalendar(); renderJourney();
+  saveData(); refreshViews();
   showToast('目标已修改');
 }
 
@@ -1404,7 +1450,7 @@ function submitHabitForm() {
     count: 0, countDate: todayStr(), streak: 0, lastDate: '',
     category, planDays,
   });
-  saveData(); renderTodos(); renderCheckins(); renderMoodCalendar(); renderJourney();
+  saveData(); refreshViews();
   closeHabitForm();
   showToast('已添加习惯「' + name + '」');
 }
@@ -1431,6 +1477,7 @@ function calTagOf(ds) {
   return null;
 }
 function renderMoodCalendar() {
+  if (window.NvAudit) NvAudit.touch('calendar');   // 【R194】本帧走过统一取数（audit 只核对，不改数）
   const today = new Date();
   if (calYear === undefined) {
     calYear = today.getFullYear(); calMonth = today.getMonth();
@@ -1455,7 +1502,10 @@ function renderMoodCalendar() {
 
     // 【修改点】统计当天事件：待办 / 打卡 / 心情
     const todoCnt = data.todos.filter(t => t.date === ds).length;
-    const checkinCnt = data.checkins.filter(c => c.countDate === ds && c.count > 0).length;
+    // 【2026.12.18 修】原来读的是 data.checkins.filter(c => c.countDate === ds && c.count > 0)：
+    // countDate 每次跨天都被改写成今天，历史日期恒为 0，于是「16 号打了卡、日历上没点」。
+    // 改走 dayfacts：那天点过几个习惯就显示几个。
+    const checkinCnt = NvDayFacts.of(data, ds).checkedCount;
     // 【2026.12.08 新增 R166】节日 / 节气标签
     const tag = calTagOf(ds);
     const tips = [];
@@ -1543,7 +1593,7 @@ function selectMoodWord(word) {
   delete entry.custom;
   data.mood[selectedMoodDate] = entry;
   // 【修改点】实时刷新：心情变化同步更新日历圆点与打卡卡片
-  saveData(); renderTodos(); renderMoodCalendar(); renderCheckins(); renderJourney();
+  saveData(); refreshViews();
 }
 
 // 【2026.12.02 新增 R17】对不上就自己写一句：没有固定情绪坐标，统一挂 ✍️
@@ -1564,7 +1614,7 @@ function selectMoodCustom() {
   inp.value = '';
   // 【2026.12.16 增】清空输入框之后，靠提示与状态行告诉用户记下了什么
   showToast('已记下：' + word);
-  saveData(); renderTodos(); renderMoodCalendar(); renderCheckins(); renderJourney();
+  saveData(); refreshViews();
 }
 function saveMoodNote() {
   const note = document.getElementById('moodNote').value.trim();
@@ -1575,7 +1625,7 @@ function saveMoodNote() {
     data.mood[selectedMoodDate].note = note;
   }
   // 【修改点】实时刷新
-  saveData(); renderTodos(); renderMoodCalendar(); renderCheckins(); renderJourney();
+  saveData(); refreshViews();
 }
 
 // 【修改点】点击日历日期：弹出该天的详情弹窗（待办/打卡/心情）
@@ -1587,7 +1637,9 @@ function openMoodDetail(ds) {
   document.getElementById('mdTitle').textContent = '心情详情 · ' + (isToday ? '今天' : formatDateCN(ds));
 
   const todos = data.todos.filter(t => t.date === ds);
-  const dayCheckins = data.checkins.filter(c => c.countDate === ds && c.count > 0);
+  // 【2026.12.18 修】与日历同一处 bug：原来按 countDate 过滤，历史日期永远是空列表，
+  // 弹窗写「打卡（0）无打卡记录」。改走 dayfacts，读 checkinLog。
+  const dayCheckins = NvDayFacts.of(data, ds).checkins.filter(c => c.count > 0);
   const mood = data.mood[ds];
   const itemStyle = 'padding:4px 0;font-size:13px;';
 
@@ -2174,12 +2226,67 @@ function weekStartOf(iso) {           // 回到那一周的周一
   return isoOfDate(d);
 }
 function mdOf(iso) { const p = iso.split('-'); return p[1] + '-' + p[2]; }
-// 某个习惯在某天的次数：当天就是实时值，历史读打卡日志
+// 某个习惯在某天的次数：口径统一在 core/dayfacts.js（NvDayFacts），这里只做转调，
+// 别再在调用方各写一份 filter（心情日历、详情弹窗曾因此读错字段）。
 function habitCountOn(c, day) {
-  if (c.countDate === day) return c.count;
-  const log = data.checkinLog && data.checkinLog[day];
-  if (log && typeof log[c.id] === 'number') return log[c.id];
-  return 0;
+  return NvDayFacts.countOn(data, c, day);
+}
+
+/* 【2026.12.18 新增】给某一天写一句「情况」，只做标注、不改达标判定。
+   存在 data.checkinNote[日期] = { kind: '补记' }，没有这个字段时一律当没写。 */
+const JV_NOTE_KINDS = ['补记', '补做', '请假', '生病', '外出', '加班', '出差', '太累', '忘了', '断了', '其他'];
+function checkinNoteOf(day) {
+  const m = data.checkinNote && data.checkinNote[day];
+  return (m && typeof m.kind === 'string' && m.kind) ? m : null;
+}
+function setCheckinNote(day, kind) {
+  if (!data.checkinNote || typeof data.checkinNote !== 'object' || Array.isArray(data.checkinNote)) data.checkinNote = {};
+  if (kind) data.checkinNote[day] = { kind: kind };
+  else delete data.checkinNote[day];
+  saveData();
+  renderJourney();
+}
+
+/* 点格子选情况的小气泡：11 种情况 + 清除。点外面就关。 */
+let jvNotePop = null;
+function closeJvNotePop() {
+  if (jvNotePop) {
+    jvNotePop.remove();
+    jvNotePop = null;
+    document.removeEventListener('click', onJvDocClick, true);
+  }
+}
+function onJvDocClick(ev) {
+  if (jvNotePop && !jvNotePop.contains(ev.target)) closeJvNotePop();
+}
+function openJvNotePop(day, rect) {
+  closeJvNotePop();
+  const cur = checkinNoteOf(day);
+  const el = document.createElement('div');
+  el.className = 'jv-note-pop';
+  el.innerHTML =
+    '<div class="jv-note-pop-h">' + escapeHtml(day) + ' 的情况</div>' +
+    JV_NOTE_KINDS.map(k => '<button class="jv-note-opt' + (cur && cur.kind === k ? ' on' : '') +
+      '" data-kind="' + k + '">' + k + '</button>').join('') +
+    (cur ? '<button class="jv-note-opt clear" data-kind="">清除</button>' : '');
+  document.body.appendChild(el);
+  const w = el.offsetWidth, h = el.offsetHeight;
+  let left = Math.round(rect.left + rect.width / 2 - w / 2);
+  left = Math.max(8, Math.min(window.innerWidth - w - 8, left));
+  let top = Math.round(rect.bottom + 6);
+  if (top + h > window.innerHeight - 8) top = Math.max(8, Math.round(rect.top - h - 6));
+  el.style.left = left + 'px';
+  el.style.top = top + 'px';
+  el.addEventListener('click', ev => {
+    const b = ev.target.closest('[data-kind]');
+    if (!b) return;
+    const kind = b.dataset.kind || '';
+    setCheckinNote(day, kind);
+    closeJvNotePop();
+    showToast(kind ? ('记下了：' + kind) : '已清掉这一天的情况');
+  });
+  jvNotePop = el;
+  setTimeout(() => document.addEventListener('click', onJvDocClick, true), 0);
 }
 function moodEntryOf(day) {
   const m = data.mood && data.mood[day];
@@ -2187,6 +2294,7 @@ function moodEntryOf(day) {
 }
 
 function renderJourney() {
+  if (window.NvAudit) NvAudit.touch('journey');    // 【R194】同上
   if (!journeyDate) journeyDate = todayStr();
   const dateInput = document.getElementById('journeyDate');
   if (dateInput && dateInput.value !== journeyDate) dateInput.value = journeyDate;
@@ -2213,11 +2321,22 @@ function renderJourney() {
     const d = isoAddDays(weekStart, i);
     const future = d > today;
     const ts = (data.todos || []).filter(t => t.date === d);
-    const hit = future ? 0 : (data.checkins || []).filter(c => habitCountOn(c, d) >= c.target).length;
+    // 【2026.12.18 改】天级三态走统一取数：达标 / 点过未达标 / 没点
+    const f = future ? null : NvDayFacts.of(data, d, today);
+    const hit = f ? f.hitCount : 0;
+    // 【2026.12.18 定稿】达标口径以桌面为准：当天打卡项**全部**到目标才算达标（深色实心）；
+    // 打过但没打满（哪怕只差一项）一律 soft（浅底 + 中心淡点）；一点没点留空洞。
+    // 桌面 home_page._day_state 是基准（met >= len(habits)），这里对等写成 hit >= total。
+    const total = f ? f.checkins.length : 0;
+    const ok = !!f && total > 0 && hit >= total;
+    const soft = !!f && !ok && f.checkedCount > 0;
     rows.push({
       date: d, future, wd: i, hit,
-      ok: hit > 0,
+      ok,
+      soft,
+      checked: f ? f.checkedCount : 0,
       mood: future ? null : moodEntryOf(d),
+      note: future ? null : checkinNoteOf(d),
       todoT: ts.length, todoD: ts.filter(t => t.done).length,
     });
   }
@@ -2238,12 +2357,22 @@ function renderJourney() {
   }
 
   // 打卡七格：达标填色 / 断了留虚线空洞 / 未来留浅底
+  // 【2026.12.18 改】每格可点：选了「情况」的格子内写两行小字（日期在上、情况在下）
   const cells = document.getElementById('journeyCells');
   if (cells) {
     cells.innerHTML = rows.map(r => {
       if (r.future) return '<i></i>';
-      const cls = (r.ok ? 'ok' : 'gap') + (r.date === today ? ' today' : '');
-      return '<i class="' + cls + '"></i>';
+      const cls = (r.ok ? 'ok' : (r.soft ? 'soft' : 'gap')) + (r.date === today ? ' today' : '');
+      if (r.note) {
+        return '<i class="' + cls + ' has-note" data-jvday="' + r.date +
+          '" title="' + escapeHtml(r.date + ' · ' + r.note.kind + '（点击可改）') + '">' +
+          '<b>' + mdOf(r.date) + '</b><span>' + escapeHtml(r.note.kind) + '</span></i>';
+      }
+      const hint = r.soft
+        ? '（点过 ' + r.checked + ' 项但没打满，点击记一句情况）'
+        : '（点击记一句情况）';
+      return '<i class="' + cls + '" data-jvday="' + r.date +
+        '" title="' + escapeHtml(r.date + hint) + '"></i>';
     }).join('');
   }
 
@@ -2276,7 +2405,7 @@ function renderJourney() {
     let say = '', muted = false;
     if (!passed.length) {
       say = '这一周还没开始'; muted = true;
-    } else if (!okDays && moodDays === 0) {
+    } else if (!okDays && moodDays === 0 && !passed.some(r => r.checked)) {
       say = '这一周还没有记录'; muted = true;
     } else {
       const gaps = passed.filter(r => !r.ok);
@@ -2286,9 +2415,10 @@ function renderJourney() {
         const g = gaps[0];
         let run = 0;
         for (const r of passed.filter(x => x.date > g.date)) { if (!r.ok) break; run++; }
-        say = run > 0
-          ? '打卡断在周' + WD_CN[g.wd] + '，后面 ' + run + ' 天接上了'
+        const head = g.soft
+          ? '周' + WD_CN[g.wd] + '点过但没打满'
           : '打卡断在周' + WD_CN[g.wd];
+        say = run > 0 ? head + '，后面 ' + run + ' 天接上了' : head;
         if (moodDays === 0) say += '，这周还没记心情';
       }
     }
@@ -2498,6 +2628,25 @@ function refreshAll() {
   document.getElementById('journeyDate').value = journeyDate;
 }
 
+/* 【2026.12.18 新增】跨天看守：页面一直开着、过了零点要自动翻篇。
+   不做这件事的话，countDate 还停在昨天，dayfacts 会把「今天」判成 0 次，
+   但内存里的 item.count 仍是昨天的数字，用户随手点一下 +1 就会把昨天的次数写进今天。
+   只在日期真的变了才动，平时每 30 秒一次空转（开销可以忽略）。 */
+function startDayWatcher() {
+  let lastDay = todayStr();
+  setInterval(() => {
+    const now = todayStr();
+    if (now === lastDay) return;
+    lastDay = now;
+    data.checkinViewDate = '';       // 与启动时一致：回到今天视图
+    selectedMoodDate = now;
+    journeyDate = now;
+    normalizeCheckins();
+    saveData();
+    refreshAll();
+  }, 30 * 1000);
+}
+
 /* ============================================
    事件绑定
    ============================================ */
@@ -2565,6 +2714,9 @@ function bindEvents() {
   document.getElementById('checkinContainer').addEventListener('click', e => {
     const a = e.target.closest('[data-checkin-add]'); if (a) { checkinAdd(a.dataset.checkinAdd); return; }
     const m = e.target.closest('[data-checkin-minus]'); if (m) { checkinMinus(m.dataset.checkinMinus); return; }
+    // 【2026.12.18 新增】看历史日期时的加减，只改那一天
+    const ha = e.target.closest('[data-checkin-hadd]'); if (ha) { checkinApply(ha.dataset.checkinHadd, +1); return; }
+    const hm = e.target.closest('[data-checkin-hminus]'); if (hm) { checkinApply(hm.dataset.checkinHminus, -1); return; }
     const d = e.target.closest('[data-checkin-del]'); if (d) { deleteCheckin(d.dataset.checkinDel); return; }
     const t = e.target.closest('[data-target-edit]'); if (t) { editTarget(t.dataset.targetEdit); return; }
     const tag = e.target.closest('[data-tag-id]');
@@ -2572,8 +2724,10 @@ function bindEvents() {
       const id = tag.dataset.tagId;
       const item = data.checkins.find(x => String(x.id) === String(id));
       if (item) {
-        const op = confirm(`「${item.name}」当前 ${item.count}/${item.target}\n\n确定 = +1\n取消 = -1`);
-        if (op) checkinAdd(id); else checkinMinus(id);
+        const ds = viewCheckinDate();
+        const cur = habitCountOn(item, ds);
+        const op = confirm(`「${item.name}」${mdOf(ds)} 记的是 ${cur} 次\n\n确定 = +1\n取消 = -1`);
+        checkinApply(id, op ? +1 : -1);
       }
     }
   });
@@ -2740,6 +2894,14 @@ function bindEvents() {
   document.getElementById('closeSettings').addEventListener('click', closeSettings);
   document.getElementById('settingsOverlay').addEventListener('click', e => { if (e.target===e.currentTarget) closeSettings(); });
 
+  // 【2026.12.18 增，R194】数据体检弹层（只读）
+  document.getElementById('dataAuditBtn').addEventListener('click', openDataAudit);
+  document.getElementById('auditClose').addEventListener('click', closeDataAudit);
+  document.getElementById('auditOverlay').addEventListener('click', e => { if (e.target===e.currentTarget) closeDataAudit(); });
+  document.getElementById('auditRerun').addEventListener('click', () => {
+    refreshViews('体检'); renderAuditList(); showToast('已重新体检');
+  });
+
   // 昵称（失焦保存 + Toast）
   document.getElementById('nicknameInput').addEventListener('change', e => {
     data.nickname = e.target.value.trim() || '小伙伴';
@@ -2754,16 +2916,161 @@ function bindEvents() {
     }
   });
 
+  /* 【2026.12.18 改｜两条死规矩】头像：不裁切、不压缩
+     1) 不裁切：任何情况下都按原比例缩放，绝不取中心正方形（旧实现是中心方形裁切，违规）
+     2) 不压缩：dataURL 不超过 AVATAR_LIMIT 时**原样保存原图**，一个字节都不动；
+        超过分界线才等比缩到线内——这是用户批准的例外，且必须等比、不得裁切
+     3) 预览与大图读的都是 data.avatar 本身；超线时它已经是缩过的，
+        设置面板用一行小字如实写「已等比缩到 W×H（未裁切）」，不假装是原图 */
+  const AVATAR_LIMIT = Math.round(1.1 * 1024 * 1024);   // dataURL 字符数上限（localStorage 全域约 5MB，留余量）
+  const AVATAR_MAX_SIDE = 1600;                          // 原图长边超过它才缩，缩小也等比
+
+  function readFileAsDataURL(file) {
+    return new Promise((resolve, reject) => {
+      const fr = new FileReader();
+      fr.onerror = () => reject(new Error('read'));
+      fr.onload = () => resolve(String(fr.result));
+      fr.readAsDataURL(file);
+    });
+  }
+
+  function imageSize(url) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve({ img, w: img.width, h: img.height });
+      img.onerror = () => reject(new Error('decode'));
+      img.src = url;
+    });
+  }
+
+  // 等比画到新画布：同一个 scale 同时作用于宽高，不裁掉任何一边
+  function drawScaled(img, scale) {
+    const w = Math.max(1, Math.round(img.width * scale));
+    const h = Math.max(1, Math.round(img.height * scale));
+    const cv = document.createElement('canvas');
+    cv.width = w; cv.height = h;
+    const cx = cv.getContext('2d');
+    cx.imageSmoothingQuality = 'high';
+    cx.drawImage(img, 0, 0, img.width, img.height, 0, 0, w, h);
+    return { cv, w, h };
+  }
+
+  function encodeCanvas(cv, q) {
+    const webp = cv.toDataURL('image/webp', q);
+    if (webp.indexOf('data:image/webp') === 0) return webp;
+    // 不支持 webp：铺白底再给 JPEG，避免透明区发黑（仍然不裁切）
+    const cx = cv.getContext('2d');
+    cx.globalCompositeOperation = 'destination-over';
+    cx.fillStyle = '#fff';
+    cx.fillRect(0, 0, cv.width, cv.height);
+    cx.globalCompositeOperation = 'source-over';
+    return cv.toDataURL('image/jpeg', q);
+  }
+
+  /* 把一张 dataURL 收进体积线内：先缩长边到 1600，再逐档「降质量 → 缩边」，全程等比 */
+  function fitImageDataUrl(srcUrl, limit) {
+    return imageSize(srcUrl).then(({ img, w, h }) => {
+      let scale = Math.min(1, AVATAR_MAX_SIDE / Math.max(w, h));
+      let last = null;
+      for (let i = 0; i < 14; i++) {
+        const { cv, w: cw, h: ch } = drawScaled(img, scale);
+        let url = encodeCanvas(cv, 0.92);
+        last = { url, w: cw, h: ch, bytes: url.length, origW: w, origH: h };
+        if (url.length <= limit) return last;
+        const q = encodeCanvas(cv, 0.6);
+        if (q.length < url.length) {
+          last = { url: q, w: cw, h: ch, bytes: q.length, origW: w, origH: h };
+          if (q.length <= limit) return last;
+        }
+        if (Math.max(cw, ch) <= 240) break;
+        scale *= 0.82;
+      }
+      return last;
+    });
+  }
+
+  /* 上传入口：先读原图，够小就原样用；超线才等比缩，并带一份 meta 给界面写实话 */
+  function prepareAvatar(file) {
+    return readFileAsDataURL(file).then(src => {
+      const size = src.length;
+      if (size <= AVATAR_LIMIT) {
+        return imageSize(src).then(({ w, h }) => ({
+          url: src, kept: true, w, h, origW: w, origH: h, bytes: size,
+        }));
+      }
+      // 超线分支：fitImageDataUrl 只负责缩，这里补上 kept=false（它就是「缩过的」）
+      return fitImageDataUrl(src, AVATAR_LIMIT).then(out => ({
+        url: out.url, kept: false, w: out.w, h: out.h,
+        origW: out.origW, origH: out.origH, bytes: out.bytes,
+      }));
+    });
+  }
+
+  /* 存量大头像：旧实现会把它们无条件压成 320×320 并裁成方形（两条规矩都违规，已撤）。
+     现在只处理「超过体积线」的，按新规则等比缩，线内的原样不动。 */
+  function fitStoredAvatar() {
+    const a = data.avatar;
+    if (typeof a !== 'string' || a.indexOf('data:image/') !== 0) return;
+    if (a.length <= AVATAR_LIMIT) return;
+    fitImageDataUrl(a, AVATAR_LIMIT).then(out => {
+      if (!out || !out.url || out.url.length >= a.length) return;
+      data.avatar = out.url;
+      data.avatarMeta = { kept: false, w: out.w, h: out.h, bytes: out.url.length,
+        origW: out.origW, origH: out.origH, at: todayStr() };
+      saveData();
+      renderHeader();
+      renderAvatar(document.getElementById('avatarPreviewSm'));
+      renderAvatarMeta();
+    }).catch(() => {});
+  }
+  setTimeout(fitStoredAvatar, 0);
+
+  /* 一行实情小字由顶层 renderAvatarMeta() 统一渲染（它要用到 applyAvatar 那边的状态），
+     这里只负责调用，不重复实现。 */
+
+  /* 【2026.12.18 增·再改】点按钮到系统文件框弹出之间，Edge 侧可能等几秒（实测我们自己的
+     JS 只占 0.3ms，剩下都在系统对话框那边，应用层改不了）。既然改不了那几秒，就把「等」
+     变得看得见：按下去立刻把按钮改成「正在打开…」并置灰，框一弹出来（页面失焦）就恢复；
+     真弹不出来就 6 秒后恢复并给一句提示。同时挡住连点——置灰期间再点不会再开第二个框。 */
+  const upLabel = document.querySelector('label[for="avatarFileInput"]');
+  if (upLabel) {
+    const UP_TEXT = upLabel.textContent;
+    let reviveTimer = 0;
+    const restoreUpload = () => {
+      clearTimeout(reviveTimer);
+      upLabel.classList.remove('opening');
+      upLabel.textContent = UP_TEXT;
+    };
+    upLabel.addEventListener('click', e => {
+      if (upLabel.classList.contains('opening')) { e.preventDefault(); return; }
+      upLabel.classList.add('opening');
+      upLabel.textContent = '正在打开…';
+      let left = false;
+      const onBlur = () => { left = true; restoreUpload(); };
+      window.addEventListener('blur', onBlur, { once: true });
+      reviveTimer = setTimeout(() => {
+        window.removeEventListener('blur', onBlur);
+        if (!left) showToast('文件选择器还没打开，再点一次试试');
+        restoreUpload();
+      }, 6000);
+    });
+  }
+
   // 上传本地图片（【2026.12.04 改】按钮已是 <label for="avatarFileInput">，不再 JS 触发 click）
   document.getElementById('avatarFileInput').addEventListener('change', e => {
-    const file = e.target.files[0]; if (!file) return;
-    if (file.size > 2 * 1024 * 1024) { showToast('图片不能超过 2MB'); e.target.value=''; return; }
-    const reader = new FileReader();
-    reader.onload = ev => {
-      applyAvatar(ev.target.result, 'local');
-    };
-    reader.readAsDataURL(file);
+    const file = e.target.files[0];
     e.target.value = '';
+    if (!file) return;
+    if (!/^image\//.test(file.type)) { showToast('请选一张图片'); return; }
+    if (file.size > 20 * 1024 * 1024) { showToast('图片超过 20MB，换一张小一点的'); return; }
+    prepareAvatar(file)
+      .then(r => {
+        applyAvatar(r.url, 'local', r);
+        if (r.kept) showToast('原图已保存（' + r.w + '×' + r.h + '）');
+        else showToast('超过 ' + Math.round(AVATAR_LIMIT / 1024) + ' KB 线，已等比缩到 '
+          + r.w + '×' + r.h + '（未裁切）');
+      })
+      .catch(() => showToast('这张图片读不出来，换一张试试'));
   });
 
   // 网络图片 URL
@@ -2776,6 +3083,21 @@ function bindEvents() {
 
   // 点击顶部头像打开设置
   document.getElementById('avatar').addEventListener('click', openSettings);
+
+  /* 【2026.12.18 新增】预览点开看大图：读的就是 data.avatar 本身，
+     所以线内是原图，超线时是「缩过但没裁」的那张，靠上面那行小字区分。 */
+  const lb = document.getElementById('avatarLightbox');
+  const lbImg = document.getElementById('avatarLightboxImg');
+  const sm = document.getElementById('avatarPreviewSm');
+  if (lb && lbImg && sm) {
+    sm.addEventListener('click', () => {
+      const a = data.avatar || '';
+      if (!isImageAvatar(a)) return;
+      lbImg.src = a;
+      lb.classList.add('open');
+    });
+    lb.addEventListener('click', () => lb.classList.remove('open'));
+  }
 
   // 主题色
   document.getElementById('colorPicker').addEventListener('click', e => {
@@ -2824,6 +3146,14 @@ function bindEvents() {
     renderJourney();
   });
 
+  // 【2026.12.18 新增】点打卡格子记一句情况（只标注，不改达标判定）
+  const jvCellsEl = document.getElementById('journeyCells');
+  if (jvCellsEl) jvCellsEl.addEventListener('click', e => {
+    const cell = e.target.closest('[data-jvday]');
+    if (!cell) return;
+    openJvNotePop(cell.dataset.jvday, cell.getBoundingClientRect());
+  });
+
   // 【修改点】AI 输入框高度自适应
   // 说明：现在 index.html 里的 #aiChatInput 还是单行 <input type="text">，
   // 对单行 input 设 height = scrollHeight 会把输入框撑高、外观走形，
@@ -2867,6 +3197,7 @@ document.addEventListener('DOMContentLoaded', () => {
   refreshAll();
   initMoodHelp();
   writeSnapshot();         // 【新增】每天首次打开存一份快照，防误删
+  startDayWatcher();       // 【2026.12.18 新增】页面长期开着时，过零点自动翻篇
 });
 
 /* ============================================
@@ -2878,6 +3209,50 @@ document.addEventListener('DOMContentLoaded', () => {
       且 DOMContentLoaded 回调中断导致 refreshAll() 不执行（页面数据区空白）。
       这里按既有数据模型补齐实现，不改动上面任何原有逻辑。
    ============================================ */
+/* ============================================
+   【2026.12.18 增，台账 R194 / T151】数据体检（只读）
+   —— 规则全在 core/audit.js（K1–K6 数据自洽 + F1 读源核对），这里只负责摆出来；
+     体检本身不改数据、不写库。
+   —— 读源核对（F1）自 2026-12-18 起常开，不打开这个弹层也在记；
+     弹层只负责把 K1–K6 六条规则跑一遍并显示出来。
+   ============================================ */
+function auditEsc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+}
+function renderAuditList() {
+  const A = window.NvAudit;
+  const box = document.getElementById('auditList');
+  const sum = document.getElementById('auditSummary');
+  if (!A || !box) return;
+  const list = A.audit(data);
+  if (!list.length) {
+    box.innerHTML = '<div class="audit-item ok"><span class="code">OK</span><span>六条规则都没查出问题：' +
+      '今天桶与日志对得上、日志里没有未来日期、情况都落在有打卡的日子、词都在词表里、' +
+      '连击与日志出入不大、没有孤儿记录。</span></div>';
+    if (sum) sum.textContent = '体检 ' + A.today() + ' · 0 处可疑';
+    return;
+  }
+  const rank = { error: 3, warn: 2, info: 1 };
+  const sorted = list.slice().sort((a, b) => (rank[b.level] || 0) - (rank[a.level] || 0));
+  box.innerHTML = sorted.map(x =>
+    '<div class="audit-item ' + auditEsc(x.level || 'info') + '">' +
+      '<span class="code">' + auditEsc(x.code) + '</span><span>' + auditEsc(x.msg) + '</span></div>'
+  ).join('');
+  if (sum) sum.textContent = '体检 ' + A.today() + ' · ' + list.length + ' 处可疑（只报不改）';
+}
+function openDataAudit() {
+  if (window.NvAudit) NvAudit.debug(true);
+  refreshViews('体检');            // 跑一轮帧守卫，顺带把读源核对补上
+  renderAuditList();
+  const overlay = document.getElementById('auditOverlay');
+  if (overlay) overlay.classList.add('open');
+}
+function closeDataAudit() {
+  const overlay = document.getElementById('auditOverlay');
+  if (overlay) overlay.classList.remove('open');
+  // 【2026.12.18 改】这里原来会 NvAudit.debug(false)，等于「开一次体检就把常开核对关掉」。已删。
+}
+
 function openSettings() {
   const overlay = document.getElementById('settingsOverlay');
   if (!overlay) return;
@@ -2886,6 +3261,7 @@ function openSettings() {
   const nickname = document.getElementById('nicknameInput');
   if (nickname) nickname.value = data.nickname || '';
   renderAvatar(document.getElementById('avatarPreviewSm'));   // 头像预览
+  renderAvatarMeta();                                        // 【2026.12.18 增】原图/缩过的实情
   // 主题色选中态
   document.querySelectorAll('.color-dot').forEach(el => el.classList.toggle('active', el.dataset.color === data.themeColor));
   // 深色模式开关
@@ -2900,13 +3276,42 @@ function closeSettings() {
   if (overlay) overlay.classList.remove('open');
 }
 
+/* 【2026.12.18 增】一行实情小字：手里这张是原图，还是超线等比缩过的（都没裁切）。
+   放在顶层，因为 openSettings / applyAvatar / 开机迁移三处都要调它。 */
+function renderAvatarMeta() {
+  const el = document.getElementById('avatarMeta');
+  if (!el) return;
+  const a = data.avatar || '';
+  const m = data.avatarMeta || {};
+  if (!isImageAvatar(a)) { el.textContent = ''; return; }
+  if (a.indexOf('data:image/') !== 0) {
+    el.textContent = '网络图片 · ' + a.replace(/^https?:\/\//, '').slice(0, 40);
+    return;
+  }
+  const kb = Math.max(1, Math.round((m.bytes || a.length) / 1024));
+  const wh = (m.w && m.h) ? ' · ' + m.w + '×' + m.h : '';
+  el.textContent = (m.kept === false ? '已等比缩到线内（未裁切）' + wh : '按原图保存' + wh) + ' · ' + kb + ' KB';
+}
+
 // 保存头像（支持 emoji / 本地图片 Base64 / 网络 URL，三者统一交给 renderAvatar 渲染）
-function applyAvatar(value, source) {
+// 【2026.12.18 改】多收一个 meta：记下「这张是原图，还是超线等比缩过的（未裁切）」，
+// 界面据此如实写字，不把缩过的当原图宣传。
+function applyAvatar(value, source, meta) {
   if (!value) return;
   data.avatar = value;
+  if (meta) {
+    data.avatarMeta = { kept: meta.kept !== false, w: meta.w || 0, h: meta.h || 0,
+      bytes: meta.bytes || value.length, origW: meta.origW || 0, origH: meta.origH || 0,
+      at: todayStr() };
+  } else if (source === 'emoji') {
+    data.avatarMeta = { kind: 'emoji', at: todayStr() };
+  } else {
+    data.avatarMeta = { kind: source || 'other', bytes: value.length, at: todayStr() };
+  }
   saveData();
   renderHeader();                                            // 顶部头像
   renderAvatar(document.getElementById('avatarPreviewSm'));  // 设置面板预览
+  renderAvatarMeta();                                        // 一行实情小字
   // emoji 选中态
   document.querySelectorAll('.emoji-option').forEach(el =>
     el.classList.toggle('active', source === 'emoji' && el.dataset.emoji === value)
