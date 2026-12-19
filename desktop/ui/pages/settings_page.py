@@ -700,6 +700,19 @@ class SettingsPage(BasePage):
         self.trust_box.setSpacing(6)
         lay.addLayout(self.trust_box)
 
+        # 【2026.12.19 增，方案 V7 表 23 / 15.4 引荐入伙】两颗按钮：
+        #   签凭证——本机已信任，把请求码签成凭证交给新设备（30 天有效）；
+        #   凭证入伙——新机粘凭证，验签发方与有效期后进名单，by 记引荐人。
+        row_inv = QHBoxLayout()
+        b_issue = self.ghost_btn("签引荐凭证")
+        b_issue.clicked.connect(self.trust_invite_issue)
+        row_inv.addWidget(b_issue)
+        b_join = self.ghost_btn("凭证入伙")
+        b_join.clicked.connect(self.trust_invite_join)
+        row_inv.addWidget(b_join)
+        row_inv.addStretch(1)
+        lay.addLayout(row_inv)
+
         # 【2026.12.18 增，台账 R194 / T151】数据体检（只读）
         #   规则在 core/audit.py，规则号与网页 core/audit.js 一一对应（K1–K6），
         #   两端拿同一份夹具各跑一遍、逐条比对，跑偏了就是有一边写错。
@@ -882,6 +895,37 @@ class SettingsPage(BasePage):
                 name = str(rec.get("name") or "")
         trust.deny(fp, self.ctx.store.dir, name)
         self.refresh_trust()
+
+    # 【2026.12.19 增，方案 V7 表 23 / 15.4 引荐入伙】
+    #   本机已是「已信任设备」，可以把新设备的请求码签成凭证；新设备拿凭证入伙，
+    #   不用任何人记口令。凭证签的是本机私钥，30 天有效，签发方被拉黑则一律不接。
+    def trust_invite_issue(self):
+        from core import invite
+        req, okk = QInputDialog.getMultiLineText(
+            self, "签引荐凭证",
+            "把新设备上的请求码（NVJOIN1-…）粘进来：", "")
+        if not okk or not str(req).strip():
+            return
+        tok, err = invite.issue(self.ctx.store.dir, req, days=invite.DAYS)
+        if err:
+            QMessageBox.warning(self, "签引荐凭证", "签不出来：" + err)
+            return
+        QInputDialog.getMultiLineText(
+            self, "凭证已签好",
+            "把这串整段给新设备（%d 天内有效，复制时别丢字符）：" % invite.DAYS, tok)
+        self.refresh_trust()
+
+    def trust_invite_join(self):
+        from core import invite
+        tk, okk = QInputDialog.getMultiLineText(
+            self, "凭证入伙",
+            "把引荐凭证（NVINV1-…）整段粘进来：", "")
+        if not okk or not str(tk).strip():
+            return
+        ok, msg = invite.accept(tk, self.ctx.store.dir)
+        (QMessageBox.information if ok else QMessageBox.warning)(self, "凭证入伙", msg)
+        if ok:
+            self.refresh_trust()
 
     def change_data_dir(self):
         path = QFileDialog.getExistingDirectory(self, "选择数据目录", self.ctx.store.dir)

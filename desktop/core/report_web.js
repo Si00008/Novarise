@@ -32,7 +32,7 @@
   var ARC_KEY = 'novarise_archive_v1';
   var WD_CN = ['一', '二', '三', '四', '五', '六', '日'];
   var WEEKS = 6;                       // 心情热力 / 打卡链条统一看最近 6 周（42 天，够覆盖一个月又不会拉长）
-  var APP_V = '2.8.26';
+  var APP_V = '2.8.27';
 
   /* 可勾选的类。默认全开 = 与搬运版同内容，只是路径不同。 */
   var CATS = [
@@ -1587,6 +1587,137 @@
     return name || '未知设备';
   }
 
+  /* ---------- 引荐入伙（2026.12.19 增，方案 V7 表 23 第三行 / 15.4） ----------
+   * 与桌面 core\invite.py 同一套 token：请求码 NVJOIN1-… / 凭证 NVINV1-…，
+   * 签的字段一模一样（t/v/pub/fp/name/platform/by/byFp/at/exp），跨端可互通。
+   * 凭证 30 天有效；签发方若在本机名单里被标「永不信任」，一律不接。 */
+  var INV_JOIN = 'NVJOIN1-';
+  var INV_INV = 'NVINV1-';
+  var INV_DAYS = 30;
+
+  function invB64u(text) {
+    var bytes = new TextEncoder().encode(String(text));
+    var bin = '';
+    for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return global.btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
+  function invUnb64u(str) {
+    var s = String(str || '').replace(/-/g, '+').replace(/_/g, '/');
+    var pad = (4 - s.length % 4) % 4;
+    s += '='.repeat(pad);
+    var bin = global.atob(s);
+    var arr = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(arr);
+  }
+
+  function invJson(obj) {
+    // 与桌面 _dump 同口径：键排序 + 紧凑 + 不转义中文（JCS 规范化后签，稳定即可）
+    var keys = Object.keys(obj).sort();
+    return '{' + keys.map(function (k) {
+      return JSON.stringify(k) + ':' + JSON.stringify(obj[k]);
+    }).join(',') + '}';
+  }
+
+  function invName() {
+    try {
+      var me = (trustListRows() || []).filter(function (r) { return r.role === 'export'; })[0];
+      return me ? String(me.name || '') : '';
+    } catch (e) { return ''; }
+  }
+
+  function invJoinRequest() {
+    if (!global.NvSign) return Promise.reject(new Error('这一端没有签名层'));
+    return global.NvSign.identity().then(function (id) {
+      var body = {
+        t: 'nv-join', v: 1, pub: id.pub, fp: String(id.fp || '').toUpperCase(),
+        name: invName() || webSelfName(), platform: '网页', at: trustNow()
+      };
+      return INV_JOIN + invB64u(invJson(body));
+    });
+  }
+
+  function invReadJoin(text) {
+    var s = String(text || '').trim().replace(/[\r\n]/g, '');
+    if (s.indexOf(INV_JOIN) !== 0) return { err: '这不是请求码（应以 NVJOIN1- 开头）' };
+    var obj = null;
+    try { obj = JSON.parse(invUnb64u(s.slice(INV_JOIN.length))); } catch (e) { obj = null; }
+    if (!obj || obj.t !== 'nv-join' || obj.v !== 1 || !obj.pub || !obj.fp) {
+      return { err: '请求码读不出来或格式不对' };
+    }
+    return { req: obj };
+  }
+
+  function invIssue(text) {
+    if (!global.NvSign || !global.NvCanonical) return Promise.reject(new Error('这一端没有签名层'));
+    var got = invReadJoin(text);
+    if (got.err) return Promise.reject(new Error(got.err));
+    var req = got.req;
+    return global.NvSign.identity().then(function (id) {
+      var myFp = String(id.fp || '').toUpperCase();
+      var me = trustLoad().devices[myFp] || {};
+      if (!me.self) trustTouch(myFp, webSelfName(), true, { platform: '网页' });
+      me = trustLoad().devices[myFp] || {};
+      var exp = new Date();
+      exp.setDate(exp.getDate() + INV_DAYS);
+      function p2(n) { return (n < 10 ? '0' : '') + n; }
+      var expStr = exp.getFullYear() + '-' + p2(exp.getMonth() + 1) + '-' + p2(exp.getDate()) +
+        'T' + p2(exp.getHours()) + ':' + p2(exp.getMinutes()) + ':' + p2(exp.getSeconds());
+      var payload = {
+        t: 'nv-invite', v: 1, pub: String(req.pub), fp: String(req.fp).toUpperCase(),
+        name: String(req.name || ''), platform: String(req.platform || ''),
+        by: String(me.name || webSelfName()), byFp: myFp,
+        at: trustNow(), exp: expStr
+      };
+      return global.NvSign.signText(global.NvCanonical.canonicalize(payload)).then(function (s) {
+        var env = { p: payload, s: { sig: s.sig, pub: s.pub, fp: String(s.fp || '').toUpperCase() } };
+        return INV_INV + invB64u(invJson(env));
+      });
+    });
+  }
+
+  function invAccept(token) {
+    if (!global.NvSign || !global.NvCanonical) {
+      return Promise.reject(new Error('这一端没有签名层'));
+    }
+    var s = String(token || '').trim().replace(/[\r\n]/g, '');
+    if (s.indexOf(INV_INV) !== 0) return Promise.reject(new Error('这不是引荐凭证（应以 NVINV1- 开头）'));
+    var env = null;
+    try { env = JSON.parse(invUnb64u(s.slice(INV_INV.length))); } catch (e) { env = null; }
+    if (!env || !env.p || !env.s) return Promise.reject(new Error('凭证读不出来或结构不对'));
+    var p = env.p, sg = env.s;
+    if (p.t !== 'nv-invite' || p.v !== 1) return Promise.reject(new Error('凭证类型不对'));
+    return global.NvSign.verifyText(global.NvCanonical.canonicalize(p), sg.sig, sg.pub).then(function (ok) {
+      if (!ok) throw new Error('凭证签名验不过（内容被改过）');
+      if (String(sg.fp || '').toUpperCase() !== String(p.byFp || '').toUpperCase()) {
+        throw new Error('凭证里的签发方指纹对不上');
+      }
+      var st = trustState(p.byFp);
+      if (st.state === 'denied') {
+        throw new Error('签发方「' + trustLabel(st.rec || { name: p.by }) + '」在你这份名单里被标成永不信任，不接它的引荐');
+      }
+      return global.NvSign.identity().then(function (id) {
+        var myFp = String(id.fp || '').toUpperCase();
+        if (myFp !== String(p.fp || '').toUpperCase()) {
+          throw new Error('这张凭证是给另一台设备的，不是你这一台');
+        }
+        var exp = String(p.exp || '');
+        if (!exp || trustNow() > exp) throw new Error('凭证已过期（有效期到 ' + exp.replace('T', ' ') + '）');
+        var byName = String(p.by || '一台设备');
+        trustTouch(String(p.byFp).toUpperCase(), String((st.rec || {}).name || byName), false, { by: byName });
+        var name = String(p.name || '').trim() || webSelfName();
+        trustTouch(myFp, name, true, { platform: String(p.platform || '网页'), by: byName });
+        var obj = trustLoad();
+        var self = obj.devices[myFp] || {};
+        self.by = byName;
+        obj.devices[myFp] = self;
+        trustSave(obj);
+        return '入伙了：本机叫「' + name + '」，引荐人是「' + byName + '」（凭证有效期到 ' + exp.replace('T', ' ') + '）';
+      });
+    });
+  }
+
   function randIdx(n) {
     // 拒绝采样：256 不是 n 的整数倍时，把落在外面的那几个数丢掉，免得字符分布偏
     var limit = Math.floor(256 / n) * n;
@@ -2442,6 +2573,10 @@
     devIdOf: devIdOf,
     webSelfName: webSelfName,
     renderTrustList: renderTrustList,
+    // 【2026.12.19 增（表 23 引荐入伙）】请求码、签凭证、凭证入伙
+    invJoinRequest: invJoinRequest,
+    invIssue: invIssue,
+    invAccept: invAccept,
     openTrustSettings: openTrustSettings,
     sigState: sigState,
     signRep: signRep,
@@ -2530,6 +2665,25 @@
     if (tr) tr.addEventListener('click', renderTrustList);
     var tmBtn = document.getElementById('trustManageBtn');
     if (tmBtn) tmBtn.addEventListener('click', function () { trustManage(); });
+    // 【2026.12.19 增（表 23 引荐入伙）】两颗按钮：签发凭证给新设备 / 用凭证入伙
+    var ivBtn = document.getElementById('trustInviteBtn');
+    if (ivBtn) ivBtn.addEventListener('click', function () {
+      var req = global.prompt('把新设备上的请求码（NVJOIN1-…）粘进来：');
+      if (!req) return;
+      invIssue(req).then(function (tok) {
+        global.prompt('把这串凭证给新设备（30 天内有效）：', tok);
+        renderTrustList();
+      }).catch(function (e) { global.alert('签不出凭证：' + (e && e.message ? e.message : e)); });
+    });
+    var jaBtn = document.getElementById('trustJoinBtn');
+    if (jaBtn) jaBtn.addEventListener('click', function () {
+      var tk = global.prompt('把引荐凭证（NVINV1-…）粘进来：');
+      if (!tk) return;
+      invAccept(tk).then(function (msg) {
+        toast(msg);
+        renderTrustList();
+      }).catch(function (e) { global.alert('入不了伙：' + (e && e.message ? e.message : e)); });
+    });
 
     var more = document.getElementById('aboutMoreBtn');
     if (more) more.addEventListener('click', function () {

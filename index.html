@@ -539,6 +539,16 @@
       </div>
       <div class="setting-control"><button class="btn btn-ghost btn-sm" id="trustRefreshBtn" type="button">刷新</button><button class="btn btn-ghost btn-sm" id="trustManageBtn" type="button" style="margin-left:6px">逐台处理</button></div>
     </div>
+    <!-- 【2026.12.19 增（表 23 引荐入伙）】两颗按钮：已信任的这边签凭证，新设备那边拿凭证入伙 -->
+    <div class="setting-row" style="padding-top:0;">
+      <div>
+        <div class="setting-desc" id="trustInviteDesc">新设备没认过？让它出现在名单里有两种快法：这边签凭证、那边粘凭证入伙</div>
+      </div>
+      <div class="setting-control">
+        <button class="btn btn-ghost btn-sm" id="trustInviteBtn" type="button">签凭证</button>
+        <button class="btn btn-ghost btn-sm" id="trustJoinBtn" type="button" style="margin-left:6px">凭证入伙</button>
+      </div>
+    </div>
     <div id="trustList" style="margin:-2px 0 12px;"></div>
 
     <!-- 数据快照：每天首次打开自动存一份，可回滚 -->
@@ -844,11 +854,11 @@
     <button id="aiChatSend" type="button" class="btn" style="padding:9px 14px;white-space:nowrap;">发送</button>
   </div>
 </div>
-<script src="core/errors.js?v=2.8.26"></script>
-<script src="core/shared.js?v=2.8.26"></script>
+<script src="core/errors.js?v=2.8.27"></script>
+<script src="core/shared.js?v=2.8.27"></script>
 <!-- 【2026.12.08 新增】全局撤销层：必须排在业务脚本之前，先把存储入口拦住 -->
-<script src="core/undo.js?v=2.8.26"></script>
-<script src="core/archive.js?v=2.8.26"></script>
+<script src="core/undo.js?v=2.8.27"></script>
+<script src="core/archive.js?v=2.8.27"></script>
 <!-- 【2026.12.16 新增】报告保护第一步：规范化 → 签名，必须在 report.js 之前 -->
     <!-- 【2026.12.18 增】点头像预览看大图：放在 body 末尾，避开设置面板的动画/滚动容器 -->
     <div class="avatar-lightbox" id="avatarLightbox">
@@ -856,17 +866,17 @@
       <span>点空白处关闭</span>
     </div>
 
-<script src="core/canonical.js?v=2.8.26"></script>
-<script src="core/sign.js?v=2.8.26"></script>
-<script src="modules/game/game.js?v=2.8.26"></script>
-<script src="core/panel.js?v=2.8.26"></script>
-<script src="core/datepicker.js?v=2.8.26"></script>
-<script src="modules/ai/ai.js?v=2.8.26"></script>
-<script src="modules/life/calendar_cn.js?v=2.8.26"></script>
+<script src="core/canonical.js?v=2.8.27"></script>
+<script src="core/sign.js?v=2.8.27"></script>
+<script src="modules/game/game.js?v=2.8.27"></script>
+<script src="core/panel.js?v=2.8.27"></script>
+<script src="core/datepicker.js?v=2.8.27"></script>
+<script src="modules/ai/ai.js?v=2.8.27"></script>
+<script src="modules/life/calendar_cn.js?v=2.8.27"></script>
 <!-- 【2026.12.18 新增】某天事实的唯一取数入口，必须排在 app.js 与 report.js 之前 -->
-<script src="core/dayfacts.js?v=2.8.26"></script>
-  <script src="core/audit.js?v=2.8.26"></script>
-<script src="modules/life/app.js?v=2.8.26"></script>
-<script src="core/report.js?v=2.8.26"></script>
+<script src="core/dayfacts.js?v=2.8.27"></script>
+  <script src="core/audit.js?v=2.8.27"></script>
+<script src="modules/life/app.js?v=2.8.27"></script>
+<script src="core/report.js?v=2.8.27"></script>
 </body>
 </html>

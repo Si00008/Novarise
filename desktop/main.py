@@ -207,6 +207,38 @@ def selftest() -> int:
                     _sh.rmtree(_d, ignore_errors=True)
             except Exception as e:
                 lines.append("信封在签名范围内 异常: %r" % e)
+            # 【2026.12.19 增，方案 V7 表 23 / 15.4 引荐入伙】A 签凭证给 B，B 能用、别人不能用；
+            # 改一个字段必须验不过（不然「凭证」就等于一张空白条）。
+            try:
+                import shutil as _sh2
+                from core import invite as INV
+                _root = tempfile.mkdtemp(prefix="nv_inv_")
+                try:
+                    _A = os.path.join(_root, "A")
+                    _B = os.path.join(_root, "B")
+                    _C = os.path.join(_root, "C")
+                    for _x in (_A, _B, _C):
+                        os.makedirs(_x, exist_ok=True)
+                    from core import sign as _SG
+                    _fa = _SG.identity(_A)["fp"]
+                    _req, _e1 = INV.request_code(_B, name="自检-B", platform="桌面")
+                    _tok, _e2 = INV.issue(_A, _req)
+                    _okB, _mB = INV.accept(_tok, _B)
+                    _okC, _mC = INV.accept(_tok, _C)
+                    _env = __import__("json").loads(
+                        INV._unb64u(_tok[len(INV.PREFIX_INVITE):]).decode("utf-8"))
+                    _env["p"]["name"] = "改过的名字"
+                    _bad = INV.PREFIX_INVITE + INV._b64u(
+                        __import__("json").dumps(_env, ensure_ascii=False,
+                                                 separators=(",", ":"), sort_keys=True).encode("utf-8"))
+                    _okBad, _mBad = INV.accept(_bad, _B)
+                    lines.append("引荐入伙 %s（本机入伙=%s / 别人凭证=%s / 改过名字=%s）" % (
+                        "可用" if (_token_ok := (not _e1 and not _e2 and _okB and not _okC and not _okBad)) else "异常",
+                        _okB, _okC, _okBad))
+                finally:
+                    _sh2.rmtree(_root, ignore_errors=True)
+            except Exception as e:
+                lines.append("引荐入伙 异常: %r" % e)
         # 2026.12.06（A53 加）：单场评分纯函数。分数只影响「看趋势」，算错了界面不会报错，
         # 所以把边界场次写死在这里：满分局必须 10.0/S，空场必须 0.0/C，
         # 没有时长的一场不能被 0 除拖成 C，脏数据（字符串/None）不能抛异常。
