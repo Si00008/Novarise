@@ -33,10 +33,13 @@ LIGHT = {
     "input": "#FFFFFF",
     "danger": "#C0453E",
     # 【2026.12.06 A44】胜负配色：前景色与整行底色，两个主题各一套，页面只从这里取
-    "win": "#1F9D6B",
-    "lose": "#C0453E",
-    "win_bg": "#E9F7F0",
-    "lose_bg": "#FDECEA",
+    # 【2026.12.18 R201】底色加深：BP 战绩表的胜/负整行在浅色底上几乎看不出是「带」，
+    # 底色压深一档（白卡对比 1.10 → 1.21 / 1.14 → 1.32），文字同步加深，
+    # 胜负文字与底色的对比都从 3.12 / 4.41 提到 5.11 / 5.02（AA 正文要 4.5）。
+    "win": "#126F4A",
+    "lose": "#A8332D",
+    "win_bg": "#D8EFE1",
+    "lose_bg": "#FAD9D5",
 }
 
 DARK = {
@@ -49,10 +52,12 @@ DARK = {
     "hover": "#26303F",
     "input": "#232B38",
     "danger": "#E06C75",
+    # 【2026.12.18 R201】同浅色：底色往同色相再压一档，色更实、跟卡片底差得更开；
+    # 负场的字提亮一档，免得压深底色后红字糊住（5.72 / 4.41 → 5.28 / 5.14）
     "win": "#3DBE8B",
-    "lose": "#E06C75",
-    "win_bg": "#1D332C",
-    "lose_bg": "#3A2629",
+    "lose": "#E88088",
+    "win_bg": "#1B3A2F",
+    "lose_bg": "#44242A",
 }
 
 _TEMPLATE = """
@@ -346,6 +351,20 @@ def _shift(hex_color: str, amount: int) -> str:
         return "#%02X%02X%02X" % (r, g, b)
     except Exception:
         return hex_color
+
+
+def contrast_ratio(fg: str, bg: str) -> float:
+    """算两色的 WCAG 对比度（1.0 ~ 21.0）。用来判断「胜负两字压在整行底色上」够不够看清：
+    正文要求 >= 4.5，大字/粗字最低 3.0。自检里直接用它挡回归，别靠眼睛。"""
+    def _lum(hex_color: str) -> float:
+        h = hex_color.lstrip("#")
+        ch = [int(h[i:i + 2], 16) / 255.0 for i in (0, 2, 4)]
+        ch = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in ch]
+        return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2]
+
+    a, b = _lum(fg), _lum(bg)
+    hi, lo = max(a, b), min(a, b)
+    return round((hi + 0.05) / (lo + 0.05), 2)
 
 
 def qss(theme_color: str = "#6CB4EE", dark: bool = False) -> str:

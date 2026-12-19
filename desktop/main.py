@@ -365,6 +365,16 @@ def selftest() -> int:
             b1 = bp.pf_table.item(1, 0).background().color().name().lower()
             full = all(bp.pf_table.item(0, c).background().color().name().lower() == b0
                        for c in range(bp.pf_table.columnCount()))
+            # 【2026.12.18 R201】底色加深后补两条：胜负两字取自 win / lose（不是页面写死），
+            # 且两字压在整行底色上的对比度 >= 4.5（AA 正文线）。压深底色最容易踩的坑
+            # 就是字和底一起变深、看着糊，所以用算的，不靠眼睛。
+            from ui import theme as _TH
+            f0 = bp.pf_table.item(0, 1).foreground().color().name().lower()
+            f1 = bp.pf_table.item(1, 1).foreground().color().name().lower()
+            ct0 = _TH.contrast_ratio(f0, b0)
+            ct1 = _TH.contrast_ratio(f1, b1)
+            okcontrast = (f0 == str(pal["win"]).lower() and f1 == str(pal["lose"]).lower()
+                          and ct0 >= 4.5 and ct1 >= 4.5)
             okprof = (bp._stack.count() == 2
                       and bp._my_side == CS.SIDE_BLUE
                       and bp.rows["blue"][2]._open is not None      # 我的席位：可点
@@ -378,13 +388,14 @@ def selftest() -> int:
                       and empty.get("ok") is False and bool(empty.get("reason"))
                       and full and b0 != b1
                       and b0 == str(pal["win_bg"]).lower()
-                      and b1 == str(pal["lose_bg"]).lower())
-            lines.append("召唤师档案 %s（本方 %d 席可点 / 对方 %d 席不接 / 逐场 %d 行 / 翻页 %d→%d→%d / 铺底 %d 列 %s·%s）" % (
+                      and b1 == str(pal["lose_bg"]).lower()
+                      and okcontrast)
+            lines.append("召唤师档案 %s（本方 %d 席可点 / 对方 %d 席不接 / 逐场 %d 行 / 翻页 %d→%d→%d / 铺底 %d 列 %s·%s / 对比 %.2f·%.2f）" % (
                 "可用" if okprof else "不符预期",
                 sum(1 for w in bp.rows[CS.SIDE_BLUE] if w._open),
                 sum(1 for w in bp.rows[CS.SIDE_RED] if w._open),
                 bp.pf_table.rowCount(), idx_open, 0, idx_back,
-                bp.pf_table.columnCount(), b0, b1))
+                bp.pf_table.columnCount(), b0, b1, ct0, ct1))
         except Exception as e:
             lines.append("召唤师档案 异常: %r" % e)
         # 2026.12.07（A41 / A54 加）：本局快照落档 + 不在选人时回看最近一局。
