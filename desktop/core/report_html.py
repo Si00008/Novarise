@@ -167,24 +167,27 @@ def payload(data, nickname="", mode="move", purpose="backup", cats=None,
 # ---------------- 搬运版的投影与信封（2026.12.16 新增，18.5 的 C1-2） ----------------
 
 def preview_payload(pay):
-    """报告正文用的投影：便签原文与心情备注一律清空，其余照原样。
+    """搬运版正文用的骨架（2026.12.21 改，R216）：正文一个数据字段都不放。
 
-    正文是明文（双击就能看），所以只放视图层数据；原文全量在信封段里，
-    同机或持恢复码才解得开。字段名一个不动，清空后 report.js 渲染成「今天这格还没写」。
+    正文是明文（双击就能看），所以只留封面要用的几个字段；全量一律进信封，
+    导入时装回去。与网页端 report.js 的 previewPayload 同一口径。
     """
-    p = json.loads(json.dumps(pay, ensure_ascii=False))
-    d = p.get("data")
-    if isinstance(d, dict):
-        if "notes" in d:
-            d["notes"] = {}
-        if "note" in d:
-            d["note"] = ""
-        mo = d.get("mood")
-        if isinstance(mo, dict):
-            for v in mo.values():
-                if isinstance(v, dict) and v.get("note"):
-                    v["note"] = ""
-    return p
+    p = pay or {}
+    d = p.get("data") if isinstance(p.get("data"), dict) else {}
+    return {
+        "schema": p.get("schema"),
+        "version": p.get("version"),
+        "mode": p.get("mode"),
+        "purpose": p.get("purpose"),
+        "cats": [],
+        "omitted": [],
+        "appVersion": p.get("appVersion"),
+        "dataVersion": p.get("dataVersion"),
+        "exportedAt": p.get("exportedAt"),
+        "source": p.get("source"),
+        "data": {"nickname": d.get("nickname") or "", "version": d.get("version") or ""},
+        "archive": None,
+    }
 
 
 def _kek_path(data_dir):
@@ -384,10 +387,11 @@ def diagnose(text, data_dir="", code=""):
         except RuntimeError as e:
             if (env.get("k") or {}).get("b"):
                 r.update({"need_code": True, "level": "warn",
-                          "title": "加密搬运版，要一句恢复码"})
-                r["lines"].append("正文里只有视图概览：便签原文与心情备注都在信封里，现在看不到。")
+                          "title": "加密搬运版，要一把钥匙（本机钥匙或恢复码）"})
+                r["lines"].append("正文只有封面，一个数据字段都没有：全量封在信封里，现在看不到。")
                 r["lines"].append("本机钥匙打不开：%s。" % str(e))
-                r["lines"].append("输对恢复码就能开（设置页「查看恢复码」，或你手抄的那份）。")
+                r["lines"].append("输对钥匙即把这台设备记为已授权，之后正常导入不再问；"
+                                  "被本机拉黑的设备输什么都不收。")
                 return r
             r["title"] = "加密搬运版，但这台机器打不开"
             r["lines"].append(str(e))
@@ -460,6 +464,14 @@ def diagnose(text, data_dir="", code=""):
             return r
         if tst == _trust.KNOWN:
             r["lines"].append("来源：%s（本机信任列表里认过）" % _trust.label(rec))
+        elif code:
+            # 【2026.12.21 改（R216）】钥匙验过就算授权：不再问「要不要认这台」，
+            # 直接记成已授权，以后它导出的报告只报名字。
+            nm = r["dev_name"] or ("%s · %s" % (r.get("dev_platform") or "设备", _today()[5:]))
+            _trust.add(fp, name=nm, data_dir=data_dir, note="钥匙授权",
+                       platform=r["dev_platform"] or _trust.self_form())
+            r["trust"] = _trust.KNOWN
+            r["lines"].append("来源：%s（首次导入，钥匙验过，已记为已授权）" % nm)
         elif r["dev_name"]:
             # 名字在签名范围内，改不了；但陌生设备的名字只是它自己报的，认过以名单为准
             r["lines"].append("来源：陌生设备「%s」（报告里自己报的名字，还没认过）"
@@ -631,12 +643,12 @@ def build_html(data, nickname="", mode="move", purpose="backup", cats=None,
         "(function(){var el=document.getElementById('%s');if(!el)return;"
         "var P=JSON.parse(el.textContent);"
         "var rep={mode:P.mode,purpose:P.purpose,cats:P.cats,omitted:P.omitted,"
-        "life:P.data||{},archive:P.archive||null,"
+        "life:P.data||{},archive:P.archive||null,stub:%s,"
         "meta:{appVersion:P.appVersion,dataVersion:P.dataVersion,"
         "exportedAt:P.exportedAt,source:P.source}};"
         "var h=window.NvReport.buildHTML(rep);"
         "document.open();document.write(h);document.close();"
-        "})();" % DATA_ID
+        "})();" % (DATA_ID, "true" if env_block else "false")
     )
 
     sig_html = ""
@@ -906,6 +918,10 @@ def write(path, data, nickname="", mode="move", purpose="backup", cats=None,
             dev_note = "；没有带上设备清单（%s）" % e
     sig, err = sign_for(data, nickname=name, mode=mode, purpose=purpose, cats=cats,
                         data_dir=data_dir, pay=pay, env=env, dev=dev)
+    # 【2026.12.21 改（R216）】搬运版必须带签名：没签名就认不出是哪台设备，
+    # 导入端只能拒收；签不成就不出文件，别导出自己都打不开的东西。
+    if not sig and mode != "out":
+        return False, "导出失败：搬运版没签成（%s）。这份发出去导不回来，先重启冉星再试" % err
     try:
         html = build_html(data, nickname=name, mode=mode, purpose=purpose, cats=cats,
                           sign_block=sig, pay=pay, view_payload=view, env_block=env,
@@ -923,7 +939,7 @@ def write(path, data, nickname="", mode="move", purpose="backup", cats=None,
             note += "；设备清单 %d 台（本机「%s」排第一，随签名一起）" % (n, dev["self"]["name"])
         note += dev_note
         if env:
-            note += "；正文已剔除便签原文与心情备注，全量在信封里（同机自动解）；信封在签名范围内"
+            note += "；正文只有封面（一个数据字段都不留），全量在信封里（同机自动解）；信封在签名范围内"
         return True, "已导出报告到 " + path + note + env_note
     except Exception as e:
         return False, "导出失败：" + str(e)

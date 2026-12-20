@@ -32,7 +32,7 @@
   var ARC_KEY = 'novarise_archive_v1';
   var WD_CN = ['一', '二', '三', '四', '五', '六', '日'];
   var WEEKS = 6;                       // 心情热力 / 打卡链条统一看最近 6 周（42 天，够覆盖一个月又不会拉长）
-  var APP_V = '2.8.27';
+  var APP_V = '2.8.28';
 
   /* 可勾选的类。默认全开 = 与搬运版同内容，只是路径不同。 */
   var CATS = [
@@ -1203,15 +1203,30 @@
     });
   }
 
+  // 搬运版正文那一块说明（正文里没有任何数据，能说的只有怎么导回去）
+  function stubNoteHTML() {
+    return '<div class="kpis"><div class="kpi" style="flex:1 1 100%;padding:13px 16px">' +
+      '<b style="font-size:14px;font-weight:600;color:#16354d">这份是搬运版：正文不含任何数据</b>' +
+      '<span style="display:block;margin-top:6px;font-size:12.5px;line-height:1.75;color:#5b6b7f">' +
+      '要拿回内容，在冉星设置面板点「导入」选这个文件：<br>' +
+      '① 同一台机器（有本机钥匙）→ 直接还原，不问你；<br>' +
+      '② 换设备 / 换账户 → 输入恢复码或明钥，输对即把该设备记为已授权，之后正常导入；<br>' +
+      '③ 被本机标成「永不信任」（拉黑）的设备 → 输入什么都不收，名单在那台机器上，不随文件走。<br>' +
+      '给人看的是外发版；搬运版只给冉星导入。' +
+      '</span></div></div>';
+  }
+
   function buildHTML(rep, sig, env, dev) {
-    // 有信封（搬运版）：正文只放投影，全量在 env 里。便签原文与心情备注不进明文。
-    if (env) rep = previewRep(rep);
+    // 有信封（搬运版）：正文只留封面，任何数据字段都不进明文，全量在 env 里。
+    var isStub = !!env || !!rep.stub;
+    if (isStub) rep = previewRep(rep);
     var name = (rep.life && rep.life.nickname) || '未设置';
     // 客户端名：桌面端导出时 source='desktop'，同一套版式只换这个名字（其它逐字一致）
     var brand = rep.meta && rep.meta.source === 'desktop' ? '冉星桌面' : '冉星网页';
     var modeText = rep.mode === 'out'
       ? '外发版 · 含 ' + rep.cats.length + ' 类'
-      : '搬运版 · 全部内容' + (rep.purpose === 'device' ? ' · 传输到另一台设备' : ' · 仅存放备份');
+      : (isStub ? '搬运版 · 加密，只给冉星导入'
+        : '搬运版 · 全部内容' + (rep.purpose === 'device' ? ' · 传输到另一台设备' : ' · 仅存放备份'));
     var payload = payloadOf(rep);
     var json = JSON.stringify(payload).replace(/</g, '\\u003c');
 
@@ -1254,7 +1269,7 @@
       (rep.mode === 'out' && rep.omitted.length ? '<span class="chip">省略 ' + rep.omitted.length + ' 类</span>' : '') +
       '</div>';
 
-    h += kpiHTML(rep);
+    h += (isStub ? stubNoteHTML() : kpiHTML(rep));
 
     h += '<div class="toc">' + main.toc.join('') +
       (games.length ? '<span class="sep">/</span><button id="gvOpenToc" type="button">🎮 游戏详情（另页）</button>' : '') +
@@ -1272,11 +1287,15 @@
         return c ? c.label : id;
       }).join('、') + '。'
       : '本版为全量内容。';
+    var bodyNote = isStub
+      ? '这是加密搬运版：正文只有封面，全量封在信封段里，明文的正文段一个数据字段都没有。' +
+        '用本机钥匙或恢复码在冉星里导入才解得开；外发版才是给人看的。'
+      : '版式照档案的视图矩阵重排：待办 / 每日一句 / 打卡 / 心情只留视图不罗列原文，游戏 rating 单独成页（右上角进），设置不进报告。' +
+        '所有数字都是导出时现算的；游戏板块只保留各游戏最新一份。' + esc(omittedTxt);
     h += '<div class="ft">' +
       brand + ' <code>v' + esc(rep.meta.appVersion) + '</code> · 数据 <code>v' + esc(rep.meta.dataVersion || '—') +
       '</code> · 导出 <code>' + esc(rep.meta.exportedAt) + '</code><br>' +
-      '版式照档案的视图矩阵重排：待办 / 每日一句 / 打卡 / 心情只留视图不罗列原文，游戏 rating 单独成页（右上角进），设置不进报告。' +
-      '所有数字都是导出时现算的；游戏板块只保留各游戏最新一份。' + esc(omittedTxt) +
+      bodyNote +
       '不含查分凭证、Token、后端地址与 AI 对话。' +
       '</div>';
     h += '</div>';
@@ -1312,8 +1331,8 @@
     if (new RegExp('id=["\']' + ENV_ID + '["\']').test(raw)) {
       // 2026.12.16 改：导入入口现在会先问恢复码再解信封，正常不会走到这里；
       // 这句留给「直接把报告当网页看」或绕过导入入口的情况，说清怎么正确处理。
-      throw new Error('这份是加密搬运版：正文已剔除便签原文与心情备注，全量在信封里。' +
-        '请在设置面板的「导入」或直接把它拖进页面（会自动问恢复码），别当普通网页打开');
+      throw new Error('这份是加密搬运版：正文只有封面，全量封在信封里，这里打不开。' +
+        '请在设置面板点「导入」选中它（会问本机钥匙或恢复码），别当普通网页打开');
     }
     var payload = null;
     // 签名段先单独抓出来：数据段坏没坏不影响先看签名在不在
@@ -1551,6 +1570,17 @@
     } catch (e) { return null; }
   }
 
+  // 只读签名段的指纹（2026.12.21 增，R216）：拉黑的设备要在问钥匙之前就挡掉，
+  // 不然人家输一遍码才知道被拒。读不到返回空串。
+  function readSigFp(text) {
+    var m = String(text || '').match(new RegExp('<script[^>]*id=["\']' + SIGN_ID + '["\'][^>]*>([\\s\\S]*?)<\\/script>', 'i'));
+    if (!m) return '';
+    try {
+      var obj = JSON.parse(m[1]);
+      return String((obj && obj.fp) || '').toUpperCase();
+    } catch (e) { return ''; }
+  }
+
   function trustDeny(fp, name) {
     var key = String(fp || '').toUpperCase();
     if (!key) return;
@@ -1770,36 +1800,43 @@
     return global.btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   }
 
-  // 正文投影：与桌面端 preview_payload 同一口径，字段名一个不动，只清空原文
+  // 正文骨架（2026.12.21 改，R216）：搬运版的正文一个数据字段都不放，
+  // 只留封面要用的几个字段；全量一律进信封，导入时装回去。
+  // 与桌面端 preview_payload 同一口径（两端对不齐就是 bug）。
   function previewPayload(pay) {
-    var p = JSON.parse(JSON.stringify(pay));
-    var d = p.data;
-    if (d) {
-      if ('notes' in d) d.notes = {};
-      if ('note' in d) d.note = '';
-      if (d.mood) {
-        Object.keys(d.mood).forEach(function (k) {
-          var v = d.mood[k];
-          if (v && v.note) v.note = '';
-        });
-      }
-    }
-    return p;
+    var p = pay || {};
+    return {
+      schema: p.schema,
+      version: p.version,
+      mode: p.mode,
+      purpose: p.purpose,
+      cats: [],
+      omitted: [],
+      appVersion: p.appVersion,
+      dataVersion: p.dataVersion,
+      exportedAt: p.exportedAt,
+      source: p.source,
+      data: {
+        nickname: (p.data && p.data.nickname) || '',
+        version: (p.data && p.data.version) || ''
+      },
+      archive: null
+    };
   }
 
   function previewRep(rep) {
-    var p = JSON.parse(JSON.stringify(rep));
-    if (p.life) {
-      if ('notes' in p.life) p.life.notes = {};
-      if ('note' in p.life) p.life.note = '';
-      if (p.life.mood) {
-        Object.keys(p.life.mood).forEach(function (k) {
-          var v = p.life.mood[k];
-          if (v && v.note) v.note = '';
-        });
-      }
-    }
-    return p;
+    return {
+      mode: rep.mode,
+      purpose: rep.purpose,
+      cats: [],
+      omitted: [],
+      life: {
+        nickname: (rep.life && rep.life.nickname) || '',
+        version: (rep.life && rep.life.version) || ''
+      },
+      archive: null,
+      meta: rep.meta || {}
+    };
   }
 
   /* 用恢复码把全量数据段封成信封段（与桌面端同参数：AES-GCM A256 + AES-KW + HKDF-SHA256）。
@@ -2005,6 +2042,14 @@
         : Promise.resolve(null);
       return devP.then(function (dev) {
       return signRep(rep, env, dev).then(function (sig) {
+        // 【2026.12.21 改（R216）】搬运版必须带签名：没有签名段就认不出是哪台设备，
+        // 导入端只能拒收，等于导出一份自己都打不开的文件。所以搬运版签不成就不出文件。
+        if (!sig && rep.mode !== 'out') {
+          var es = new Error('搬运版没签成（本机签名密钥不可用）。这份发出去也导不回来，' +
+            '先别导出，重启冉星后再试一次；实在不行先导外发版。');
+          es.code = 'NVCHECK';
+          throw es;
+        }
         var html = buildHTML(rep, sig, env, dev);
         return checkBuilt(html, rep, sig, env, dev).then(function (bad) {
           // 自检没过就不给下载：一份自己都读不回来的报告，拿出去只是埋雷
@@ -2374,7 +2419,7 @@
     var r = new FileReader();
     r.onload = function (ev) {
       var text = String(ev.target.result);
-      function afterParsed(parsed) {
+      function afterParsed(parsed, keyed) {
       // 先验签 + 结构自检，再问用户要不要写。三种结果说三句话，不混成一句「校验失败」
       sigState(parsed, env, dev).then(function (st) {
         var sc = (parsed.kind === 'report' && parsed.payload) ? selfCheckPayload(parsed.payload) : [];
@@ -2414,18 +2459,26 @@
           return;
         }
 
-        // 信任三态（C2-1 网页端）：认过的只报名字，陌生的问一句，永不信任的直接拒
+        // 信任三态（C2-1 网页端）：认过的只报名字，陌生的问一句，永不信任（拉黑）的直接拒
         var tfp = String((parsed.sig && parsed.sig.fp) || '').toUpperCase();
         if (st.state === 'ok' && tfp) {
           var tst = trustState(tfp);
           if (tst.state === 'denied') {
-            toast('拒收：这台签名机被标了「永不信任」（' + trustLabel(tst.rec) +
-              '）。要改主意，去「信任的设备」里删掉这一条');
+            toast('拒收：这台设备被你拉黑了（' + trustLabel(tst.rec) +
+              '），钥匙对也不收。要改主意，去「信任的设备」里删掉这一条');
             return;
           }
           if (tst.state === 'known') {
             sigLine += '\n来源：' + trustLabel(tst.rec) + '（本机信任列表里认过）';
             trustTouch(tfp, tst.rec && tst.rec.name, tst.rec && tst.rec.self);
+          } else if (keyed) {
+            // 【2026.12.21 改（R216）】钥匙输对就算授权：不再问「要不要加进信任」，
+            // 直接把该设备记成已授权，以后它导出的报告只报名字。
+            var kSelf = (dev && dev.self) || {};
+            var kName = String(kSelf.name || '').trim() ||
+              (parsed.meta && parsed.meta.source === 'desktop' ? '桌面端 · ' : '网页端 · ') + trustNow().slice(5, 10);
+            trustTouch(tfp, kName, false, { platform: String(kSelf.platform || '').trim(), by: '钥匙授权' });
+            sigLine += '\n来源：' + kName + '（首次导入，钥匙验过，已记为已授权）';
           } else {
             // 【2026.12.16 增（方案 15.2）】名字在签名范围内、改不了，就用它自己报的那个
             var dSelf = (dev && dev.self) || {};
@@ -2498,18 +2551,33 @@
         return;
       }
       if (env) {
+        // 【2026.12.21 增（R216）】拉黑的设备连钥匙都不给问：签名指纹先比对一遍
+        var preFp = readSigFp(text);
+        if (preFp) {
+          var preSt = trustState(preFp);
+          if (preSt.state === 'denied') {
+            toast('拒收：这台设备被你拉黑了（' + trustLabel(preSt.rec) + '），钥匙对也不收。' +
+              '要改主意，去「信任的设备」里删掉这一条');
+            return;
+          }
+        }
         // 先拿本浏览器自己的恢复码试（自己导出的自己导入，不打扰）；
-        // 不行再要一句码（换机器、换浏览器的时候）
+        // 不行再要一句码（换机器、换浏览器的时候）。钥匙验过 = 该设备被授权。
         var mine = localGet(CODE_KEY);
         var first = mine ? decryptEnv(env, mine).then(function (p) { return p; },
           function () { return null; }) : Promise.resolve(null);
         first.then(function (pay) {
-          if (pay) { afterParsed(parsedFromPayload(pay, text)); return; }
-          var code = global.prompt('这份是加密搬运版：正文已剔除便签原文与心情备注，全量在信封里。\n\n' +
-            '请输入恢复码（形如 ABCDE-FGHJK-MNPQR-STUVW，大小写与连字符都不计较）：', '');
-          if (!code) { toast('没输恢复码，什么都没导入'); return; }
-          decryptEnv(env, code).then(function (p2) { afterParsed(parsedFromPayload(p2, text)); },
-            function (e) { toast('打开失败：' + ((e && e.message) || e)); });
+          if (pay) { afterParsed(parsedFromPayload(pay, text), true); return; }
+          var code = global.prompt('这份是加密搬运版：正文只有封面，全量封在信封里。\n\n' +
+            '输入钥匙才能打开：同一台机器是本机钥匙（自动），换设备就输导出端那台给的恢复码' +
+            '（形如 ABCDE-FGHJK-MNPQR-STUVW，大小写与连字符都不计较）。\n输对即把这台设备记为已授权，以后正常导入不再问：', '');
+          if (!code) { toast('没给钥匙，什么都没导入（这份文件的正文本来就打不开）'); return; }
+          decryptEnv(env, code).then(function (p2) { afterParsed(parsedFromPayload(p2, text), true); },
+            function (e) {
+              // 钥匙不对和「本机未被信任」分开说，别让人以为是文件坏了
+              toast('打开失败：' + ((e && e.message) || e) +
+                '。钥匙不对就是打不开——本机还没被这份报告授权，把导出那台机器上的恢复码取来再输一次');
+            });
         });
         return;
       }
