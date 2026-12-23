@@ -358,3 +358,11 @@
 - 联盟查分现状：掌盟快照存 `novarise_lol_profile`，我的数据页是账号概览 + 八维雷达 + 模式分布 + 全部战绩（明细见 11-23 / 11-24 两条）
 - 12-18 这批优化：2.8.20 取数收口、2.8.21 三态格、2.8.22 达标口径向桌面看齐、2.8.23 头像按钮反馈、2.8.24「情况」进报告正文、2.8.25 A–F 六套架构、2.8.26 F1 常读核对常开
 - 本条不改代码：`APP_VERSION` 仍 2.8.26，站点已推，只补记录
+
+## [2026.12.23] - 网页端 · 站点图标补声明（已推站点 2026-12-23）
+
+- **根因**：`index.html` 的 head 里一条图标声明都没有，仓库根也没有 `favicon.ico`，浏览器默认去请求 `/favicon.ico`——实测线上 **404**，标签页图标就是空白。之前只是把图标文件放进了 `favicon/` 目录，从没往页面里写声明；本机看着有图标是缓存，换台没缓存的电脑必现
+- **改动**：`index.html` / `download.html` / `feedback.html` / `archive.html` 四页 head 各补 5 行——`favicon.ico`（sizes=any）、`icon-32.png`、`icon-192.png`、`apple-touch-icon.png`、`icon-32-dark.png`（`prefers-color-scheme: dark`）；根目录再放一份 `favicon.ico` 兜底，不认 link 的浏览器直接请求根路径也能拿到
+- **踩过的坑**：第一次用 `Path.read_text/write_text` 插入，把三页的 LF 行尾整份翻成 CRLF，diff 变成 780 插入 / 760 删除；已 `git checkout HEAD~1` 回退重做，改成 `newline=""` 字节级插入，复检每页只 +5 行（commit `f5c5912`）
+- **验证（线上实测）**：`favicon.ico`、`favicon/icon-32.png`、`favicon/icon-192.png`、`favicon/apple-touch-icon.png` 四个地址全 200、Content-Type 正确；四页回读各有 4 条 `rel="icon"` + 1 条 `apple-touch-icon`
+- **版本**：网页端 `APP_VERSION` 仍 2.8.27，本条只补站点壳，不涉 `app.js` / `report.js`
