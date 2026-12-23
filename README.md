@@ -1,73 +1,98 @@
 ![冉星仪表盘截图](./Novarise.png)
-# 🌟 冉星 Novarise - 你的专属赛博生活仪表盘
-> 原生技术栈构建的轻量化个人仪表盘，聚合生活管理、AI 助手与多游戏成绩查询，做你赛博生活的中央控制台。
 
-## ✨ 核心特性
-1. 全栈零框架：前端仅 HTML/CSS/JS 三文件，后端纯 FastAPI 单文件，无构建工具、无冗余依赖，开箱即用。
-2. 多游戏成绩聚合：对接水鱼查分器开放 API，实时获取舞萌 DX B50、单曲成绩与段位数据；无状态透传架构，后端不存储任何用户 Token。
-3. 多模型 AI 助手：支持百炼、豆包、魔搭等多平台大模型自由切换，内置流式输出与深度思考过程展示。
-4. 沉浸式交互体验：全局卡片式折叠布局、深浅色主题无缝切换、移动端全适配，支持时间机器回溯历史数据。
-5. 隐私优先设计：所有第三方 Token、本地数据均存储于浏览器端；后端全程无状态、无数据库、无用户体系，请求用完即焚。
+# 冉星 Novarise
 
-## 🏗️ 技术架构
-1. 前端：原生 JavaScript 单页应用，零框架依赖，静态托管于 Netlify，自带全球 CDN 加速。
-2. 后端：Python FastAPI 异步接口，纯透传无状态设计，部署于魔搭 ModelScope 免费算力空间。
-3. 链路优化：通过 Netlify _redirects 实现同域代理，绕过云端网关跨域拦截，前端无感调用。
+> 每天打开一次的生活仪表盘。网页版打开即用，Windows 桌面版可装在本机；两端数据同一套格式，报告能互相导入导出。
 
-## 📅 更新计划与日志
-详细版本更新记录请查看 [CHANGELOG.md](./CHANGELOG.md)。
+## 入口
 
-## 🔧 本地开发与部署
-### 💻 本地运行
-#### 1. 前端启动 (Frontend)。
-  1. 将项目克隆至本地后，使用 VSCode 打开前端根目录。
-  2. 安装并启用 Live Server 插件，右键 index.html 选择 Open with Live Server。
->⚠️ 警告：禁止直接双击 HTML 文件打开。file:// 协议会导致浏览器的安全策略拦截 fetch 请求，且可能导致 localStorage 失效。
-  3. 本地联调后端：若后端服务运行在本地，请找到 app.js 中的 const API_BASE = '';，临时修改为 const API_BASE = 'http://127.0.0.1:8080';，即可直接请求本地接口。
+| 用途 | 地址 |
+| --- | --- |
+| 网页版 | https://si00008.github.io/Novarise/ |
+| 下载页（网页版 / 桌面版二选一） | https://si00008.github.io/Novarise/download.html |
+| 更新日志 | [changelog.md](./changelog.md) |
+| 反馈 | https://si00008.github.io/Novarise/feedback.html |
 
-#### 2. 后端启动 (Backend)
-  1. 进入后端目录，建议使用虚拟环境隔离依赖：
+## 现在有什么
+
+| 模块 | 内容 |
+| --- | --- |
+| 今日 | 问候、日期、坚持历程、每日一句 |
+| 待办事项 | 条目卡片、完成态、清空已完成（带确认） |
+| 快捷便签 | 随手记一条，跟着当天走 |
+| 心情记录 | 七选一 + 情况词，日历按月看 |
+| 习惯与打卡 | 按天打卡、连续天数、达标口径两端一致 |
+| 档案 | 视图矩阵，翻历史各页的快照（[archive.html](./archive.html)） |
+| 报告 | 导出成一份 HTML（搬运版 / 外发版），可再导入还原 |
+| 游戏数据 | 舞萌 DX、舞立方、英雄联盟、英雄联盟手游 的成绩面板 |
+| AI | 对话面板（`modules/ai`） |
+
+界面是卡片式折叠布局，深浅色主题切换，移动端一套自适应。
+
+## 目录
+
+```
+.
+├── index.html            网页版主页面
+├── download.html         下载页
+├── feedback.html         反馈页
+├── archive.html          档案 · 视图矩阵
+├── changelog.md          更新日志
+├── README.md / LICENSE / Novarise.png
+├── favicon.ico           站点图标兜底（根路径请求）
+├── favicon/              多尺寸图标：16/32/192/512 与暗色变体、apple-touch-icon
+├── core/                 网页端基础模块
+│   ├── style.css         全站样式
+│   ├── shared.js errors.js undo.js      公共函数、错误兜底、撤销
+│   ├── canonical.js sign.js            规范化与签名
+│   ├── datepicker.js                   自定义日期控件
+│   ├── archive.js panel.js dayfacts.js 档案、面板、今日取数
+│   ├── audit.js                        数据体检（只报不改）
+│   └── report.js                       报告导出 / 导入
+├── modules/              业务模块
+│   ├── life/             app.js 主逻辑、calendar_cn.js 农历
+│   ├── game/             游戏数据面板（game.js）
+│   ├── lol/              英雄联盟查分页
+│   └── ai/               AI 对话
+├── desktop/              桌面端源码（PySide6）
+├── release/              桌面端安装包 + update.json（自动更新清单）
+├── download/             早期安装包
+├── apqp/                 项目台账与方案（加密，gate.js 为门禁页）
+└── tools/                发布前核验、探测脚本
+```
+
+## 本地跑起来
+
+网页端是纯静态文件，起个本地 HTTP 服务就行——**不要直接双击 HTML**，`file://` 会拦 fetch，localStorage 也可能失效。
+
 ```bash
-     # 创建虚拟环境
-     python -m venv .venv
-     # 激活虚拟环境 (Windows)
-     .venv\Scripts\activate
-     # 激活虚拟环境 (Mac/Linux)
-     source .venv/bin/activate
+python -m http.server 8000
+# 打开 http://127.0.0.1:8000/
 ```
 
-  2. 安装所需依赖：
+要联调查分接口，本地得同时有后端跑在 `127.0.0.1:8080`：`modules/game/game.js` 第 18 行按 hostname 判断，本机（127.0.0.1 / localhost / file:）走本地 8080，其余走线上地址。
 
-```bash
-     pip install -r requirements.txt
-```
+## 后端
 
-  3. 启动服务（默认监听 8080 端口）：
-```bash
-     python main.py
-```
+查分后端是 FastAPI 的无状态透传：不存 Token、不落库、请求完即弃，部署在魔搭 ModelScope 空间，线上地址写在 `modules/game/game.js` 的 `API_BASE`。**后端源码不在本仓库**。查分失败时先看后端还活着没（浏览器打开 `<后端地址>/docs`）。前端直连该地址，不再依赖 `_redirects` 之类的同域代理。
 
-  4. 启动成功后，访问 http://127.0.0.1:8080/docs 即可查看自动生成的 Swagger 接口文档，进行接口自测。
+## 桌面端
 
-### 🌐 线上部署
-#### 1. 前端：Netlify 静态托管
-  1. 将代码推送至 GitHub 仓库。
-  2. 在 Netlify 中关联该仓库。构建命令留空，发布目录（Publish directory）选择前端文件所在目录。
-  3. ⚠️ 核心配置：确保前端根目录下包含一个名为 _redirects 的文件，内容为：
-```text
-    /api/*  https://Si00008-novarise-api.ms.show/api/:splat  200
-```
-    (此配置用于绕过云端跨域拦截，通过 Netlify 边缘节点进行 API 代理。)
+`desktop/` 是桌面端源码（Python + PySide6），能力与网页版同源，多说一句部署与打包见 [desktop/README.md](./desktop/README.md)。
 
-  4. 部署完成后，Netlify 会自动分配公网域名（如 xxx.netlify.app）。
+- 安装包放在 `release/`，文件名 `Novarise-setup_<版本>.exe`
+- 自动更新读 `release/update.json`：`version` / `url` / `sha256` / `size` / `notes`，客户端下完先校验 SHA256 再装
+- 仓库里的 `desktop/` 是**自用版**（带游戏数据联动）；对外发行的商业版不含游戏模块，同位置换成「工作代理」，另行发布
 
-#### 2. 后端：魔搭 ModelScope 创空间
-  1. 登录魔搭社区，新建一个 Python 类型的创空间 (Studio)。
-  2. 将 main.py、requirements.txt 以及必要的 Docker 配置文件上传至空间根目录。
-  3. 平台会自动识别 requirements.txt 进行依赖安装，并读取 main.py 启动 FastAPI 服务。
-  4. 获取魔搭分配的公网 API 地址（如 https://xxx.ms.show）。
-  5. 将该地址填入前端根目录的 _redirects 代理文件中，重新触发 Netlify 部署即可完成全链路联调。
+## 版本
 
-## 🤝 参与贡献
-欢迎提交 Issue 反馈问题，或提交 PR 优化功能与体验。
-如果项目对你有帮助，欢迎点个 Star ⭐ 支持一下。
+| 端 | 在哪看当前版本 |
+| --- | --- |
+| 网页版 | `modules/life/app.js` 的 `APP_VERSION`（`core/report.js` 的 `APP_V` 同步） |
+| 桌面版 | `release/update.json` 的 `version` |
+
+历史改动逐条记在 `changelog.md`，标注「已推站点」的条目表示已上线，没标的说明还在工作区。
+
+## 许可
+
+MIT，见 [LICENSE](./LICENSE)。欢迎在 [反馈页](https://si00008.github.io/Novarise/feedback.html) 或 Issue 里说问题、提建议；觉得有用就点个 Star ⭐。
