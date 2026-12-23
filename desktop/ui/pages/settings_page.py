@@ -26,7 +26,7 @@ from core import avatar as AV
 from core.api import health
 from core.update import (
     fetch_manifest, is_newer, download, human_size, run_installer,
-    run_installer_delayed, current_install_dir,
+    run_installer_delayed, relaunch_script, run_installer_relaunch, current_install_dir,
 )
 from ui.async_task import run_async
 
@@ -187,7 +187,6 @@ class SettingsPage(BasePage):
         self._build_data()
         self._build_snapshot()
         self._build_backend()
-        self._build_link()
         self._build_errors()
         self._build_about()
 
@@ -1051,22 +1050,9 @@ class SettingsPage(BasePage):
         self.api_state.setObjectName("Dim")
         lay.addWidget(self.api_state)
 
-        row2 = QHBoxLayout()
-        row2.addWidget(QLabel("舞萌 Token"))
-        self.mm_token = QLineEdit()
-        self.mm_token.setPlaceholderText("水鱼查分器的 import token")
-        row2.addWidget(self.mm_token, 1)
-        lay.addLayout(row2)
-
-        row3 = QHBoxLayout()
-        row3.addWidget(QLabel("舞立方 Token"))
-        self.dc_token = QLineEdit()
-        row3.addWidget(self.dc_token, 1)
-        row3.addWidget(QLabel("UserID"))
-        self.dc_uid = QLineEdit()
-        self.dc_uid.setMaximumWidth(140)
-        row3.addWidget(self.dc_uid)
-        lay.addLayout(row3)
+        # 2026-12-23 改（R233）：原来这里还有舞萌 / 舞立方的 Token 与 UserID 三格，
+        # 那是给游戏数据页拉音游战绩用的；游戏模块整块删掉后一并摘除，
+        # 后端地址这一格留着（AI 对话还走它）。
 
         row4 = QHBoxLayout()
         row4.addStretch(1)
@@ -1078,9 +1064,6 @@ class SettingsPage(BasePage):
     def save_backend(self):
         cfg = self.ctx.config
         cfg.set("api_base", self.api_base.text().strip())
-        cfg.set("maimai_token", self.mm_token.text().strip())
-        cfg.set("dc_token", self.dc_token.text().strip())
-        cfg.set("dc_user_id", self.dc_uid.text().strip())
         self.ctx.toast("已保存")
 
     def test_backend(self):
@@ -1092,28 +1075,6 @@ class SettingsPage(BasePage):
         run_async(lambda: health(base),
                   lambda obj: self.api_state.setText("通了：%s" % str(obj)[:120]),
                   lambda err: self.api_state.setText("不通：" + err))
-
-    # ---------- 联动 ----------
-    def _build_link(self):
-        _, lay = self.card("英雄联盟联动")
-        lay.addWidget(self.muted(
-            "勾选后，开机时会在后台留一个小尾巴：它不占窗口，只盯着英雄联盟客户端，"
-            "你一开游戏，它就把冉星拉起来并直接跳到「游戏数据 › 英雄联盟」。"))
-        self.auto_lol = QCheckBox("启动英雄联盟时自动打开冉星")
-        self.auto_lol.stateChanged.connect(self._toggle_autostart)
-        lay.addWidget(self.auto_lol)
-
-    def _toggle_autostart(self):
-        from core import autostart
-        want = self.auto_lol.isChecked()
-        ok = autostart.enable() if want else autostart.disable()
-        if not ok:
-            self.auto_lol.blockSignals(True)
-            self.auto_lol.setChecked(not want)
-            self.auto_lol.blockSignals(False)
-            self.ctx.toast("设置失败，可能被安全软件拦了")
-        else:
-            self.ctx.toast("已开启，开机后自动待命" if want else "已关闭")
 
     # ---------- 错误 ----------
     def _build_errors(self):
@@ -1282,7 +1243,8 @@ class SettingsPage(BasePage):
             return
         ret = QMessageBox.question(
             self, "安装 v%s" % m["version"],
-            "会下载 %s 并静默安装到：\n%s\n\n装完冉星会自己关掉，重开就是新版本。继续？"
+            "会下载 %s 并静默安装到：\n%s\n\n"
+            "安装时会先关掉冉星，装完自动把新版本打开（全程约二三十秒，不用你手动重开）。继续？"
             % (human_size(m["size"]), inst_dir))
         if ret != QMessageBox.Yes:
             return
@@ -1325,15 +1287,20 @@ class SettingsPage(BasePage):
         # 2026.12.02 改（台账 R05）：原来先起安装器再 quit，安装器常常先撞上
         # 还在运行的 Novarise.exe，本机实测 180 秒都没覆盖成。改成让安装器延后
         # 2 秒启动、本程序立刻退出，覆盖时就没有占用。
-        ok, err = run_installer_delayed(path, inst_dir, delay=2)
+        # 2026.12.21 改（R224）：装完必须自动把冉星拉回来。原来 iss 里
+        # RestartApplications=no、[Run] skipifsilent，安装器把冉星一关就没人管，
+        # 用户看到的是「更新了一下，程序自己没了」。现在由 run_installer_relaunch
+        # 起一个批处理：先 wait 等安装器退出，再 start 新版 exe。
+        exe = os.path.join(inst_dir, "Novarise.exe")
+        ok, err = run_installer_relaunch(path, inst_dir, delay=2, exe=exe)
         if not ok:
             self.btn_install.setEnabled(True)
             self.btn_check.setEnabled(True)
             self.update_state.setText("准备安装失败：" + err)
             return
         QMessageBox.information(self, "准备安装",
-                                "冉星会立刻关掉，约两秒后自动开始安装，全程无需点击。\n"
-                                "装完从桌面重新打开就是 v%s。" % m["version"])
+                                "冉星会立刻关掉，约两秒后自动开始安装，装完自动打开 v%s。\n"
+                                "全程无需点击，也别在这二三十秒里手动开冉星。" % m["version"])
         QApplication.instance().quit()
 
     def show_changelog(self):
@@ -1363,13 +1330,6 @@ class SettingsPage(BasePage):
         self._select_color(str(self.ctx.config.get("theme_color") or "#6CB4EE"))
         self.dark.setChecked(bool(self.ctx.config.get("dark")))
         self.api_base.setText(str(self.ctx.config.get("api_base")))
-        self.mm_token.setText(str(self.ctx.config.get("maimai_token")))
-        self.dc_token.setText(str(self.ctx.config.get("dc_token")))
-        self.dc_uid.setText(str(self.ctx.config.get("dc_user_id")))
-        from core import autostart
-        self.auto_lol.blockSignals(True)
-        self.auto_lol.setChecked(autostart.is_enabled())
-        self.auto_lol.blockSignals(False)
         self.update_url.setText(str(self.ctx.config.get("update_url") or ""))
         self.auto_update.setChecked(bool(self.ctx.config.get("auto_update_check")))
         self.refresh_snapshots()

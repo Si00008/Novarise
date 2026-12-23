@@ -14,8 +14,6 @@ from .api import DEFAULT_API_BASE
 
 DEFAULTS = {
     "api_base": DEFAULT_API_BASE,
-    "maimai_token": "",
-    "dc_token": "",
     "dc_user_id": "",
     "dark": False,
     "theme_color": "#6CB4EE",

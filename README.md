@@ -54,9 +54,8 @@
 │   ├── game/             游戏数据面板（game.js）
 │   ├── lol/              英雄联盟查分页
 │   └── ai/               AI 对话
-├── desktop/              桌面端源码（PySide6）
-├── release/              桌面端安装包 + update.json（自动更新清单）
-├── download/             早期安装包
+├── desktop/              桌面端源码（Qt 原生，不含游戏模块）
+├── release/              两个安装包 + update.json（自动更新清单）
 ├── apqp/                 项目台账与方案（加密，gate.js 为门禁页）
 └── tools/                发布前核验、探测脚本
 ```
@@ -80,9 +79,10 @@ python -m http.server 8000
 
 `desktop/` 是桌面端源码（Python + PySide6），能力与网页版同源，多说一句部署与打包见 [desktop/README.md](./desktop/README.md)。
 
-- 安装包放在 `release/`，文件名 `Novarise-setup_<版本>.exe`
-- 自动更新读 `release/update.json`：`version` / `url` / `sha256` / `size` / `notes`，客户端下完先校验 SHA256 再装
-- 仓库里的 `desktop/` 是**自用版**（带游戏数据联动）；对外发行的商业版不含游戏模块，同位置换成「工作代理」，另行发布
+- 安装包放在 `release/`，两个版本：
+  - `Novarise-setup_1.0.1078.exe` —— **冉星**，默认下载的就是它，游戏模块整块换成了「工作代理」
+  - `Novarise-self_1.0.1077.exe` —— 自用版，给本机个人使用，比冉星多一块本机游戏数据；源码不进仓库
+- 自动更新读 `release/update.json`：`version` / `url` / `sha256` / `size` / `notes`，客户端下完先校验 SHA256 再装。清单指向的是**冉星**那份，用自用版的机器别开自动更新，否则会被覆盖成不带游戏的版本
 
 ## 版本
 

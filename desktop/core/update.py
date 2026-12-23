@@ -30,6 +30,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -243,6 +244,64 @@ def run_installer_delayed(path: str, install_dir: str = "", delay: int = 2) -> t
     line = 'ping -n %d 127.0.0.1 >nul & start "" "%s" %s' % (max(1, int(delay)) + 1, path, " ".join(flags))
     try:
         subprocess.Popen(line, shell=True, close_fds=True,
+                         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        return True, ""
+    except Exception as e:
+        return False, "%s: %s" % (type(e).__name__, e)
+
+
+def relaunch_script(installer: str, install_dir: str = "", exe: str = "",
+                    delay: int = 2) -> str:
+    """生成「装完自动把冉星拉回来」的批处理文本（纯字符串，自检里直接断言）。
+
+    2026.12.21 为什么要它：本机覆盖装 1.0.1075 时，安装器的 /CLOSEAPPLICATIONS
+    把还开着的冉星直接关了，而 iss 里 RestartApplications=no、[Run] 又 skipifsilent，
+    结果就是「更新了一下，程序自己没了，还得手动重开」。这里让安装器一结束
+    就把 exe 拉起来，用户看到的是「闪一下又回来」，而不是「被整没了」。
+
+    顺序不能反：先 start /wait 安装器（等它退出），再 start 冉星；
+    安装器没退出就启动冉星，飞出去的是旧版进程，还会再把文件占住。
+    """
+    if not installer:
+        return ""
+    flags = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS"
+    line_flags = flags
+    if install_dir:
+        line_flags += ' /DIR="%s"' % install_dir
+    lines = [
+        "@echo off",
+        "rem 冉星自动更新：等 %d 秒让冉星自己先退出，再静默安装，装完把冉星拉回来。" % max(1, int(delay)),
+        "ping -n %d 127.0.0.1 >nul" % (max(1, int(delay)) + 1),
+        'start "" /wait "%s" %s' % (installer, line_flags),
+    ]
+    if exe:
+        lines.append('start "" "%s"' % exe)
+    lines.append('del "%~f0"')
+    return "\r\n".join(lines) + "\r\n"
+
+
+def run_installer_relaunch(path: str, install_dir: str = "", delay: int = 2,
+                           exe: str = "") -> tuple:
+    """把上一步的批处理写到临时目录并detached拉起；本函数立刻返回。
+
+    调用方紧接着 QApplication.quit()，批处理会在冉星退出后接着装。
+    exe 默认取安装目录里的 Novarise.exe——所以装完是新版自己回来，不用用户点。
+    """
+    if not os.path.exists(path):
+        return False, "安装包不在：%s" % path
+    if not exe:
+        d = install_dir or current_install_dir()
+        exe = os.path.join(d, "Novarise.exe") if d else ""
+    text = relaunch_script(path, install_dir, exe, delay)
+    if not text:
+        return False, "没拿到安装包路径"
+    folder = os.path.join(tempfile.gettempdir(), "novarise_update")
+    try:
+        os.makedirs(folder, exist_ok=True)
+        bat = os.path.join(folder, "install_and_relaunch.bat")
+        with open(bat, "w", encoding="utf-8", newline="\r\n") as f:
+            f.write(text)
+        subprocess.Popen(['cmd', "/c", bat], close_fds=True,
                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         return True, ""
     except Exception as e:

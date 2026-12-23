@@ -207,9 +207,11 @@ class MarkPanel(QFrame):
 
         head = QHBoxLayout()
         head.setSpacing(6)
-        title = QLabel("推送记录")
-        title.setObjectName("MarkTitle")
-        head.addWidget(title)
+        # 2026.12.22（R226）：标题由「推送记录」改「收藏」——这块记的是用户收藏过的推送，
+        # 叫记录容易被当成日志。名字一改，默认也要跟着收起，别一进打卡页就盖住内容。
+        self.title = QLabel("收藏")
+        self.title.setObjectName("MarkTitle")
+        head.addWidget(self.title)
         head.addStretch(1)
         self.count = QLabel("0")
         self.count.setObjectName("MarkCount")
@@ -342,7 +344,7 @@ class HabitPage(BasePage):
         self._kb_cards = []      # 当前视图里的卡，右键「不喜欢」要按来源整批撤
         self._kb_done = False    # 池子给完了
         self._kb_last_src = ""   # 上一批最后一条的发布主体，防跨批相邻同源
-        self._marks_open = True  # 记录浮窗展开态（内存态，重启回到展开）
+        self._marks_open = False  # 记录浮窗展开态：2026.12.22（R226）默认收起，要用再点「★ N」
 
         frame, outer = self.card("")
         head = QHBoxLayout()
@@ -386,7 +388,7 @@ class HabitPage(BasePage):
         self._mk_tab.setObjectName("MarkTab")
         self._mk_tab.setCursor(Qt.PointingHandCursor)
         self._mk_tab.setFixedHeight(28)
-        self._mk_tab.setToolTip("打卡推送的「多推 / 喜欢」记录，点开")
+        self._mk_tab.setToolTip("打卡推送里收藏的「多推 / 喜欢」，点开")
         self._mk_tab.clicked.connect(lambda: self.set_marks_open(True))
         self._mk_tab.hide()
         self.marks_refresh()

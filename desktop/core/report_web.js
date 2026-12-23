@@ -1422,6 +1422,104 @@
     try { global.localStorage.setItem(k, String(v)); } catch (e) {}
   }
 
+  /* ---------- 本机信封钥匙（2026-12-21 增，R222 步骤 1） ----------
+   * 桌面端 A 段的钥匙是 DPAPI 存盘的 32 字节 KEK；网页端没有文件系统，
+   * 于是把 AES-KW 密钥生成成「不可导出」（extractable:false）放进 IndexedDB：
+   * JS 拿不到裸字节，只能拿它去 wrap/unwrap，被 XSS 抄走也只是一把不会外流的句柄。
+   * 作用只有一个：同一浏览器再打开自己导出的搬运版，免输码。
+   * 浏览器不给 IndexedDB（node 自检、隐私模式）时就返回 null，A 段留空，一切照旧。 */
+  var KEK_DB = 'Novarise_keys';
+  var KEK_STORE = 'kek';
+  var KEK_ID = 'report-kek';
+
+  function idbOpen() {
+    return new Promise(function (resolve, reject) {
+      var f = global.indexedDB;
+      if (!f || typeof f.open !== 'function') { resolve(null); return; }
+      var req;
+      try { req = f.open(KEK_DB, 1); } catch (e) { resolve(null); return; }
+      req.onupgradeneeded = function (e) {
+        var db = (e && e.target && e.target.result) || req.result;
+        try {
+          if (!db.objectStoreNames.contains(KEK_STORE)) db.createObjectStore(KEK_STORE);
+        } catch (err) {}
+      };
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { resolve(null); };
+      req.onblocked = function () { resolve(null); };
+    });
+  }
+
+  function idbGet(db, key) {
+    return new Promise(function (resolve) {
+      try {
+        var tx = db.transaction(KEK_STORE, 'readonly');
+        var r = tx.objectStore(KEK_STORE).get(key);
+        r.onsuccess = function () { resolve(r.result || null); };
+        r.onerror = function () { resolve(null); };
+      } catch (e) { resolve(null); }
+    });
+  }
+
+  function idbPut(db, key, val) {
+    return new Promise(function (resolve) {
+      try {
+        var tx = db.transaction(KEK_STORE, 'readwrite');
+        tx.objectStore(KEK_STORE).put(val, key);
+        tx.oncomplete = function () { resolve(true); };
+        tx.onerror = function () { resolve(false); };
+      } catch (e) { resolve(false); }
+    });
+  }
+
+  // 有就用、没有就生成一把并留下；拿不到 IndexedDB 返回 null（不影响导出）
+  function localKekGet() {
+    var sub = global.crypto && global.crypto.subtle;
+    if (!sub) return Promise.resolve(null);
+    return idbOpen().then(function (db) {
+      if (!db) return null;
+      return idbGet(db, KEK_ID).then(function (hit) {
+        if (hit) return hit;
+        return sub.generateKey({ name: 'AES-KW', length: 256 }, false, ['wrapKey', 'unwrapKey'])
+          .then(function (k) { return idbPut(db, KEK_ID, k).then(function () { return k; }); },
+                function () { return null; });
+      });
+    });
+  }
+
+  /* 码历史（R222 步骤 2）：重设只换当前码，旧码留在历史里，自己开旧文件不用靠记忆。
+     每条只存码本身与指纹、时间；上限 5 条，超出丢最老的。 */
+  var CODE_HIST_KEY = 'Novarise_recover_hist';
+  var CODE_HIST_MAX = 5;
+
+  function codeHistLoad() {
+    var raw = localGet(CODE_HIST_KEY), obj = null;
+    try { obj = raw ? JSON.parse(raw) : null; } catch (e) { obj = null; }
+    return (obj && obj.codes instanceof Array) ? obj.codes : [];
+  }
+
+  function codeHistPush(code, fp, note) {
+    var list = codeHistLoad();
+    var n = normCode(code);
+    if (!n) return;
+    list = list.filter(function (x) { return normCode(x.code) !== n; });
+    list.unshift({ code: n, fp: fp || '', made: trustNow(), note: note || '' });
+    if (list.length > CODE_HIST_MAX) list = list.slice(0, CODE_HIST_MAX);
+    try { localSet(CODE_HIST_KEY, JSON.stringify({ codes: list, v: 1 })); } catch (e) {}
+  }
+
+  // 当前码 + 历史码，供导入时自动试（先去重）
+  function codeCandidates() {
+    var out = [], seen = {};
+    var cur = normCode(localGet(CODE_KEY));
+    if (cur) { out.push(cur); seen[cur] = 1; }
+    codeHistLoad().forEach(function (x) {
+      var n = normCode(x.code);
+      if (n && !seen[n]) { out.push(n); seen[n] = 1; }
+    });
+    return out;
+  }
+
   /* ---------- 本机信任列表（2026.12.16 增，C2-1 / C2-2 网页端） ----------
    * 与桌面 trustlist.json 一一对应的三态：known 认过 / stranger 陌生 / denied 永不信任。
    * 只存公钥指纹、名字、时间，没有任何私钥材料，所以明文放 localStorage；

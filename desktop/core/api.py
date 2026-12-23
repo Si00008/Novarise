@@ -16,12 +16,8 @@ import urllib.error
 # 网页版线上后端（game.js 第 20 行），设置页可改成本地 127.0.0.1:8080
 DEFAULT_API_BASE = "https://si00008-novarise-api.ms.show"
 
-GAME_LABELS = {
-    "maimai": "舞萌 DX",
-    "dancecube": "舞立方",
-    "lol": "英雄联盟",
-    "lolm": "英雄联盟手游",
-}
+# 2026-12-23 改（R233）：GAME_LABELS / fetch_game 随游戏模块一起删了。
+# 现在这里只剩三件通用的事：连通性、AI 对话、统一的请求入口。
 
 
 def _join(base: str, path: str, params: dict = None) -> str:
@@ -71,34 +67,6 @@ def fetch_json(base: str, path: str, params: dict = None, headers: dict = None,
 
 def health(base: str):
     return fetch_json(base, "/api/hello", timeout=10)
-
-
-def fetch_game(base: str, game: str, token: str = None, user_id: str = None, timeout: int = 45):
-    """拉某个游戏的数据。
-
-    maimai：token 走 X-Mx-ReqToken（Authorization 会被魔搭网关 403）
-    dancecube：token 同样走该头，userId 走 query
-    其余：不需要凭证
-    """
-    headers = {}
-    params = {"game": game}
-    if game == "maimai":
-        if not token:
-            return False, "未填舞萌 Token，先到设置里填"
-        headers["X-Mx-ReqToken"] = token
-    elif game == "dancecube":
-        if not token or not user_id:
-            return False, "舞立方要 Token 和 UserID 两个凭证"
-        headers["X-Mx-ReqToken"] = token
-        params["userId"] = user_id
-
-    ok, obj = fetch_json(base, "/api/get_game_data", params=params, headers=headers, timeout=timeout)
-    if not ok:
-        return False, obj
-    # 兼容 {code:0, data:{...}} 与直接给对象两种返回
-    if isinstance(obj, dict) and isinstance(obj.get("data"), dict):
-        return True, obj["data"]
-    return True, obj
 
 
 def chat(base: str, messages: list, model: str = None, timeout: int = 60):
