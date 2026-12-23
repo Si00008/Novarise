@@ -365,4 +365,4 @@
 - **改动**：`index.html` / `download.html` / `feedback.html` / `archive.html` 四页 head 各补 5 行——`favicon.ico`（sizes=any）、`icon-32.png`、`icon-192.png`、`apple-touch-icon.png`、`icon-32-dark.png`（`prefers-color-scheme: dark`）；根目录再放一份 `favicon.ico` 兜底，不认 link 的浏览器直接请求根路径也能拿到
 - **踩过的坑**：第一次用 `Path.read_text/write_text` 插入，把三页的 LF 行尾整份翻成 CRLF，diff 变成 780 插入 / 760 删除；已 `git checkout HEAD~1` 回退重做，改成 `newline=""` 字节级插入，复检每页只 +5 行（commit `f5c5912`）
 - **验证（线上实测）**：`favicon.ico`、`favicon/icon-32.png`、`favicon/icon-192.png`、`favicon/apple-touch-icon.png` 四个地址全 200、Content-Type 正确；四页回读各有 4 条 `rel="icon"` + 1 条 `apple-touch-icon`
-- **版本**：网页端 `APP_VERSION` 仍 2.8.27，本条只补站点壳，不涉 `app.js` / `report.js`
+- **版本**：网页端 `APP_VERSION` 仍 2.8.28，本条只补站点壳，不涉 `app.js` / `report.js`
